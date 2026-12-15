@@ -998,3 +998,236 @@
           </div>
         `;
       }).join('');
+    }
+
+    // ---------- Leaderboard ----------
+    function getRankedTeam() {
+      const map = new Map();
+      // Seed demo members so leaderboard always looks inspiring
+      DEMO_MEMBERS.forEach(m => map.set(m.uid, m));
+      // Merge live Firestore users
+      state.teamUsers.forEach(u => {
+        if (u && u.uid && u.name) map.set(u.uid, u);
+      });
+      // Ensure current user is always up-to-date in list
+      if (state.user && state.profile.name) {
+        map.set(state.user.uid, {
+          uid: state.user.uid,
+          name: state.profile.name,
+          avatar: state.profile.avatar,
+          todayXP: state.profile.todayXP,
+          totalXP: state.profile.totalXP,
+          streak: state.profile.streak
+        });
+      }
+
+      const arr = Array.from(map.values());
+      const key = state.lbFilter === 'today' ? 'todayXP' : 'totalXP';
+      arr.sort((a, b) => (b[key] || 0) - (a[key] || 0));
+      return arr;
+    }
+
+    function updateHomeRank() {
+      const ranked = getRankedTeam();
+      const idx = ranked.findIndex(u => state.user && u.uid === state.user.uid);
+      document.getElementById('home-rank-num').textContent = `#${idx >= 0 ? idx + 1 : 1}`;
+    }
+
+    window.setLeaderboardFilter = (f) => {
+      state.lbFilter = f;
+      const bToday = document.getElementById('lb-filter-today');
+      const bAll = document.getElementById('lb-filter-all');
+      if (f === 'today') {
+        bToday.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950';
+        bAll.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300';
+      } else {
+        bAll.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950';
+        bToday.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300';
+      }
+      renderLeaderboard();
+    };
+
+    function renderLeaderboard() {
+      const ranked = getRankedTeam();
+      const key = state.lbFilter === 'today' ? 'todayXP' : 'totalXP';
+      const maxXP = Math.max(1, ranked[0]?.[key] || 1);
+
+      // Podium (2nd, 1st, 3rd)
+      const podiumOrder = [ranked[1], ranked[0], ranked[2]];
+      const podiumStyles = [
+        { rank: 2, crown: '🥈', ring: 'border-slate-300', h: 'h-14', bg: 'bg-slate-400/20' },
+        { rank: 1, crown: '👑', ring: 'border-gold-400 gold-glow', h: 'h-20', bg: 'bg-gold-500/25' },
+        { rank: 3, crown: '🥉', ring: 'border-amber-600', h: 'h-11', bg: 'bg-amber-700/25' }
+      ];
+
+      document.getElementById('lb-podium').innerHTML = podiumOrder.map((u, i) => {
+        if (!u) return '<div></div>';
+        const st = podiumStyles[i];
+        return `
+          <div class="flex flex-col items-center">
+            <span class="text-base mb-0.5">${st.crown}</span>
+            <img src="${u.avatar || PRESET_AVATARS[0]}" class="w-12 h-12 rounded-full object-cover border-2 ${st.ring} mb-1" alt="" />
+            <div class="text-xs font-extrabold text-white truncate max-w-[90px]">${u.name}</div>
+            <div class="text-[10px] font-black text-gold-300 mb-1.5">${u[key] || 0} XP</div>
+            <div class="w-full ${st.h} ${st.bg} border-t border-x border-white/15 rounded-t-xl flex items-center justify-center text-sm font-black text-white/80">
+              #${st.rank}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Full List
+      document.getElementById('lb-list').innerHTML = ranked.map((u, idx) => {
+        const isMe = state.user && u.uid === state.user.uid;
+        const barW = Math.max(8, Math.round(((u[key] || 0) / maxXP) * 100));
+        return `
+          <div class="glass-card rounded-xl px-2.5 py-2 flex items-center gap-2.5 ${isMe ? 'border-gold-400 bg-gold-500/10' : ''}">
+            <div class="w-6 text-center text-xs font-black ${idx < 3 ? 'text-gold-400' : 'text-slate-400'}">#${idx + 1}</div>
+            <img src="${u.avatar || PRESET_AVATARS[0]}" class="w-9 h-9 rounded-full object-cover border border-gold-500/40" alt="" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-extrabold text-white truncate">${u.name} ${isMe ? '<span class="text-[10px] text-gold-400">(You)</span>' : ''}</span>
+                <span class="text-xs font-black text-gold-300">${u[key] || 0} XP</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-navy-950 overflow-hidden">
+                <div class="h-full gold-gradient rounded-full" style="width: ${barW}%;"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------- Navigation ----------
+    window.switchTab = (tab) => {
+      state.activeTab = tab;
+      ['home', 'tasks', 'leaderboard', 'profile'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          navBtn.classList.add('text-gold-400');
+          navBtn.classList.remove('text-slate-400');
+        } else {
+          navBtn.classList.remove('text-gold-400');
+          navBtn.classList.add('text-slate-400');
+        }
+      });
+    };
+
+    // ---------- Altitude Modal ----------
+    window.openAltitudeModal = () => {
+      const xp = state.profile.totalXP;
+      const fillPct = Math.min(100, Math.max(8, Math.round((xp / 500) * 100)));
+      const lvl = getLevelInfo(xp);
+      document.getElementById('altitude-modal-sub').textContent = `${xp} XP • ${lvl.code} ${lvl.title}`;
+      document.getElementById('altitude-gauge-fill').style.height = `${fillPct}%`;
+
+      document.getElementById('altitude-tiers-list').innerHTML = ALTITUDE_TIERS.map(t => {
+        const unlocked = xp >= t.min;
+        return `
+          <div class="rounded-xl px-3 py-2 border ${unlocked ? 'bg-gold-500/15 border-gold-400/50' : 'bg-navy-950/60 border-white/10 opacity-60'} flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-base">${t.icon}</span>
+              <div>
+                <div class="text-xs font-extrabold text-white">${t.name}</div>
+                <div class="text-[10px] font-bold text-gold-300">${t.min}+ XP</div>
+              </div>
+            </div>
+            <span class="text-xs font-black ${unlocked ? 'text-emerald-400' : 'text-slate-500'}">${unlocked ? '✓' : '🔒'}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('modal-altitude').classList.remove('hidden');
+    };
+    window.closeAltitudeModal = () => document.getElementById('modal-altitude').classList.add('hidden');
+
+    // ---------- Admin Task Editor Modal ----------
+    let draftTasks = [];
+    window.openAdminModal = () => {
+      draftTasks = state.tasks.map(t => ({ ...t }));
+      renderAdminEditor();
+      document.getElementById('modal-admin').classList.remove('hidden');
+    };
+    window.closeAdminModal = () => document.getElementById('modal-admin').classList.add('hidden');
+
+    function renderAdminEditor() {
+      document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((t, i) => `
+        <div class="bg-navy-950/80 border border-white/10 rounded-xl p-2 flex items-center gap-1.5">
+          <input value="${t.emoji}" onchange="updateDraftTask(${i}, 'emoji', this.value)" class="w-9 text-center py-1 rounded-lg bg-navy-900 border border-white/10 text-xs text-white" />
+          <input value="${t.title}" onchange="updateDraftTask(${i}, 'title', this.value)" class="flex-1 px-2 py-1 rounded-lg bg-navy-900 border border-white/10 text-xs font-bold text-white" placeholder="Task name" />
+          <input type="number" value="${t.xp}" onchange="updateDraftTask(${i}, 'xp', Number(this.value))" class="w-12 text-center py-1 rounded-lg bg-navy-900 border border-gold-500/30 text-xs font-bold text-gold-300" />
+          <button onclick="removeDraftTask(${i})" class="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold">✕</button>
+        </div>
+      `).join('');
+    }
+
+    window.updateDraftTask = (idx, field, val) => { draftTasks[idx][field] = val; };
+    window.removeDraftTask = (idx) => { draftTasks.splice(idx, 1); renderAdminEditor(); };
+    window.addAdminTaskRow = () => {
+      draftTasks.push({
+        id: 'task_' + Date.now(),
+        title: 'New Task',
+        xp: 5,
+        emoji: '⭐',
+        img: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=400&q=75'
+      });
+      renderAdminEditor();
+    };
+
+    window.saveAdminTasks = async () => {
+      state.tasks = draftTasks.filter(t => t.title.trim() !== '');
+      if (db && state.user) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks'), { items: state.tasks });
+        } catch (err) {
+          console.error('Save tasks error:', err);
+        }
+      }
+      renderAll();
+      closeAdminModal();
+      showToast('Team tasks updated!', '⚙️');
+    };
+
+    // ---------- Auth State Boot ----------
+    if (auth) {
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          state.user = null;
+          showScreen('auth');
+          return;
+        }
+        state.user = user;
+        try {
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', user.uid);
+          const snap = await getDoc(ref);
+          if (snap.exists() && snap.data().name) {
+            const data = snap.data();
+            const today = getTodayKey();
+            state.profile = {
+              name: data.name,
+              avatar: data.avatar || PRESET_AVATARS[0],
+              todayXP: data.todayDate === today ? (data.todayXP || 0) : 0,
+              totalXP: data.totalXP || 0,
+              streak: data.streak || 1,
+              todayDate: today,
+              completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
+              dailyNote: data.dailyNote || ''
+            };
+            enterMainDashboard();
+          } else {
+            renderPresets();
+            showScreen('onboarding');
+          }
+        } catch (err) {
+          console.error('Profile fetch error:', err);
+          renderPresets();
+          showScreen('onboarding');
+        }
+      });
+    } else {
+      showScreen('auth');
+    }
+  </script>
+</body>
+</html>
