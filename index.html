@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RN — Team Activity & Leaderboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: { 950: '#050A15', 900: '#070E1D', 800: '#0F1A30', 700: '#162442' },
+            gold: { 300: '#FFE08A', 400: '#FFD166', 500: '#F5A623', 600: '#D4840B' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      background: #030711;
+      color: #F8FAFC;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      background: linear-gradient(180deg, #070E1D 0%, #0A1428 50%, #060C19 100%);
+      min-height: 100vh;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(19, 32, 60, 0.78), rgba(9, 17, 34, 0.88));
+      border: 1px solid rgba(245, 166, 35, 0.25);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #FFD166 0%, #F5A623 55%, #D98208 100%);
+    }
+    .gold-text {
+      background: linear-gradient(180deg, #FFF0B8 0%, #FFD166 45%, #F5A623 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .gold-glow {
+      box-shadow: 0 0 18px rgba(245, 166, 35, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    }
+    .eagle-float {
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.75s cubic-bezier(0.22, 1, 0.36, 1), right 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: soarBob 3.2s ease-in-out infinite;
+    }
+    @keyframes soarBob {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+    @keyframes popBurst {
+      0% { transform: scale(0.92); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+    .task-pop { animation: popBurst 0.28s ease-out; }
+    @keyframes sparkFly {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
+    }
+    .spark {
+      position: fixed;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      animation: sparkFly 0.55s ease-out forwards;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="flex justify-center">
+
+  <!-- Mobile-First App Container -->
+  <div id="app" class="app-shell w-full max-w-[430px] relative shadow-2xl border-x border-amber-500/10 flex flex-col">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2 rounded-full bg-navy-800/95 border border-gold-500/60 text-gold-300 text-xs font-semibold shadow-xl flex items-center gap-2 whitespace-nowrap">
+      <span id="toast-icon">⚡</span>
+      <span id="toast-msg">Updated!</span>
+    </div>
+
+    <!-- ==================== 1. AUTH SCREEN ==================== -->
+    <section id="screen-auth" class="hidden flex-1 flex flex-col justify-between min-h-screen relative overflow-hidden">
+      <!-- Sunset Mountain Hero -->
+      <div class="relative h-56 w-full overflow-hidden">
+        <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80"
+             onerror="this.src='https://placehold.co/900x450/0F1A30/F5A623?text=RN'"
+             alt="Sunset Peaks" class="w-full h-full object-cover brightness-75" />
+        <div class="absolute inset-0 bg-gradient-to-b from-navy-900/30 via-navy-900/50 to-navy-900"></div>
+        <div class="absolute inset-0 flex flex-col items-center justify-center pt-4">
+          <!-- Golden Eagle Emblem -->
+          <div class="w-16 h-16 rounded-full gold-gradient p-0.5 gold-glow mb-2 flex items-center justify-center">
+            <div class="w-full h-full rounded-full bg-navy-900 flex items-center justify-center">
+              <svg class="w-10 h-10 text-gold-400" viewBox="0 0 64 64" fill="currentColor">
+                <path d="M54 18c-5 1-10 4-14 8-3-4-9-6-16-6-6 0-12 2-16 6 5 1 9 4 11 8-4 1-7 4-9 8 6-1 11 0 15 3 2 5 6 9 11 11-1-5 0-10 3-14 5-2 10-6 13-11 2-4 3-9 2-13zm-23 9a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/>
+              </svg>
+            </div>
+          </div>
+          <h1 class="text-3xl font-black tracking-wider italic gold-text drop-shadow">RN</h1>
+          <p class="text-[11px] text-amber-200/80 font-medium tracking-widest uppercase mt-0.5">Daily Mission • Team Rank</p>
+        </div>
+      </div>
+
+      <!-- Auth Form Card -->
+      <div class="px-5 pb-8 -mt-4 flex-1 flex flex-col justify-start">
+        <div class="glass-card rounded-2xl p-4 shadow-2xl">
+          <!-- Tabs -->
+          <div class="grid grid-cols-2 gap-1.5 bg-navy-950/70 p-1 rounded-xl mb-4 border border-white/5">
+            <button id="tab-login" onclick="setAuthMode('login')" class="py-2 rounded-lg text-xs font-bold transition gold-gradient text-navy-950 shadow">Login</button>
+            <button id="tab-signup" onclick="setAuthMode('signup')" class="py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">Create Account</button>
+          </div>
+
+          <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3">
+            <div>
+              <label class="text-[11px] font-semibold text-amber-200/80 uppercase tracking-wider">Email</label>
+              <input id="auth-email" type="email" required placeholder="eagle@team.com"
+                     class="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-navy-950/80 border border-amber-500/25 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-amber-200/80 uppercase tracking-wider">Password</label>
+              <input id="auth-password" type="password" required minlength="6" placeholder="••••••••"
+                     class="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-navy-950/80 border border-amber-500/25 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+            </div>
+            <div id="auth-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></div>
+            <button id="auth-submit-btn" type="submit" class="w-full py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-sm tracking-wide gold-glow active:scale-[0.98] transition">
+              LOGIN & FLY →
+            </button>
+          </form>
+
+          <!-- Quick Guest / Team Demo Fallback -->
+          <div class="mt-3 pt-3 border-t border-white/10 text-center">
+            <button onclick="handleQuickGuestLogin()" class="text-[11px] font-semibold text-gold-400 hover:text-gold-300 transition">
+              ⚡ Instant Guest Access (No Email Needed)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. ONBOARDING SCREEN ==================== -->
+    <section id="screen-onboarding" class="hidden flex-1 flex flex-col justify-center px-5 py-8 min-h-screen relative">
+      <div class="absolute inset-0 opacity-20 pointer-events-none">
+        <img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80" class="w-full h-full object-cover" alt="" />
+      </div>
+      <div class="glass-card rounded-2xl p-5 relative z-10 shadow-2xl">
+        <div class="text-center mb-4">
+          <div class="inline-flex items-center justify-center w-12 h-12 rounded-full gold-gradient text-navy-950 text-xl font-black mb-2 gold-glow">🦅</div>
+          <h2 class="text-xl font-extrabold text-white">What is your name?</h2>
+        </div>
+
+        <!-- Avatar Preview + Upload -->
+        <div class="flex flex-col items-center mb-4">
+          <div class="relative">
+            <img id="onboard-avatar-preview" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80"
+                 class="w-20 h-20 rounded-full object-cover border-2 border-gold-400 gold-glow" alt="Avatar" />
+            <label for="onboard-photo-input" class="absolute bottom-0 right-0 w-7 h-7 rounded-full gold-gradient text-navy-950 flex items-center justify-center cursor-pointer shadow-lg text-xs font-bold">
+              📷
+            </label>
+            <input id="onboard-photo-input" type="file" accept="image/*" class="hidden" onchange="handleAvatarFile(event, 'onboard')" />
+          </div>
+          <!-- Preset Avatars -->
+          <div class="flex items-center gap-2 mt-3" id="onboard-presets"></div>
+        </div>
+
+        <form onsubmit="handleOnboardingSubmit(event)" class="space-y-3">
+          <input id="onboard-name" type="text" required maxlength="24" placeholder="Enter your first name..."
+                 class="w-full px-4 py-3 rounded-xl bg-navy-950/90 border border-gold-500/40 text-center text-base font-bold text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+          <button type="submit" class="w-full py-3 rounded-xl gold-gradient text-navy-950 font-black text-sm tracking-wide gold-glow active:scale-[0.98] transition">
+            START FLYING 🚀
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== 3. MAIN APP SHELL ==================== -->
+    <div id="screen-main" class="hidden flex-1 flex flex-col pb-[72px]">
+
+      <!-- TOP HEADER -->
+      <header class="sticky top-0 z-40 px-3 py-2 bg-navy-900/90 backdrop-blur-md border-b border-amber-500/15 flex items-center justify-between">
+        <button onclick="openAdminModal()" class="p-1.5 rounded-lg text-slate-200 hover:bg-white/10 active:scale-95 transition" title="Admin Task Editor">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+
+        <!-- Center Logo -->
+        <div onclick="switchTab('home')" class="flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-7 h-7 text-gold-400 drop-shadow" viewBox="0 0 64 64" fill="currentColor">
+            <path d="M54 18c-5 1-10 4-14 8-3-4-9-6-16-6-6 0-12 2-16 6 5 1 9 4 11 8-4 1-7 4-9 8 6-1 11 0 15 3 2 5 6 9 11 11-1-5 0-10 3-14 5-2 10-6 13-11 2-4 3-9 2-13zm-23 9a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/>
+          </svg>
+          <span class="text-lg font-black italic tracking-wide"><span class="text-white">RN</span></span>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2">
+          <button onclick="showToast('🔥 Keep soaring! Complete all 8 missions today.')" class="relative p-1.5 text-slate-200 hover:text-gold-400 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500"></span>
+          </button>
+          <button onclick="switchTab('profile')" class="w-8 h-8 rounded-full p-0.5 gold-gradient shadow">
+            <img id="header-avatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80" class="w-full h-full rounded-full object-cover bg-navy-900" alt="Profile" />
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== TAB 1: HOME DASHBOARD ==================== -->
+      <main id="tab-home" class="flex-1 flex flex-col">
+        <!-- Dynamic Eagle Altitude Hero -->
+        <div class="relative h-36 w-full overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80"
+               onerror="this.src='https://placehold.co/900x300/0F1A30/F5A623?text=ALTITUDE'"
+               alt="Mountain Sunset" class="w-full h-full object-cover object-center brightness-90" />
+          <div class="absolute inset-0 bg-gradient-to-b from-navy-900/50 via-transparent to-navy-900"></div>
+
+          <!-- Greeting Overlay -->
+          <div class="absolute top-2.5 left-3 z-10">
+            <h2 class="text-lg font-extrabold text-white drop-shadow-md">Hi, <span id="home-name">Eagle</span>! 👋</h2>
+            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-navy-950/70 border border-gold-500/30 text-[10px] font-bold text-gold-300 mt-0.5">
+              <span>Altitude:</span>
+              <span id="home-altitude-pct">0%</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Soaring Eagle (Rises vertically & horizontally with completion %) -->
+          <div id="flying-eagle" onclick="openAltitudeModal()" class="eagle-float absolute z-10 cursor-pointer" style="bottom: 10%; right: 8%;">
+            <svg class="w-20 h-14 drop-shadow-[0_4px_12px_rgba(245,166,35,0.65)]" viewBox="0 0 120 75" fill="none">
+              <!-- Wings -->
+              <path d="M60 36C45 14 20 8 4 14C15 24 22 33 36 40C24 41 16 44 10 49C26 49 42 46 56 42L60 36Z" fill="url(#wingL)"/>
+              <path d="M60 36C75 14 100 8 116 14C105 24 98 33 84 40C96 41 104 44 110 49C94 49 78 46 64 42L60 36Z" fill="url(#wingR)"/>
+              <!-- Tail & Body -->
+              <path d="M52 40L60 66L68 40H52Z" fill="#78350F"/>
+              <ellipse cx="60" cy="39" rx="9" ry="12" fill="#451A03"/>
+              <!-- White Eagle Head -->
+              <circle cx="60" cy="27" r="6.5" fill="#F8FAFC"/>
+              <!-- Golden Beak -->
+              <path d="M60 28L66 30L60 33V28Z" fill="#F5A623"/>
+              <defs>
+                <linearGradient id="wingL" x1="4" y1="12" x2="58" y2="46" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#F5A623"/><stop offset="0.5" stop-color="#92400E"/><stop offset="1" stop-color="#451A03"/>
+                </linearGradient>
+                <linearGradient id="wingR" x1="116" y1="12" x2="62" y2="46" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#F5A623"/><stop offset="0.5" stop-color="#92400E"/><stop offset="1" stop-color="#451A03"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Compact Dashboard Content -->
+        <div class="px-2.5 -mt-5 relative z-20 space-y-2">
+
+          <!-- Level Progress Card -->
+          <div onclick="openAltitudeModal()" class="glass-card rounded-2xl px-3 py-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
+            <!-- Shield Badge -->
+            <div class="w-11 h-12 shrink-0 rounded-xl gold-gradient p-0.5 flex items-center justify-center shadow-lg">
+              <div class="w-full h-full rounded-[10px] bg-navy-900 flex flex-col items-center justify-center">
+                <span class="text-base leading-none">🦅</span>
+                <span id="level-badge-num" class="text-[10px] font-black text-gold-400 leading-tight">L1</span>
+              </div>
+            </div>
+            <!-- Bar -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between mb-1">
+                <span id="level-title" class="text-sm font-extrabold text-white truncate">Eaglet</span>
+                <span id="level-xp-text" class="text-[11px] font-bold text-gold-300">0 / 50 XP ›</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-navy-950 border border-white/10 overflow-hidden">
+                <div id="level-xp-bar" class="h-full gold-gradient rounded-full transition-all duration-500" style="width: 5%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact 3-Stat Strip -->
+          <div class="glass-card rounded-xl py-1.5 px-2 grid grid-cols-3 divide-x divide-white/10 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              <span class="text-sm">📅</span>
+              <span id="stat-tasks" class="text-xs font-extrabold text-white">0/8</span>
+            </div>
+            <div class="flex items-center justify-center gap-1">
+              <span class="text-sm">⚡</span>
+              <span id="stat-streak" class="text-xs font-extrabold text-white">1 Day</span>
+              <span class="text-xs">🔥</span>
+            </div>
+            <div class="flex items-center justify-center gap-1">
+              <span class="text-sm">🪙</span>
+              <span id="stat-xp" class="text-xs font-extrabold text-gold-300">0 XP</span>
+            </div>
+          </div>
+
+          <!-- Today's Mission Section -->
+          <div class="glass-card rounded-2xl p-2.5">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-base">🎯</span>
+                <h3 class="text-sm font-extrabold text-white tracking-tight">Today's Mission</h3>
+              </div>
+              <div class="px-2 py-0.5 rounded-lg bg-navy-950/80 border border-gold-500/30 text-[10px] font-bold text-gold-300 flex items-center gap-1">
+                <span>🗓️</span>
+                <span id="today-date-badge">16 Dec</span>
+              </div>
+            </div>
+
+            <!-- 4-Column x 2-Row Compact Visual Grid -->
+            <div id="mission-grid" class="grid grid-cols-4 gap-1.5">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Today Rank Banner -->
+          <div class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl drop-shadow">🏆</span>
+              <div>
+                <div class="text-[10px] font-semibold text-slate-300 leading-none">Today Rank</div>
+                <div id="home-rank-num" class="text-xl font-black text-white leading-tight">#1</div>
+              </div>
+            </div>
+            <button onclick="switchTab('leaderboard')" class="px-4 py-2 rounded-full gold-gradient text-navy-950 font-extrabold text-xs flex items-center gap-1.5 gold-glow active:scale-95 transition">
+              <span>🏆</span>
+              <span>Leaderboard</span>
+              <span>›</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scenic Summit Footer Visual -->
+        <div class="relative h-28 w-full mt-2 overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80"
+               onerror="this.src='https://placehold.co/900x200/070E1D/F5A623?text=SUMMIT'"
+               alt="Summit Peak" class="w-full h-full object-cover object-center opacity-80" />
+          <div class="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-900"></div>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-navy-950/60 border border-gold-500/30 backdrop-blur-sm">
+              <span class="text-sm">🚩</span>
+              <span class="text-[11px] font-bold text-gold-300 tracking-wide">SOAR ABOVE THE STORM</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- ==================== TAB 2: TASKS & ADMIN ==================== -->
+      <main id="tab-tasks" class="hidden flex-1 px-3 py-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-white flex items-center gap-1.5"><span>📋</span> Daily Missions</h2>
+          <button onclick="openAdminModal()" class="px-2.5 py-1 rounded-lg bg-gold-500/20 border border-gold-500/40 text-gold-300 text-[11px] font-bold active:scale-95 transition">
+            ⚙️ Admin: Edit Tasks
+          </button>
+        </div>
+
+        <!-- Compact Checklist -->
+        <div id="tasks-list" class="space-y-1.5"></div>
+
+        <!-- Quick 1-line Daily Progress Note -->
+        <div class="glass-card rounded-xl p-2.5">
+          <div class="text-[11px] font-bold text-gold-300 mb-1.5">✍️ Daily Progress Note (Optional)</div>
+          <div class="flex gap-1.5">
+            <input id="daily-note-input" type="text" maxlength="100" placeholder="e.g., Called 5 prospects, read 15 pages..."
+                   class="flex-1 px-3 py-2 rounded-lg bg-navy-950/80 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+            <button onclick="saveDailyNote()" class="px-3 py-2 rounded-lg gold-gradient text-navy-950 font-extrabold text-xs active:scale-95 transition">Save</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- ==================== TAB 3: LEADERBOARD ==================== -->
+      <main id="tab-leaderboard" class="hidden flex-1 px-3 py-3 space-y-3">
+        <!-- Header & Filter Pills -->
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-white flex items-center gap-1.5"><span>🏆</span> Team Leaderboard</h2>
+          <div class="flex bg-navy-950/80 p-0.5 rounded-lg border border-white/10">
+            <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950">Today</button>
+            <button id="lb-filter-all" onclick="setLeaderboardFilter('all')" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300">All Time</button>
+          </div>
+        </div>
+
+        <!-- Top 3 Visual Podium -->
+        <div id="lb-podium" class="glass-card rounded-2xl p-3 pt-4 grid grid-cols-3 items-end gap-2 text-center relative overflow-hidden">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Full Ranked List -->
+        <div id="lb-list" class="space-y-1.5">
+          <!-- Rendered dynamically -->
+        </div>
+      </main>
+
+      <!-- ==================== TAB 4: PROFILE ==================== -->
+      <main id="tab-profile" class="hidden flex-1 px-3 py-3 space-y-3">
+        <div class="glass-card rounded-2xl p-4 flex flex-col items-center text-center">
+          <div class="relative mb-2">
+            <img id="profile-avatar-img" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80"
+                 class="w-20 h-20 rounded-full object-cover border-2 border-gold-400 gold-glow" alt="Profile" />
+            <label for="profile-photo-input" class="absolute bottom-0 right-0 w-7 h-7 rounded-full gold-gradient text-navy-950 flex items-center justify-center cursor-pointer shadow-lg text-xs">
+              📷
+            </label>
+            <input id="profile-photo-input" type="file" accept="image/*" class="hidden" onchange="handleAvatarFile(event, 'profile')" />
+          </div>
+
+          <!-- Preset Avatar Strip -->
+          <div id="profile-presets" class="flex items-center gap-2 mb-3"></div>
+
+          <!-- Edit Name -->
+          <div class="w-full flex gap-1.5 mb-3">
+            <input id="profile-name-input" type="text" maxlength="24" placeholder="Your Name"
+                   class="flex-1 px-3 py-2 rounded-xl bg-navy-950/80 border border-gold-500/30 text-sm font-bold text-white focus:outline-none focus:border-gold-400" />
+            <button onclick="saveProfileName()" class="px-4 py-2 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs active:scale-95 transition">Update</button>
+          </div>
+
+          <!-- Badges Row -->
+          <div class="grid grid-cols-3 gap-2 w-full">
+            <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
+              <div class="text-lg">🦅</div>
+              <div id="profile-level-badge" class="text-xs font-extrabold text-gold-300">L1 Eaglet</div>
+            </div>
+            <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
+              <div class="text-lg">🔥</div>
+              <div id="profile-streak-badge" class="text-xs font-extrabold text-white">1 Day</div>
+            </div>
+            <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
+              <div class="text-lg">🪙</div>
+              <div id="profile-xp-badge" class="text-xs font-extrabold text-gold-300">0 XP</div>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="handleLogout()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 font-bold text-xs hover:bg-rose-500/25 active:scale-[0.98] transition">
+          🚪 Logout
+        </button>
+      </main>
+
+      <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50 bg-navy-900/95 backdrop-blur-lg border-t border-gold-500/25 px-2 py-1.5 flex items-center justify-around">
+        <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-0.5 px-2 py-1 text-gold-400 transition">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg>
+          <span class="text-[10px] font-bold">Home</span>
+        </button>
+
+        <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          <span class="text-[10px] font-bold">Tasks</span>
+        </button>
+
+        <!-- Center Floating Golden Eagle Altitude Button -->
+        <button onclick="openAltitudeModal()" class="-mt-6 w-14 h-14 rounded-full gold-gradient p-0.5 gold-glow flex items-center justify-center active:scale-95 transition">
+          <div class="w-full h-full rounded-full bg-navy-900 flex items-center justify-center">
+            <svg class="w-8 h-8 text-gold-400" viewBox="0 0 64 64" fill="currentColor">
+              <path d="M54 18c-5 1-10 4-14 8-3-4-9-6-16-6-6 0-12 2-16 6 5 1 9 4 11 8-4 1-7 4-9 8 6-1 11 0 15 3 2 5 6 9 11 11-1-5 0-10 3-14 5-2 10-6 13-11 2-4 3-9 2-13zm-23 9a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button onclick="switchTab('leaderboard')" id="nav-leaderboard" class="flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span class="text-[10px] font-bold">Leaderboard</span>
+        </button>
+
+        <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <span class="text-[10px] font-bold">Profile</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== MODAL: FLIGHT ALTITUDE METER ==================== -->
+    <div id="modal-altitude" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-card w-full max-w-[380px] rounded-2xl p-4 relative shadow-2xl">
+        <button onclick="closeAltitudeModal()" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
+        <div class="flex items-center gap-2 mb-3">
+          <span class="text-xl">🦅</span>
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Flight Altitude Meter</h3>
+            <p id="altitude-modal-sub" class="text-[11px] text-gold-300 font-semibold">0 XP • Base Camp</p>
+          </div>
+        </div>
+
+        <!-- Visual Vertical Altitude Gauge -->
+        <div class="relative flex gap-3 py-1">
+          <!-- Glowing Bar -->
+          <div class="w-4 rounded-full bg-navy-950 border border-gold-500/30 relative overflow-hidden flex flex-col justify-end">
+            <div id="altitude-gauge-fill" class="w-full gold-gradient rounded-full transition-all duration-700" style="height: 10%;"></div>
+          </div>
+          <!-- Tiers -->
+          <div id="altitude-tiers-list" class="flex-1 space-y-2">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: ADMIN TASK EDITOR ==================== -->
+    <div id="modal-admin" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-card w-full max-w-[390px] max-h-[85vh] rounded-2xl p-4 flex flex-col shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5"><span>⚙️</span> Admin: Edit Team Tasks</h3>
+          <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
+        </div>
+
+        <div id="admin-tasks-editor" class="flex-1 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
+
+        <div class="pt-3 mt-2 border-t border-white/10 flex gap-2">
+          <button onclick="addAdminTaskRow()" class="flex-1 py-2 rounded-xl bg-white/10 text-white text-xs font-bold">+ Add Task</button>
+          <button onclick="saveAdminTasks()" class="flex-1 py-2 rounded-xl gold-gradient text-navy-950 text-xs font-extrabold gold-glow">Save All</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== FIREBASE & APP LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInWithCustomToken,
+      signInAnonymously,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      collection,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ---------- Firebase Setup ----------
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'rn-team-app';
+    let firebaseConfig = null;
+    try {
+      firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    } catch (e) {
+      firebaseConfig = null;
+    }
+
+    let app = null, auth = null, db = null;
+    if (firebaseConfig) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    // ---------- Default Data ----------
+    const DEFAULT_TASKS = [
+      { id: 'posting', title: 'Posting', xp: 4, emoji: '📱', img: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=400&q=75' },
+      { id: 'workout', title: 'Workout', xp: 5, emoji: '🏋️', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=400&q=75' },
+      { id: 'upline', title: 'Upline', xp: 5, emoji: '🤝', img: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=400&q=75' },
+      { id: 'reading', title: 'Reading', xp: 5, emoji: '📖', img: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=400&q=75' },
+      { id: 'drberg', title: 'Dr Berg', xp: 5, emoji: '▶️', img: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=400&q=75' },
+      { id: 'meetaudio', title: 'Meet / Audio', xp: 5, emoji: '🎧', img: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400&q=75' },
+      { id: 'contacts', title: 'Add Contacts', xp: 2, emoji: '👤', img: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=400&q=75' },
+      { id: 'message', title: 'Message', xp: 10, emoji: '💬', img: 'https://images.unsplash.com/photo-1577563908411-5077b6dc7624?auto=format&fit=crop&w=400&q=75' }
+    ];
+
+    const PRESET_AVATARS = [
+      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
+      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
+    ];
+
+    const DEMO_MEMBERS = [
+      { uid: 'demo-1', name: 'Aarav', avatar: PRESET_AVATARS[2], todayXP: 36, totalXP: 340, streak: 12 },
+      { uid: 'demo-2', name: 'Priya', avatar: PRESET_AVATARS[1], todayXP: 31, totalXP: 295, streak: 9 },
+      { uid: 'demo-3', name: 'Rohan', avatar: PRESET_AVATARS[4], todayXP: 24, totalXP: 190, streak: 6 },
+      { uid: 'demo-4', name: 'Sneha', avatar: PRESET_AVATARS[3], todayXP: 15, totalXP: 125, streak: 4 }
+    ];
+
+    const ALTITUDE_TIERS = [
+      { level: 'L5', name: 'Golden Eagle', min: 500, icon: '👑' },
+      { level: 'L4', name: 'Sky Summit', min: 300, icon: '⛰️' },
+      { level: 'L3', name: 'Mountain Peak', min: 150, icon: '🏔️' },
+      { level: 'L2', name: 'Cloud Line', min: 50, icon: '☁️' },
+      { level: 'L1', name: 'Base Camp', min: 0, icon: '🏕️' }
+    ];
+
+    // ---------- App State ----------
+    let state = {
+      authMode: 'login',
+      user: null,
+      profile: {
+        name: '',
+        avatar: PRESET_AVATARS[0],
+        todayXP: 0,
+        totalXP: 0,
+        streak: 1,
+        todayDate: getTodayKey(),
+        completedTasks: {},
+        dailyNote: ''
+      },
+      tasks: [...DEFAULT_TASKS],
+      teamUsers: [],
+      lbFilter: 'today',
+      activeTab: 'home',
+      unsubUsers: null,
+      unsubTasks: null
+    };
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getTodayShort() {
+      const d = new Date();
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    }
+
+    function getLevelInfo(xp) {
+      if (xp >= 500) return { code: 'L5', title: 'Apex Eagle', next: 1000, prev: 500 };
+      if (xp >= 300) return { code: 'L4', title: 'Golden Eagle', next: 500, prev: 300 };
+      if (xp >= 150) return { code: 'L3', title: 'Sky Hunter', next: 300, prev: 150 };
+      if (xp >= 50)  return { code: 'L2', title: 'Fledgling', next: 150, prev: 50 };
+      return { code: 'L1', title: 'Eaglet', next: 50, prev: 0 };
+    }
+
+    // ---------- Toast & Effects ----------
+    let toastTimer = null;
+    window.showToast = (msg, icon = '⚡') => {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2300);
+    };
+
+    function spawnSparks(x, y) {
+      const colors = ['#FFD166', '#F5A623', '#34D399', '#FFFFFF'];
+      for (let i = 0; i < 10; i++) {
+        const s = document.createElement('div');
+        s.className = 'spark';
+        s.style.left = `${x}px`;
+        s.style.top = `${y}px`;
+        s.style.background = colors[i % colors.length];
+        const angle = (Math.PI * 2 * i) / 10;
+        const dist = 24 + Math.random() * 26;
+        s.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        s.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 600);
+      }
+    }
+
+    // ---------- Screen Routing ----------
+    function showScreen(name) {
+      ['screen-auth', 'screen-onboarding', 'screen-main'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(`screen-${name}`).classList.remove('hidden');
+    }
+
+    window.setAuthMode = (mode) => {
+      state.authMode = mode;
+      const loginTab = document.getElementById('tab-login');
+      const signupTab = document.getElementById('tab-signup');
+      const btn = document.getElementById('auth-submit-btn');
+      document.getElementById('auth-error').classList.add('hidden');
+
+      if (mode === 'login') {
+        loginTab.className = 'py-2 rounded-lg text-xs font-bold transition gold-gradient text-navy-950 shadow';
+        signupTab.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+        btn.textContent = 'LOGIN & FLY →';
+      } else {
+        signupTab.className = 'py-2 rounded-lg text-xs font-bold transition gold-gradient text-navy-950 shadow';
+        loginTab.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+        btn.textContent = 'CREATE ACCOUNT →';
+      }
+    };
+
+    window.handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const errBox = document.getElementById('auth-error');
+      const btn = document.getElementById('auth-submit-btn');
+      errBox.classList.add('hidden');
+
+      if (!auth) {
+        errBox.textContent = 'Firebase not configured. Use Instant Guest Access below.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Connecting...';
+      try {
+        if (state.authMode === 'login') {
+          await signInWithEmailAndPassword(auth, email, password);
+        } else {
+          await createUserWithEmailAndPassword(auth, email, password);
+        }
+      } catch (err) {
+        errBox.textContent = err.message.replace('Firebase:', '').trim();
+        errBox.classList.remove('hidden');
+        btn.disabled = false;
+        setAuthMode(state.authMode);
+      }
+    };
+
+    window.handleQuickGuestLogin = async () => {
+      if (!auth) {
+        // Pure local demo mode fallback
+        state.user = { uid: 'local-eagle' };
+        showScreen('onboarding');
+        renderPresets();
+        return;
+      }
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        showToast('Guest login failed: ' + err.code, '⚠️');
+      }
+    };
+
+    window.handleLogout = async () => {
+      if (state.unsubUsers) state.unsubUsers();
+      if (state.unsubTasks) state.unsubTasks();
+      if (auth) await signOut(auth);
+      state.user = null;
+      showScreen('auth');
+      showToast('Logged out', '👋');
+    };
+
+    // ---------- Avatar Upload & Presets ----------
+    function renderPresets() {
+      ['onboard-presets', 'profile-presets'].forEach(containerId => {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.innerHTML = PRESET_AVATARS.map(url => `
+          <button type="button" onclick="selectPresetAvatar('${url}')" class="w-8 h-8 rounded-full overflow-hidden border-2 ${state.profile.avatar === url ? 'border-gold-400 scale-110' : 'border-white/15'} transition">
+            <img src="${url}" class="w-full h-full object-cover" alt="Preset" />
+          </button>
+        `).join('');
+      });
+    }
+
+    window.selectPresetAvatar = async (url) => {
+      state.profile.avatar = url;
+      document.getElementById('onboard-avatar-preview').src = url;
+      document.getElementById('profile-avatar-img').src = url;
+      document.getElementById('header-avatar').src = url;
+      renderPresets();
+      if (state.user && state.profile.name) {
+        await syncUserProfile();
+        showToast('Avatar updated!', '✨');
+      }
+    };
+
+    window.handleAvatarFile = (event, target) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = async () => {
+          const canvas = document.createElement('canvas');
+          const size = 128;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          state.profile.avatar = dataUrl;
+          document.getElementById('onboard-avatar-preview').src = dataUrl;
+          document.getElementById('profile-avatar-img').src = dataUrl;
+          document.getElementById('header-avatar').src = dataUrl;
+          if (target === 'profile' && state.user) {
+            await syncUserProfile();
+            showToast('Photo saved!', '📷');
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    // ---------- Onboarding ----------
+    window.handleOnboardingSubmit = async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('onboard-name').value.trim();
+      if (!name) return;
+      state.profile.name = name;
+      state.profile.todayDate = getTodayKey();
+      await syncUserProfile();
+      enterMainDashboard();
+    };
+
+    // ---------- Firestore Sync ----------
+    async function syncUserProfile() {
+      if (!db || !state.user) return;
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', state.user.uid);
+      try {
+        await setDoc(ref, {
+          uid: state.user.uid,
+          name: state.profile.name,
+          avatar: state.profile.avatar,
+          todayXP: state.profile.todayXP,
+          totalXP: state.profile.totalXP,
+          streak: state.profile.streak,
+          todayDate: state.profile.todayDate,
+          completedTasks: state.profile.completedTasks,
+          dailyNote: state.profile.dailyNote || ''
+        }, { merge: true });
+      } catch (err) {
+        console.error('Sync error:', err);
+      }
+    }
+
+    function attachFirestoreListeners() {
+      if (!db || !state.user) return;
+
+      // 1. Live Team Leaderboard Listener
+      const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'eagle_users');
+      state.unsubUsers = onSnapshot(usersCol, (snap) => {
+        const list = [];
+        snap.forEach(d => list.push(d.data()));
+        state.teamUsers = list;
+        renderLeaderboard();
+        updateHomeRank();
+      }, (err) => console.error('Users listener error:', err));
+
+      // 2. Live Admin Tasks Listener
+      const tasksDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks');
+      state.unsubTasks = onSnapshot(tasksDoc, (snap) => {
+        if (snap.exists() && Array.isArray(snap.data().items) && snap.data().items.length > 0) {
+          state.tasks = snap.data().items;
+        } else {
+          state.tasks = [...DEFAULT_TASKS];
+        }
+        renderAll();
+      }, (err) => console.error('Tasks listener error:', err));
+    }
+
+    function enterMainDashboard() {
+      showScreen('main');
+      document.getElementById('today-date-badge').textContent = getTodayShort();
+      renderPresets();
+      attachFirestoreListeners();
+      renderAll();
+    }
+
+    // ---------- Task Toggle Logic ----------
+    window.toggleTask = async (taskId, ev) => {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const today = getTodayKey();
+      if (state.profile.todayDate !== today) {
+        state.profile.todayDate = today;
+        state.profile.todayXP = 0;
+        state.profile.completedTasks = {};
+      }
+
+      const wasDone = !!state.profile.completedTasks[taskId];
+      if (wasDone) {
+        delete state.profile.completedTasks[taskId];
+        state.profile.todayXP = Math.max(0, state.profile.todayXP - Number(task.xp));
+        state.profile.totalXP = Math.max(0, state.profile.totalXP - Number(task.xp));
+      } else {
+        state.profile.completedTasks[taskId] = true;
+        state.profile.todayXP += Number(task.xp);
+        state.profile.totalXP += Number(task.xp);
+        if (ev) spawnSparks(ev.clientX || window.innerWidth / 2, ev.clientY || 300);
+        showToast(`+${task.xp} XP • ${task.title} Done!`, '🦅');
+      }
+
+      renderAll();
+      await syncUserProfile();
+    };
+
+    window.saveDailyNote = async () => {
+      state.profile.dailyNote = document.getElementById('daily-note-input').value.trim();
+      await syncUserProfile();
+      showToast('Progress note saved!', '✍️');
+    };
+
+    window.saveProfileName = async () => {
+      const name = document.getElementById('profile-name-input').value.trim();
+      if (!name) return;
+      state.profile.name = name;
+      renderAll();
+      await syncUserProfile();
+      showToast('Profile updated!', '✅');
+    };
+
+    // ---------- Rendering ----------
+    function renderAll() {
+      const p = state.profile;
+      const doneCount = state.tasks.filter(t => p.completedTasks[t.id]).length;
+      const totalCount = state.tasks.length || 1;
+      const pct = Math.round((doneCount / totalCount) * 100);
+
+      // Header & Greeting
+      document.getElementById('home-name').textContent = p.name || 'Eagle';
+      document.getElementById('header-avatar').src = p.avatar;
+      document.getElementById('profile-avatar-img').src = p.avatar;
+      document.getElementById('profile-name-input').value = p.name || '';
+      document.getElementById('daily-note-input').value = p.dailyNote || '';
+
+      // Dynamic Eagle Altitude Position (rises from bottom 8% to 52%, right 6% to 22%)
+      document.getElementById('home-altitude-pct').textContent = `${pct}%`;
+      const eagleEl = document.getElementById('flying-eagle');
+      eagleEl.style.bottom = `${8 + (pct * 0.42)}%`;
+      eagleEl.style.right = `${6 + (pct * 0.16)}%`;
+
+      // Level Bar
+      const lvl = getLevelInfo(p.totalXP);
+      const lvlPct = Math.min(100, Math.max(5, Math.round(((p.totalXP - lvl.prev) / (lvl.next - lvl.prev)) * 100)));
+      document.getElementById('level-badge-num').textContent = lvl.code;
+      document.getElementById('level-title').textContent = lvl.title;
+      document.getElementById('level-xp-text').textContent = `${p.totalXP} / ${lvl.next} XP ›`;
+      document.getElementById('level-xp-bar').style.width = `${lvlPct}%`;
+
+      // 3-Stat Strip
+      document.getElementById('stat-tasks').textContent = `${doneCount}/${totalCount}`;
+      document.getElementById('stat-streak').textContent = `${p.streak} Day${p.streak > 1 ? 's' : ''}`;
+      document.getElementById('stat-xp').textContent = `${p.totalXP} XP`;
+
+      // Profile Badges
+      document.getElementById('profile-level-badge').textContent = `${lvl.code} ${lvl.title}`;
+      document.getElementById('profile-streak-badge').textContent = `${p.streak} Day${p.streak > 1 ? 's' : ''}`;
+      document.getElementById('profile-xp-badge').textContent = `${p.totalXP} XP`;
+
+      renderMissionGrid();
+      renderTasksList();
+      renderLeaderboard();
+      updateHomeRank();
+    }
+
+    function renderMissionGrid() {
+      const grid = document.getElementById('mission-grid');
+      grid.innerHTML = state.tasks.map(t => {
+        const done = !!state.profile.completedTasks[t.id];
+        return `
+          <div onclick="toggleTask('${t.id}', event)"
+               class="relative h-[106px] rounded-xl overflow-hidden cursor-pointer border ${done ? 'border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.45)] task-pop' : 'border-gold-500/25'} active:scale-95 transition select-none">
+            <img src="${t.img}" onerror="this.src='https://placehold.co/200x200/0F1A30/F5A623?text=${encodeURIComponent(t.title)}'"
+                 alt="${t.title}" class="w-full h-full object-cover ${done ? 'brightness-90' : 'brightness-75'}" />
+            <div class="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/35 to-transparent"></div>
+
+            <!-- Top-Right Checkbox -->
+            <div class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center ${done ? 'bg-emerald-500 text-white shadow' : 'bg-navy-950/60 border border-white/60'}">
+              ${done ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </div>
+
+            <!-- Bottom Label & XP Pill -->
+            <div class="absolute bottom-1 left-1 right-1 flex flex-col items-center">
+              <div class="text-[10px] font-bold text-white leading-tight truncate w-full text-center drop-shadow">
+                <span>${t.emoji}</span> ${t.title}
+              </div>
+              <div class="mt-0.5 px-2 py-[1px] rounded-full gold-gradient text-navy-950 text-[10px] font-black leading-tight shadow">
+                +${t.xp}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTasksList() {
+      const el = document.getElementById('tasks-list');
+      el.innerHTML = state.tasks.map(t => {
+        const done = !!state.profile.completedTasks[t.id];
+        return `
+          <div onclick="toggleTask('${t.id}', event)" class="glass-card rounded-xl p-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
+            <img src="${t.img}" onerror="this.src='https://placehold.co/80x80/0F1A30/F5A623?text=🦅'" class="w-10 h-10 rounded-lg object-cover border border-white/10" alt="" />
+            <div class="flex-1 min-w-0">
+              <div class="text-xs font-extrabold text-white truncate">${t.emoji} ${t.title}</div>
+              <div class="text-[10px] font-bold text-gold-300">+${t.xp} XP</div>
+            </div>
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center ${done ? 'bg-emerald-500 text-white' : 'bg-navy-950 border border-white/30'}">
+              ${done ? '✓' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
