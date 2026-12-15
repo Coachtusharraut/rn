@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    // Team profiles: all signed-in members can view the leaderboard,
+    // but each member can create/update only their own profile.
+    match /artifacts/{appId}/public/data/eagle_users/{userId} {
+      allow read: if signedIn();
+
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'name',
+          'avatar',
+          'todayXP',
+          'totalXP',
+          'streak',
+          'todayDate',
+          'completedTasks',
+          'dailyNote'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.avatar is string
+        && request.resource.data.todayXP is number
+        && request.resource.data.todayXP >= 0
+        && request.resource.data.totalXP is number
+        && request.resource.data.totalXP >= 0
+        && request.resource.data.streak is number
+        && request.resource.data.streak >= 0
+        && request.resource.data.todayDate is string
+        && request.resource.data.completedTasks is map
+        && request.resource.data.dailyNote is string
+        && request.resource.data.dailyNote.size() <= 200;
+
+      allow delete: if false;
+    }
+
+    // Mission configuration can be viewed by the team.
+    // Only an account with the Firebase custom claim { admin: true }
+    // can publish changes to the shared task list.
+    match /artifacts/{appId}/public/data/eagle_config/{configId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+  }
+}
