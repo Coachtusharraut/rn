@@ -1213,14 +1213,21 @@
     };
 
     window.saveAdminTasks = async () => {
-      state.tasks = draftTasks.filter(t => t.title.trim() !== '');
-      if (db && state.user) {
-        try {
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks'), { items: state.tasks });
-        } catch (err) {
-          console.error('Save tasks error:', err);
-        }
+      const nextTasks = draftTasks.filter(t => t.title.trim() !== '');
+      if (!db || !state.user) {
+        showToast('Please sign in to save team tasks', '⚠️');
+        return;
       }
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks'), { items: nextTasks });
+      } catch (err) {
+        console.error('Save tasks error:', err);
+        showToast(err.code === 'permission-denied'
+          ? 'Admin permission is required to update team tasks'
+          : 'Could not save team tasks. Please try again.', '🔒');
+        return;
+      }
+      state.tasks = nextTasks;
       renderAll();
       closeAdminModal();
       showToast('Team tasks updated!', '⚙️');
