@@ -4334,13 +4334,13 @@
           items:valid.map(item=>({...item,title:item.title.trim()})),
           categories:draftTvCategories,
           watchMinutes:Number(draftTvWatchMinutes || 10),
-          seedVersion:'rn-tv-collection-v2',
+          seedVersion:'rn-tv-collection-v3',
           updatedAt:Date.now(), updatedBy:ADMIN_EMAIL
         });
         state.tvLibrary = valid;
         state.tvCategories = [...draftTvCategories];
         state.tvWatchMinutes = Number(draftTvWatchMinutes || 10);
-        state.tvSeedVersion = 'rn-tv-collection-v2';
+        state.tvSeedVersion = 'rn-tv-collection-v3';
         renderTVLibrary();
         status.textContent = 'Saved. The team TV library is updated.';
         showToast('TV library saved', '📺');
@@ -4371,13 +4371,13 @@
       renderTVLibrary();
       try {
         const catalogueUrl = new URL('./rn-tv-library.json', window.location.href);
-        catalogueUrl.searchParams.set('v', 'rn-tv-collection-v2');
+        catalogueUrl.searchParams.set('v', 'rn-tv-collection-v3');
         const response = await fetch(catalogueUrl.toString(), { cache:'no-store' });
         if (!response.ok) throw new Error(`RN TV catalogue returned HTTP ${response.status}`);
         const payload = await response.json();
         const seed = Array.isArray(payload.items) ? payload.items : [];
         if (!seed.length) throw new Error('The RN TV catalogue contains no resources.');
-        const seedVersion = payload.version || 'rn-tv-collection-v2';
+        const seedVersion = payload.version || 'rn-tv-collection-v3';
         state.tvSeedItems = seed;
         state.tvSeedLoaded = true;
         state.tvCategories = Array.isArray(payload.categories) && payload.categories.length
@@ -4456,16 +4456,16 @@
       return audios[key % audios.length];
     }
 
-    const DR_BERG_SUBCATEGORIES = ['Thyroid','Weight Loss','Nutrition','Blood Sugar','Gut Health','Fatty Liver'];
+    const DR_BERG_SUBCATEGORIES = ["Basics","Understanding The Rootcause","Liver Type","Adrenal Type","Thyroid Type","Ovary Type","Understanding Ketosis and Diet Basics","Keto Foods","Keto Side Effects","Keto Plateau","Exercise in HWL diet","Keto and Intermittent Fasting","Understanding Insulin Resistance","Benefits of the Diet","Common Q&A and Misc"];
 
     function getTVCategoryOptions() {
       const collectionItems = getTVCollectionItems();
       if (state.tvCollectionFilter === 'drberg') {
-        const dynamic = collectionItems.flatMap(item => [item.subcategory,item.category]).filter(Boolean);
+        const dynamic = collectionItems.map(item => item.subcategory).filter(Boolean);
         return ['All',...new Set([...DR_BERG_SUBCATEGORIES,...dynamic].map(value => String(value).trim()).filter(Boolean))];
       }
       const configured = Array.isArray(state.tvCategories) && state.tvCategories.length ? state.tvCategories : DEFAULT_TV_CATEGORIES;
-      const inLibrary = collectionItems.map(item => item.category).filter(Boolean);
+      const inLibrary = collectionItems.filter(item => getTVCollectionKey(item) !== 'drberg').map(item => item.category).filter(Boolean);
       const unique = [...new Set([...configured,...inLibrary].map(value => String(value||'').trim()).filter(value => value && value.toLowerCase() !== 'all'))];
       return ['All',...unique];
     }
