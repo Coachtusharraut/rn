@@ -69,6 +69,7 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create, update: if signedIn()
         && request.resource.data.uid == request.auth.uid
+        && recordId == request.auth.uid + '_' + request.resource.data.date
         && isNotBlocked(appId, request.auth.uid)
         && request.resource.data.date is string
         && request.resource.data.date.size() == 10
