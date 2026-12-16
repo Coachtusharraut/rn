@@ -1670,6 +1670,7 @@
       EmailAuthProvider,
       linkWithCredential,
       reload,
+      getIdToken,
       signInWithCustomToken,
       signInAnonymously,
       signOut
@@ -3935,6 +3936,7 @@
       if (authUser && String(authUser.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
         try {
           await reload(authUser);
+          await getIdToken(authUser, true);
           state.user = auth?.currentUser || authUser;
         } catch (err) {
           console.warn('Could not refresh administrator authentication state:', err);
@@ -4980,6 +4982,7 @@
         if (String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
           try {
             await reload(user);
+            await getIdToken(user, true);
             state.user = auth?.currentUser || user;
           } catch (err) {
             console.warn('Administrator auth refresh failed; using current session state:', err);
