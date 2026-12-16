@@ -2159,8 +2159,14 @@
     function getTaskOptions(task) {
       if (!task) return [];
       if (task.id === 'sm_audio_1') {
-        const row = (state.smAudioSchedule?.[getTodayKey()] || [])[0];
-        if (row?.url) return [{ id:row.id || task.id, label:'SM Audio of the Day', type:'audio', url:row.url }];
+        const row = getTodaysSMAudio();
+        if (row?.url) return [{
+          ...row,
+          id:row.id || task.id,
+          label:row.title || 'SM Audio of the Day',
+          type:'audio',
+          url:row.url
+        }];
       }
       return (Array.isArray(task.options) ? task.options : []).filter(option => {
         const schedule = option.schedule || 'all';
