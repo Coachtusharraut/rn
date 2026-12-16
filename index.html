@@ -3613,24 +3613,23 @@
       const ranked = getRankedTeam();
       const mine = ranked.findIndex(x => x.uid === state.user?.uid);
       const myXP = Number(state.profile.totalXP || 0);
-      const leaderXP = Number(ranked[0]?.totalXP || 0);
-      const gap = Math.max(0,leaderXP-myXP);
       const words = [
-        `Small actions compound. One useful idea today can change your next week. 📈`,
-        `You're building momentum. Keep learning, then put one idea into action. 🌱`,
-        `Healthy competition, better habits. Your next milestone is within reach. 🏁`
+        'Small actions compound. One useful idea today can change your next week. 📈',
+        "You're building momentum. Keep learning, then put one idea into action. 🌱",
+        'Healthy competition, better habits. Your next milestone is within reach. 🏁'
       ];
       const nudge = words[new Date().getDate()%words.length];
-      const ahead = mine > 0 ? Number(state.teamUsers.find(member => member.uid === ranked[mine-1]?.uid)?.totalXP || ranked[mine-1]?.totalXP || 0) : 0;
-      const catchUp = mine > 0 ? ` ${Math.max(0,ahead-myXP)} XP to overtake the member above you.` : ' You are leading the leaderboard!';
+      const ahead = mine > 0 ? Number(ranked[mine-1]?.totalXP || 0) : 0;
+      const catchUp = mine > 0
+        ? ` ${Math.max(0,ahead-myXP)} XP to overtake the member above you.`
+        : ' You are leading the leaderboard!';
       const level = getChampionLevel(state.profile);
-      const nextText = level.next ? ` ${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days to ${level.next.name}.` : ' All Champion levels unlocked!';
-      const level = getChampionLevel(state.profile);
-      const levelText = level.next
-        ? ` Next level: ${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days.`
+      const nextText = level.next
+        ? ` ${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days to ${level.next.name}.`
         : ' All Champion levels unlocked!';
-      el.textContent = nudge + catchUp + nextText + levelText;
+      el.textContent = nudge + catchUp + nextText;
     }
+    
     function renderTVCategoryButtons() {
       const bar = document.getElementById('tv-filter-bar');
       if (!bar) return;
