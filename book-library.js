@@ -502,7 +502,13 @@ export function initBookLibrary(ctx) {
     const zoomLabel = document.getElementById('book-reader-zoom-label');
     if (zoomLabel) zoomLabel.textContent = Math.round((reader.zoom || 1) * 100) + '%';
     const fullscreenButton = document.getElementById('book-reader-fullscreen');
-    if (fullscreenButton) fullscreenButton.textContent = document.fullscreenElement ? '⤢ Exit full screen' : '⛶ Full screen';
+    const readerShell = document.querySelector('#modal-book-reader .book-reader-shell');
+    const fullscreenActive = !!document.fullscreenElement || !!(readerShell && readerShell.classList.contains('reader-fullscreen'));
+    if (fullscreenButton) {
+      fullscreenButton.textContent = fullscreenActive ? '⤢' : '⛶';
+      fullscreenButton.title = fullscreenActive ? 'Exit full screen' : 'Full screen';
+      fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
+    }
     if (prev) prev.disabled = reader.page <= 1;
     if (next) next.disabled = reader.page >= reader.pageCount;
   }
@@ -865,13 +871,21 @@ export function initBookLibrary(ctx) {
       shell.classList.toggle('reader-fullscreen');
     }
     const button = document.getElementById('book-reader-fullscreen');
-    if (button) button.textContent = document.fullscreenElement || shell.classList.contains('reader-fullscreen')
-      ? '⤢ Exit full screen' : '⛶ Full screen';
+    if (button) {
+      const active = !!document.fullscreenElement || shell.classList.contains('reader-fullscreen');
+      button.textContent = active ? '⤢' : '⛶';
+      button.title = active ? 'Exit full screen' : 'Full screen';
+      button.setAttribute('aria-label', button.title);
+    }
   }
 
   document.addEventListener('fullscreenchange', function() {
     const button = document.getElementById('book-reader-fullscreen');
-    if (button) button.textContent = document.fullscreenElement ? '⤢ Exit full screen' : '⛶ Full screen';
+    if (button) {
+      button.textContent = document.fullscreenElement ? '⤢' : '⛶';
+      button.title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+      button.setAttribute('aria-label', button.title);
+    }
   });
 
   async function setReaderPage(page) {
