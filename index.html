@@ -3477,9 +3477,9 @@
         <div id="tv-admin-cards" class="space-y-2">${draftTvLibrary.map((item,index) => {
           const options = [...new Set([...categories,item.category].filter(Boolean))];
           return `
-          <div data-tv-admin-item data-title="${escapeHtml((item.title||'').toLowerCase())}" data-category="${escapeHtml(item.category||'')}" class="rounded-xl border border-emerald-100 bg-white p-2.5 space-y-2">
+          <div data-tv-admin-item data-title="${escapeHtml((item.title||'').toLowerCase())}" data-category="${escapeHtml(item.category||'')}" data-speaker="${escapeHtml((item.speaker||'').toLowerCase())}" class="rounded-xl border border-emerald-100 bg-white p-2.5 space-y-2">
             <div class="flex items-center gap-2">
-              <span class="text-sm">${item.type==='audio'?'🎧':'▶'}</span>
+              <span class="text-sm">${item.type==='audio'?'🎧':item.type==='link'?'↗':'▶'}</span>
               <input value="${escapeHtml(item.title || '')}" onchange="updateTVResource(${index},'title',this.value)" class="flex-1 min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-xs font-bold text-slate-800" placeholder="Resource title" />
               <button onclick="removeTVResource(${index})" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 font-bold">×</button>
             </div>
@@ -3542,7 +3542,7 @@
       const cards = [...document.querySelectorAll('#tv-admin-cards [data-tv-admin-item]')];
       let visible = 0;
       cards.forEach(card => {
-        const show = !q || card.dataset.title.includes(q) || card.dataset.category.toLowerCase().includes(q);
+        const show = !q || card.dataset.title.includes(q) || card.dataset.category.toLowerCase().includes(q) || (card.dataset.speaker || '').includes(q);
         card.classList.toggle('hidden',!show);
         if (show) visible++;
       });
@@ -3558,6 +3558,10 @@
     window.updateTVResource = (index, field, value) => {
       if (!isAdminUser() || !draftTvLibrary[index]) return;
       draftTvLibrary[index][field] = value;
+      const card = document.querySelectorAll('#tv-admin-cards [data-tv-admin-item]')[index];
+      if (card && field === 'title') card.dataset.title = String(value||'').toLowerCase();
+      if (card && field === 'category') card.dataset.category = String(value||'');
+      if (card && field === 'speaker') card.dataset.speaker = String(value||'').toLowerCase();
     };
     window.removeTVResource = (index) => {
       if (!isAdminUser()) return;
