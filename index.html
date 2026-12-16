@@ -2228,7 +2228,7 @@
       attach: () => { if (bookLibraryModule) bookLibraryModule.attach(); },
       onTabOpened: () => { if (bookLibraryModule) bookLibraryModule.onTabOpened(); }
     };
-    import('./book-library.js').then(({ initBookLibrary }) => {
+    import('./book-library.js?v=20261216-library-frontmatter-fix').then(({ initBookLibrary }) => {
       bookLibraryModule = initBookLibrary({
         state: state,
         db: db,

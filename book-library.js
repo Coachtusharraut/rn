@@ -11,9 +11,16 @@ export function initBookLibrary(ctx) {
   const FIRST_BOOK_AUTHOR = 'Dale Carnegie';
 
   const FIRST_BOOK_PDF_BASE = '/books/chapter-';
+  const FIRST_BOOK_FRONT_MATTER = [
+    { id: 'fm01', title: 'Cover and Contents', pageCount: 3, url: '/books/front-01-cover-and-contents.pdf', order: 1 },
+    { id: 'fm02', title: 'About the Author and Book Overview', pageCount: 5, url: '/books/front-02-about-the-author.pdf', order: 2 },
+    { id: 'fm03', title: 'Preface to the Revised Edition', pageCount: 2, url: '/books/front-03-preface.pdf', order: 3 },
+    { id: 'fm04', title: 'How This Book Was Written — and Why', pageCount: 6, url: '/books/front-04-how-this-book-was-written.pdf', order: 4 },
+    { id: 'fm05', title: 'Nine Suggestions on How to Get the Most Out of This Book', pageCount: 5, url: '/books/front-05-nine-suggestions.pdf', order: 5 }
+  ];
 
   const FIRST_BOOK_CHAPTERS = [
-    { id: 'ch01', title: "Introduction + Chapter 1 — If You Want to Gather Honey, Don't Kick Over the Beehive", expectedPages: 33 },
+    { id: 'ch01', title: "Chapter 1 — If You Want to Gather Honey, Don't Kick Over the Beehive", expectedPages: 12 },
     { id: 'ch02', title: 'Chapter 2 — The Big Secret of Dealing with People', expectedPages: 11 },
     { id: 'ch03', title: 'Chapter 3 — He Who Can Do This Has the Whole World with Him', expectedPages: 15 },
     { id: 'ch04', title: "Chapter 1 — Do This and You'll Be Welcome Anywhere", expectedPages: 11 },
@@ -50,7 +57,8 @@ export function initBookLibrary(ctx) {
     title: FIRST_BOOK_TITLE,
     author: FIRST_BOOK_AUTHOR,
     category: 'Mindset & Leadership',
-    description: '30 chapter readings. The introduction and preface are included with Chapter 1.',
+    description: '30 chapters, with the preface, introduction and reading guide kept separately.',
+    frontMatter: FIRST_BOOK_FRONT_MATTER,
     chapters: FIRST_BOOK_CHAPTERS.map((chapter, index) => ({
       id: chapter.id,
       title: chapter.title,
@@ -78,6 +86,15 @@ export function initBookLibrary(ctx) {
   const slug = function(value) {
     return String(value || '').normalize('NFKD').toLowerCase()
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
+  };
+
+  const isFirstBookRecord = function(book) {
+    return !!book && (book.id === FIRST_BOOK_ID || slug(book.title) === FIRST_BOOK_ID);
+  };
+
+  const firstBookChapterUrl = function(chapter) {
+    const match = /^ch(\d{2})$/.exec(String(chapter && chapter.id || ''));
+    return match ? FIRST_BOOK_PDF_BASE + match[1] + '.pdf' : (chapter && chapter.url || '');
   };
 
   const allChapters = function() {
@@ -193,10 +210,26 @@ export function initBookLibrary(ctx) {
     let html = '<div class="library-detail-head"><button type="button" class="library-back-button" onclick="backToBookShelf()">← All books</button>' +
       '<div class="library-detail-category">' + esc(book.category || 'Book') + '</div><h3>' + esc(book.title) + '</h3>' +
       '<p>' + esc(book.author || '') + '</p><div class="library-detail-summary">' + chapters.length + ' chapters · ' +
-      (totalPages ? totalRead + ' / ' + totalPages + ' pages read' : 'Import the chapter PDFs to begin') + '</div></div>';
+      (totalPages ? totalRead + ' / ' + totalPages + ' pages read' : 'Reading starts below') + '</div></div>';
+
+    const frontMatter = (book.frontMatter || []).slice().sort(function(a, b) { return Number(a.order || 0) - Number(b.order || 0); });
+    if (frontMatter.length) {
+      html += '<div class="px-1 pt-1"><div class="text-[9px] font-black uppercase tracking-widest text-amber-800">Before You Begin</div><div class="text-[8px] text-slate-500 mt-0.5">Preface, introduction and reading guide — kept separate from chapter shuffle.</div></div>';
+      html += frontMatter.map(function(item, index) {
+        const p = progressCounts(item);
+        return '<button type="button" class="library-chapter-row" data-book-id="' + esc(book.id) +
+          '" data-chapter-id="' + esc(item.id) + '" onclick="openBookChapter(this.dataset.bookId,this.dataset.chapterId)">' +
+          '<span class="library-chapter-number">R' + String(index + 1).padStart(2, '0') + '</span>' +
+          '<span class="library-chapter-copy"><b>' + esc(item.title) + '</b><small>' +
+          (item.url ? (p.read + ' / ' + (p.total || item.pageCount || '—') + ' pages read · ' + formatTime(p.seconds)) : 'PDF not available') +
+          '</small></span><span class="library-chapter-xp">' + p.read + ' XP</span><span class="library-chapter-arrow">›</span></button>';
+      }).join('');
+    }
+
+    html += '<div class="px-1 pt-2"><div class="text-[9px] font-black uppercase tracking-widest text-emerald-900">Chapters · ' + chapters.length + '</div><div class="text-[8px] text-slate-500 mt-0.5">Shuffle and daily reading select from chapters only.</div></div>';
     html += chapters.map(function(chapter, index) {
       const p = progressCounts(chapter);
-      const hasFile = !!chapter.url;
+      const hasFile = !!(isFirstBookRecord(book) ? firstBookChapterUrl(chapter) : chapter.url);
       const complete = p.total > 0 && p.read >= p.total;
       return '<button type="button" class="library-chapter-row ' + (complete ? 'complete' : '') + '" data-book-id="' + esc(book.id) +
         '" data-chapter-id="' + esc(chapter.id) + '" onclick="openBookChapter(this.dataset.bookId,this.dataset.chapterId)">' +
@@ -560,10 +593,16 @@ export function initBookLibrary(ctx) {
 
   async function startBookReader(bookId, chapterId) {
     const book = books.find(function(item) { return item.id === bookId; });
-    const chapter = book && (book.chapters || []).find(function(item) { return item.id === chapterId; });
+    const chapter = book && (
+      (book.chapters || []).find(function(item) { return item.id === chapterId; }) ||
+      (book.frontMatter || []).find(function(item) { return item.id === chapterId; })
+    );
     if (!book || !chapter) return;
-    if (!chapter.url) {
-      ctx.showToast('This chapter PDF has not been published yet.', '📚');
+    const pdfUrl = isFirstBookRecord(book)
+      ? (chapter.id && /^ch\d{2}$/.test(chapter.id) ? firstBookChapterUrl(chapter) : chapter.url)
+      : chapter.url;
+    if (!pdfUrl) {
+      ctx.showToast('This reading PDF is not available yet.', '📚');
       return;
     }
     if (!window.pdfjsLib) {
@@ -598,7 +637,7 @@ export function initBookLibrary(ctx) {
     modal.setAttribute('aria-hidden', 'false');
     try {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      const loading = window.pdfjsLib.getDocument({ url: chapter.url });
+      const loading = window.pdfjsLib.getDocument({ url: pdfUrl });
       reader.pdf = await loading.promise;
       reader.pageCount = reader.pdf.numPages;
       reader.page = Math.min(Math.max(1, reader.page), reader.pageCount);
@@ -709,18 +748,24 @@ export function initBookLibrary(ctx) {
         if (Array.isArray(config.books)) {
           const bundledFirstBook = DEFAULT_BOOKS.find(function(item) { return item.id === FIRST_BOOK_ID; });
           books = config.books.map(function(book) {
-            if (book.id !== FIRST_BOOK_ID || !bundledFirstBook) return book;
-            const fallbackChapters = new Map((bundledFirstBook.chapters || []).map(function(chapter) { return [chapter.id, chapter]; }));
+            if (!isFirstBookRecord(book) || !bundledFirstBook) return book;
+            const savedChapters = Array.isArray(book.chapters) ? book.chapters : [];
+            const normalizedChapters = bundledFirstBook.chapters.map(function(fallbackChapter, index) {
+              const savedChapter = savedChapters.find(function(item) { return item.id === fallbackChapter.id; }) || savedChapters[index] || {};
+              return Object.assign({}, savedChapter, fallbackChapter, {
+                id: fallbackChapter.id,
+                title: fallbackChapter.title,
+                pageCount: fallbackChapter.pageCount,
+                url: firstBookChapterUrl(fallbackChapter)
+              });
+            });
             return Object.assign({}, bundledFirstBook, book, {
-              chapters: (book.chapters || []).map(function(chapter) {
-                const fallbackChapter = fallbackChapters.get(chapter.id) || {};
-                return Object.assign({}, fallbackChapter, chapter, {
-                  url: chapter.url || fallbackChapter.url || ''
-                });
-              })
+              id: FIRST_BOOK_ID,
+              frontMatter: bundledFirstBook.frontMatter,
+              chapters: normalizedChapters
             });
           });
-          if (!books.some(function(book) { return book.id === FIRST_BOOK_ID; }) && bundledFirstBook) books.unshift(bundledFirstBook);
+          if (!books.some(function(book) { return isFirstBookRecord(book); }) && bundledFirstBook) books.unshift(bundledFirstBook);
         }
       }
       renderBookLibrary();

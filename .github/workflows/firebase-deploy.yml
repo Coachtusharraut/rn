@@ -26,16 +26,60 @@ jobs:
           mkdir -p books/raw
           curl --fail --location --retry 3 --retry-delay 2 "$BOOK_ARCHIVE_URL" --output "$RUNNER_TEMP/rnchamps-book-chapters.zip"
           unzip -j "$RUNNER_TEMP/rnchamps-book-chapters.zip" '*.pdf' -d books/raw
-          count=$(find books/raw -maxdepth 1 -type f -iname '*.pdf' | wc -l | tr -d ' ')
-          test "$count" = "30"
-          i=1
-          while IFS= read -r file; do
-            target=$(printf "chapter-%02d.pdf" "$i")
-            mv "$file" "books/$target"
-            i=$((i + 1))
-          done < <(find books/raw -maxdepth 1 -type f -iname '*.pdf' | sort -V)
-          rm -rf books/raw
-          echo "Prepared $count individual PDFs for Firebase Hosting."
+          python -m pip install --quiet pymupdf
+          python - <<'PY'
+          import fitz
+          from pathlib import Path
+          import re
+
+          raw = Path("books/raw")
+          books = Path("books")
+          files = sorted(
+              [p for p in raw.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"],
+              key=lambda p: int(re.match(r"^\\d+", p.name).group()) if re.match(r"^\\d+", p.name) else 10**9
+          )
+          if len(files) != 30:
+              raise SystemExit(f"Expected 30 chapter PDFs in source ZIP; found {len(files)}")
+
+          # The old first PDF contains the 21-page opening material plus Chapter 1.
+          # Separate the opening material so shuffle/daily reading can select chapters only.
+          first = fitz.open(files[0])
+          if len(first) != 33:
+              raise SystemExit(f"Expected 33 pages in the original combined first PDF; found {len(first)}")
+
+          front_sections = [
+              ("front-01-cover-and-contents.pdf", 0, 3),
+              ("front-02-about-the-author.pdf", 3, 8),
+              ("front-03-preface.pdf", 8, 10),
+              ("front-04-how-this-book-was-written.pdf", 10, 16),
+              ("front-05-nine-suggestions.pdf", 16, 21),
+          ]
+          for filename, start, end in front_sections:
+              part = fitz.open()
+              part.insert_pdf(first, from_page=start, to_page=end - 1)
+              part.save(books / filename, garbage=4, deflate=True)
+              part.close()
+
+          chapter_one = fitz.open()
+          chapter_one.insert_pdf(first, from_page=21, to_page=32)
+          chapter_one.save(books / "chapter-01.pdf", garbage=4, deflate=True)
+          chapter_one.close()
+          first.close()
+
+          for number, source in enumerate(files[1:], start=2):
+              target = books / f"chapter-{number:02d}.pdf"
+              source.replace(target)
+
+          raw_files = list(raw.glob("*.pdf"))
+          for source in raw_files:
+              source.unlink()
+          raw.rmdir()
+
+          total = len(list(books.glob("*.pdf")))
+          if total != 35:
+              raise SystemExit(f"Expected 35 hosted PDFs (5 front matter + 30 chapters); found {total}")
+          print("Prepared 5 separate introductory PDFs and 30 standalone chapter PDFs.")
+          PY
 
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
