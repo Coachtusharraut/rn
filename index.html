@@ -1859,7 +1859,7 @@
   <!-- ==================== FIREBASE & APP LOGIC ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { initBookLibrary } from './book-library.js';
+    // Load the optional Library independently so a Library asset/network error cannot blank the core app.
     import {
       getAuth,
       setPersistence,
@@ -2187,22 +2187,33 @@
       progressCalendarSelectedDate: getTodayKey()
     };
 
-    const bookLibrary = initBookLibrary({
-      state: state,
-      db: db,
-      appId: appId,
-      doc: doc,
-      setDoc: setDoc,
-      onSnapshot: onSnapshot,
-      uploadAdminResourceFile: uploadAdminResourceFile,
-      saveLocalProfileCache: saveLocalProfileCache,
-      syncUserProfile: syncUserProfile,
-      ensureTodayMissionState: ensureTodayMissionState,
-      getTodayKey: getTodayKey,
-      isAdminUser: isAdminUser,
-      showToast: showToast,
-      renderAll: renderAll,
-      escapeHtml: escapeHtml
+    let bookLibraryModule = null;
+    const bookLibrary = {
+      attach: () => { if (bookLibraryModule) bookLibraryModule.attach(); },
+      onTabOpened: () => { if (bookLibraryModule) bookLibraryModule.onTabOpened(); }
+    };
+    import('./book-library.js').then(({ initBookLibrary }) => {
+      bookLibraryModule = initBookLibrary({
+        state: state,
+        db: db,
+        appId: appId,
+        doc: doc,
+        setDoc: setDoc,
+        onSnapshot: onSnapshot,
+        uploadAdminResourceFile: uploadAdminResourceFile,
+        saveLocalProfileCache: saveLocalProfileCache,
+        syncUserProfile: syncUserProfile,
+        ensureTodayMissionState: ensureTodayMissionState,
+        getTodayKey: getTodayKey,
+        isAdminUser: isAdminUser,
+        showToast: showToast,
+        renderAll: renderAll,
+        escapeHtml: escapeHtml
+      });
+      if (state.user) bookLibraryModule.attach();
+      if (state.activeTab === 'library') bookLibraryModule.onTabOpened();
+    }).catch(error => {
+      console.error('Library module failed to load; core RN Champs app will continue:', error);
     });
 
     // Account-specific local profile backup: a display/render error or temporary
