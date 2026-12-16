@@ -1165,6 +1165,13 @@
           <button onclick="toggleActivityFullscreen()" class="px-3 py-2 rounded-lg bg-white/10 text-white text-[10px] font-bold">⛶ Full screen</button>
           <button onclick="openActivityExternal()" class="px-3 py-2 rounded-lg bg-white/10 text-white text-[10px] font-bold">↗ Open link</button>
         </div>
+        <div id="tv-watch-status" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-2">
+          <div class="flex items-center justify-between gap-2 text-[10px] font-extrabold text-emerald-900">
+            <span>📺 Learning progress</span><span id="tv-watch-time">0:00 / 10:00</span>
+          </div>
+          <div class="h-2 rounded-full bg-emerald-100 overflow-hidden mt-1.5"><div id="tv-watch-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400" style="width:0%"></div></div>
+          <div id="tv-watch-message" class="text-[9px] text-emerald-800 mt-1">Keep watching. Ten focused minutes count as completed.</div>
+        </div>
         <p id="media-completion-hint" class="text-[10px] text-slate-400 text-center">Finish the video or audio to complete this mission.</p>
       </div>
     </div>
@@ -2046,7 +2053,7 @@
       if (!task) return [];
       if (task.id === 'sm_audio_1') {
         const row = (state.smAudioSchedule?.[getTodayKey()] || [])[0];
-        if (row?.url) return [{ id:row.id || task.id, label:row.title || 'SM Audio of the Day', type:row.type || 'video', url:row.url }];
+        if (row?.url) return [{ id:row.id || task.id, label:'SM Audio of the Day', type:row.type || 'video', url:row.url }];
       }
       return (Array.isArray(task.options) ? task.options : []).filter(option => {
         const schedule = option.schedule || 'all';
@@ -2168,6 +2175,98 @@
       return youtubeApiPromise;
     }
 
+    // ---------- TV watch-time tracking ----------
+    const TV_VIDEO_COMPLETION_SECONDS = 600;
+
+    function formatWatchTime(seconds) {
+      const value = Math.max(0,Math.floor(seconds || 0));
+      return `${Math.floor(value/60)}:${String(value%60).padStart(2,'0')}`;
+    }
+
+    function updateTVWatchUI() {
+      if (!currentActivity?.isTV) return;
+      const seconds = Number(currentActivity.watchSeconds || 0);
+      const pct = Math.min(100,Math.round(seconds / TV_VIDEO_COMPLETION_SECONDS * 100));
+      const time = document.getElementById('tv-watch-time');
+      const bar = document.getElementById('tv-watch-bar');
+      const message = document.getElementById('tv-watch-message');
+      if (time) time.textContent = `${formatWatchTime(seconds)} / 10:00`;
+      if (bar) bar.style.width = `${pct}%`;
+      if (message) message.textContent = seconds >= TV_VIDEO_COMPLETION_SECONDS
+        ? '10 focused minutes completed. Great learning!'
+        : `${Math.max(0,TV_VIDEO_COMPLETION_SECONDS-seconds)} seconds left to complete this watch.`;
+    }
+
+    async function saveTVWatchProgress(completed = false) {
+      if (!currentActivity?.isTV || !state.user || !db) return;
+      const id = currentActivity.option.id || currentActivity.taskId;
+      const previous = state.profile.tvWatchProgress || {};
+      const seconds = Math.max(Number(previous[id]?.seconds || 0),Number(currentActivity.watchSeconds || 0));
+      state.profile.tvWatchProgress = {
+        ...previous,
+        [id]: { seconds, completed:!!completed || !!previous[id]?.completed, updatedAt:Date.now(), title:currentActivity.option.label || currentActivity.option.title || '' }
+      };
+      try {
+        await setDoc(doc(db,'artifacts',appId,'public','data','eagle_users',state.user.uid), {
+          tvWatchProgress:state.profile.tvWatchProgress
+        }, { merge:true });
+      } catch (err) {
+        console.warn('TV watch progress could not be saved:',err);
+      }
+    }
+
+    function startTVWatchClock() {
+      if (!currentActivity?.isTV) return;
+      currentActivity.isPlaying = true;
+      currentActivity.lastTickAt = Date.now();
+      if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
+      state.tvWatchTimer = setInterval(async () => {
+        if (!currentActivity?.isTV || !currentActivity.isPlaying) return;
+        const now = Date.now();
+        const elapsed = Math.min(6,Math.max(0,(now-(currentActivity.lastTickAt || now))/1000));
+        currentActivity.lastTickAt = now;
+        if (document.visibilityState !== 'visible') return;
+        currentActivity.watchSeconds = Number(currentActivity.watchSeconds || 0) + elapsed;
+        updateTVWatchUI();
+        if (currentActivity.watchSeconds >= TV_VIDEO_COMPLETION_SECONDS) {
+          await completeTVResource();
+          return;
+        }
+        if (currentActivity.watchSeconds - Number(currentActivity.lastSavedSeconds || 0) >= 30) {
+          currentActivity.lastSavedSeconds = currentActivity.watchSeconds;
+          await saveTVWatchProgress(false);
+        }
+      },5000);
+    }
+
+    function pauseTVWatchClock() {
+      if (currentActivity) currentActivity.isPlaying = false;
+      if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
+      state.tvWatchTimer = null;
+      saveTVWatchProgress(false);
+    }
+
+    async function completeTVResource(reason = '10-minute watch') {
+      if (!currentActivity?.isTV || currentActivity.tvCompleted) return;
+      currentActivity.tvCompleted = true;
+      currentActivity.isPlaying = false;
+      if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
+      state.tvWatchTimer = null;
+      await saveTVWatchProgress(true);
+      const count = Object.values(state.profile.tvWatchProgress || {}).filter(item => item?.completed).length;
+      const vehicle = getRaceVehicle(state.profile.totalXP || 0);
+      const gapText = vehicle.next ? `${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}` : 'Top ride unlocked!';
+      const title = currentActivity.option.label || 'this resource';
+      const message = reason === 'video ended'
+        ? `Completed: ${title}. Keep learning! ${gapText}`
+        : `10-minute watch done! ${count} resources completed. ${gapText}`;
+      const hint = document.getElementById('media-completion-hint');
+      if (hint) hint.textContent = '✅ Watched! Your learning progress has been saved.';
+      updateTVWatchUI();
+      renderTVLibrary();
+      showToast(message,'🏆');
+    }
+
     window.openActivityMedia = async (taskId, optionId, suppliedOption = null) => {
       const foundTask = state.tasks.find(t => t.id === taskId);
       const task = foundTask || { id:taskId, title:suppliedOption?.category || 'TV Library' };
@@ -2177,11 +2276,26 @@
         return;
       }
       window.closeTaskOptions();
-      currentActivity = { taskId, option, trackCompletion:!!foundTask && suppliedOption?.trackCompletion !== false };
+      const isTV = suppliedOption?.isTV === true || taskId === 'tv_library';
+      const savedWatch = state.profile.tvWatchProgress?.[option.id] || {};
+      currentActivity = {
+        taskId, option,
+        isTV,
+        trackCompletion:isTV || (!!foundTask && suppliedOption?.trackCompletion !== false),
+        watchSeconds:Number(savedWatch.seconds || 0),
+        lastSavedSeconds:Number(savedWatch.seconds || 0),
+        tvCompleted:!!savedWatch.completed,
+        isPlaying:false
+      };
       document.getElementById('media-title').textContent = option.label || getMissionDisplayTitle(task);
       document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
       document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
-      document.getElementById('media-completion-hint').textContent = 'Finish the video or audio to complete this mission.';
+      document.getElementById('media-completion-hint').textContent = isTV
+        ? 'Watch for 10 focused minutes to complete this video.'
+        : 'Finish the video or audio to complete this mission.';
+      const watchStatus = document.getElementById('tv-watch-status');
+      watchStatus.classList.toggle('hidden', !isTV || (option.type !== 'video' && !getYoutubeId(option.url)));
+      if (isTV) updateTVWatchUI();
       document.getElementById('modal-media').classList.remove('hidden');
 
       const url = option.url.trim();
@@ -2197,7 +2311,14 @@
             width:'100%', height:'100%', videoId:youtubeId,
             playerVars:{ autoplay:0, controls:1, rel:0, playsinline:1, modestbranding:1 },
             events:{ onStateChange:(event) => {
-              if (event.data === YT.PlayerState.ENDED) window.markCurrentActivityDone(true);
+              if (!currentActivity) return;
+              if (currentActivity.isTV) {
+                if (event.data === YT.PlayerState.PLAYING) startTVWatchClock();
+                else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.BUFFERING || event.data === YT.PlayerState.CUED) pauseTVWatchClock();
+                if (event.data === YT.PlayerState.ENDED) completeTVResource('video ended');
+              } else if (event.data === YT.PlayerState.ENDED) {
+                window.markCurrentActivityDone(true);
+              }
             }}
           });
         } else if (drivePreview && (option.type === 'audio' || option.type === 'link')) {
@@ -2211,13 +2332,18 @@
             <p class="text-[10px] text-slate-400">Audio playback stays inside ReshapeNation.</p>
           </div>`;
           const audio = document.getElementById('activity-audio-player');
+          audio.addEventListener('ended', () => currentActivity?.isTV ? completeTVResource('audio ended') : window.markCurrentActivityDone(true));
           audio.play().catch(() => {});
         } else if (getVimeoEmbed(url)) {
           wrap.innerHTML = `<iframe id="activity-vimeo-player" src="${getVimeoEmbed(url)}" title="${escapeHtml(option.label || 'Video')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
           document.getElementById('media-completion-hint').textContent = 'Close this preview when finished. The mission will be marked complete.';
         } else if (option.type === 'video' || isDirectVideo(url)) {
-          wrap.innerHTML = `<video id="activity-video-player" controls playsinline onended="markCurrentActivityDone(true)" class="w-full h-full object-contain"><source src="${escapeHtml(url)}"></video>`;
-          document.getElementById('activity-video-player').play().catch(() => {});
+          wrap.innerHTML = `<video id="activity-video-player" controls playsinline class="w-full h-full object-contain"><source src="${escapeHtml(url)}"></video>`;
+          const video = document.getElementById('activity-video-player');
+          video.addEventListener('play', () => currentActivity?.isTV ? startTVWatchClock() : null);
+          video.addEventListener('pause', () => currentActivity?.isTV ? pauseTVWatchClock() : null);
+          video.addEventListener('ended', () => currentActivity?.isTV ? completeTVResource('video ended') : window.markCurrentActivityDone(true));
+          video.play().catch(() => {});
         } else {
           wrap.innerHTML = `<iframe id="activity-iframe-player" src="${escapeHtml(url)}" title="${escapeHtml(option.label || 'Resource')}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
           document.getElementById('media-completion-hint').textContent = 'Close this resource when finished. Some websites may block embedding; use Open link if needed.';
@@ -2242,14 +2368,20 @@
 
     window.closeActivityMedia = (finishedByMember = false) => {
       const activity = currentActivity;
+      if (activity?.isTV) {
+        if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
+        state.tvWatchTimer = null;
+        if (activity.isPlaying) saveTVWatchProgress(false);
+      }
       try { currentYoutubePlayer?.destroy?.(); } catch (_) {}
       currentYoutubePlayer = null;
       currentActivity = null;
       document.getElementById('activity-player-wrap').innerHTML = '';
+      document.getElementById('tv-watch-status')?.classList.add('hidden');
       document.getElementById('modal-media').classList.add('hidden');
-      // Reading, Drive and Vimeo embeds do not report completion to this page.
-      // Closing their in-app viewer counts as finishing the resource.
-      if (finishedByMember && activity && activity.trackCompletion) {
+      // TV content is completed only by playback-time threshold or natural end.
+      // Simply closing the player never grants completion.
+      if (!activity?.isTV && finishedByMember && activity && activity.trackCompletion) {
         const url = activity.option.url || '';
         const nativeCompletionTracked = !!getYoutubeId(url) || isDirectAudio(url) || isDirectVideo(url);
         const embeddedCompletion = !nativeCompletionTracked && (
@@ -2268,6 +2400,10 @@
 
     window.markCurrentActivityDone = () => {
       if (!currentActivity) return;
+      if (currentActivity.isTV) {
+        completeTVResource('video ended');
+        return;
+      }
       const taskId = currentActivity.taskId;
       if (currentActivity.trackCompletion && !state.profile.completedTasks[taskId]) {
         window.toggleTask(taskId);
@@ -3437,7 +3573,7 @@
       return [...byId.values()];
     }
     const TV_CATEGORIES = [
-      'Prospecting & Stories','Partner Building','Personal Growth',
+      'SM Audio','Prospecting & Stories','Partner Building','Personal Growth',
       'PV & Productivity','Product & Retail','Business & Leadership'
     ];
     function getTVRecommendedItem(items) {
