@@ -26,7 +26,8 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly([
           'uid','name','avatar','todayXP','totalXP','streak',
-          'todayDate','completedTasks','dailyNote','newContacts','dtmCount','missionDays','tvWatchProgress','weeklyXPByDate'
+          'todayDate','completedTasks','dailyNote','newContacts','dtmCount','missionDays',
+          'consistencyDays','consistencyCycleId','tvWatchProgress','weeklyXPByDate'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80
@@ -47,6 +48,10 @@ service cloud.firestore {
         && request.resource.data.dtmCount >= 0
         && request.resource.data.missionDays is list
         && request.resource.data.missionDays.size() <= 365
+        && request.resource.data.consistencyDays is list
+        && request.resource.data.consistencyDays.size() <= 365
+        && request.resource.data.consistencyCycleId is string
+        && request.resource.data.consistencyCycleId.size() <= 64
         && request.resource.data.tvWatchProgress is map
         && request.resource.data.weeklyXPByDate is map
         && request.resource.data.weeklyXPByDate.keys().size() <= 35
