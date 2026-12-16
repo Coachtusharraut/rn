@@ -1186,6 +1186,18 @@
       }
     };
 
+    // Restore the Google action if a mobile browser returns from a cancelled auth popup.
+    const resetGoogleLoginButton = () => {
+      const btn = document.getElementById('google-login-btn');
+      if (!btn) return;
+      btn.disabled = false;
+      btn.innerHTML = '<span class="google-g-mark">G</span><span>Continue with Google</span>';
+    };
+    window.addEventListener('pageshow', resetGoogleLoginButton);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') resetGoogleLoginButton();
+    });
+
     window.handleQuickGuestLogin = async () => {
       if (!auth) {
         // Pure local demo mode fallback
