@@ -63,6 +63,25 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Daily progress snapshots: members can write only their own dated record.
+    // Only the administrator can read the collection and view the team dashboard.
+    match /artifacts/{appId}/public/data/daily_progress/{recordId} {
+      allow read: if isAdmin();
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && isNotBlocked(appId, request.auth.uid)
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^\\d{4}-\\d{2}-\\d{2}
+  }
+})
+        && request.resource.data.completedTasks is map
+        && request.resource.data.completedTaskIds is list
+        && request.resource.data.completedCount is number
+        && request.resource.data.totalTasks is number
+        && request.resource.data.todayXP is number;
+      allow delete: if isAdmin();
+    }
+
     // Shared mission configuration is editable only by the administrator email.
     match /artifacts/{appId}/public/data/eagle_config/{configId} {
       allow read: if signedIn();
