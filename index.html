@@ -703,6 +703,13 @@
           <div id="admin-overview-stats" class="grid grid-cols-2 gap-2"></div>
           <div class="rounded-xl bg-slate-900/75 border border-white/10 p-3">
             <div class="flex items-center justify-between mb-2">
+              <div class="text-xs font-extrabold text-white">Daily activity</div>
+              <div class="text-[9px] text-slate-400">Tasks completed</div>
+            </div>
+            <div id="admin-daily-trend" class="overflow-x-auto"></div>
+          </div>
+          <div class="rounded-xl bg-slate-900/75 border border-white/10 p-3">
+            <div class="flex items-center justify-between mb-2">
               <div class="text-xs font-extrabold text-white">Mission completion</div>
               <div id="admin-chart-caption" class="text-[9px] text-slate-400"></div>
             </div>
@@ -1939,6 +1946,33 @@
       `).join('');
 
       document.getElementById('admin-chart-caption').textContent = `${rows.length} member-days · ${trackedDates} dates`;
+      const dailyCounts = {};
+      rows.forEach(row => {
+        const count = row.completedCount ?? (Array.isArray(row.completedTaskIds)
+          ? row.completedTaskIds.length
+          : Object.values(row.completedTasks || {}).filter(Boolean).length);
+        dailyCounts[row.date] = (dailyCounts[row.date] || 0) + count;
+      });
+      const dates = [];
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - (state.adminProgressDays - 1));
+      for (let offset=0; offset<state.adminProgressDays; offset++) {
+        const day = new Date(startDate);
+        day.setDate(startDate.getDate()+offset);
+        const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
+        dates.push({key,label:day.toLocaleDateString('en-IN',{day:'numeric',month:'short'}),value:dailyCounts[key] || 0});
+      }
+      const dailyMax = Math.max(1,...dates.map(day => day.value));
+      document.getElementById('admin-daily-trend').innerHTML = `
+        <div class="flex items-end gap-1 min-w-max h-[76px]">
+          ${dates.map((day,index) => `
+            <div class="w-6 shrink-0 h-full flex flex-col justify-end items-center gap-1" title="${day.key}: ${day.value} task completions">
+              <span class="text-[8px] font-bold text-slate-300">${day.value || ''}</span>
+              <div class="w-3.5 rounded-t-md" style="height:${Math.max(5,Math.round(day.value/dailyMax*48))}px;background:${['#22d3ee','#a78bfa','#fb7185','#34d399','#fbbf24','#60a5fa'][index%6]}"></div>
+              <span class="text-[7px] text-slate-500">${day.label}</span>
+            </div>
+          `).join('')}
+        </div>`;
       const taskPalette = ['#22d3ee','#a78bfa','#fb7185','#34d399','#fbbf24','#60a5fa','#f472b6','#2dd4bf','#c084fc','#fb923c','#4ade80'];
       const taskStats = state.tasks.map((task,index) => {
         const count = rows.reduce((sum,row) => {
