@@ -2244,7 +2244,7 @@
       attach: () => { if (bookLibraryModule) bookLibraryModule.attach(); },
       onTabOpened: () => { if (bookLibraryModule) bookLibraryModule.onTabOpened(); }
     };
-    import('./book-library.js?v=20261216-reader-modes-exit-library-mission').then(({ initBookLibrary }) => {
+    import('./book-library.js?v=20261216-reader-modes-exit-library-mission-final').then(({ initBookLibrary }) => {
       bookLibraryModule = initBookLibrary({
         state: state,
         db: db,
