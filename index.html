@@ -919,31 +919,64 @@
 
     window.handleAuthSubmit = async (e) => {
       e.preventDefault();
+
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value;
       const errBox = document.getElementById('auth-error');
       const btn = document.getElementById('auth-submit-btn');
+      const mode = state.authMode;
+
+      const showAuthError = (message) => {
+        errBox.textContent = message;
+        errBox.classList.remove('hidden');
+        errBox.setAttribute('role', 'alert');
+        errBox.setAttribute('aria-live', 'assertive');
+      };
+
+      errBox.textContent = '';
       errBox.classList.add('hidden');
 
       if (!auth) {
-        errBox.textContent = 'Firebase not configured. Use Instant Guest Access below.';
-        errBox.classList.remove('hidden');
+        showAuthError('Authentication is unavailable right now. Please refresh and try again.');
+        return;
+      }
+
+      if (mode === 'signup' && password.length < 6) {
+        showAuthError('Password must be at least 6 characters long.');
+        document.getElementById('auth-password').focus();
         return;
       }
 
       btn.disabled = true;
-      btn.textContent = 'Connecting...';
+      btn.textContent = mode === 'login' ? 'SIGNING IN...' : 'CREATING ACCOUNT...';
+
       try {
-        if (state.authMode === 'login') {
+        if (mode === 'login') {
           await signInWithEmailAndPassword(auth, email, password);
         } else {
           await createUserWithEmailAndPassword(auth, email, password);
         }
+        // onAuthStateChanged handles the successful redirect to onboarding/dashboard.
       } catch (err) {
-        errBox.textContent = err.message.replace('Firebase:', '').trim();
-        errBox.classList.remove('hidden');
+        console.error('Email/password authentication failed:', err);
+        const messages = {
+          'auth/email-already-in-use': 'This email is already registered. Please use Login instead.',
+          'auth/invalid-email': 'Please enter a valid email address.',
+          'auth/weak-password': 'Password must be at least 6 characters long.',
+          'auth/operation-not-allowed': 'Email/password sign-up is disabled in Firebase. Enable the Email/Password provider in Firebase Console → Authentication → Sign-in method.',
+          'auth/user-not-found': 'No account found with this email. Please create an account first.',
+          'auth/wrong-password': 'Incorrect password. Please try again.',
+          'auth/invalid-credential': 'Email or password is incorrect. Please check and try again.',
+          'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
+          'auth/network-request-failed': 'Network error. Check your internet connection and try again.',
+          'auth/email-already-exists': 'This email is already registered. Please use Login instead.'
+        };
+        const message = messages[err.code] || err.message || 'Something went wrong. Please try again.';
+        // IMPORTANT: reset the button state before showing the error.
+        // setAuthMode() hides the error box, so do not call it after showAuthError().
         btn.disabled = false;
-        setAuthMode(state.authMode);
+        btn.textContent = mode === 'login' ? 'LOGIN & FLY →' : 'CREATE ACCOUNT →';
+        showAuthError(message);
       }
     };
 
