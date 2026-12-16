@@ -608,6 +608,11 @@
       font-size:10px; font-weight:800;
     }
     .tv-filter.active { background:linear-gradient(110deg,#DDF6DF,#FFE5A2); border-color:#EBC76A; color:#254C32; }
+    .home-race-card { background:linear-gradient(120deg,#123C31 0%,#145342 52%,#3D351B 100%); box-shadow:0 8px 24px rgba(8,30,24,.22),inset 0 1px 0 rgba(255,255,255,.12); }
+    .race-meter-track { height:13px; position:relative; border-radius:999px; background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.25); overflow:visible; }
+    .race-meter-fill { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:linear-gradient(90deg,#8BE3A2,#F8C75E,#FF8B42); transition:width .45s ease; }
+    .race-meter-marker { position:absolute; top:-9px; font-size:22px; line-height:1; transform:translateX(0); filter:drop-shadow(0 2px 2px rgba(0,0,0,.25)); transition:left .45s ease; }
+    .race-nav-highlight { color:#FBBF24 !important; background:rgba(251,191,36,.12); border:1px solid rgba(251,191,36,.4); border-radius:13px; box-shadow:0 0 14px rgba(251,191,36,.2); padding:5px 8px !important; }
     .race-lane {
       display:flex; align-items:center; gap:9px; padding:10px;
       border:1px solid #DDEBDD; border-radius:16px;
@@ -801,6 +806,18 @@
           </div>
         </section>
 
+          <!-- Always-visible team race meter -->
+          <button type="button" onclick="switchTab('leaderboard')" class="home-race-card w-full text-left rounded-2xl p-3 border border-amber-300/50 shadow-lg active:scale-[.99] transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2"><span class="text-xl">🏆</span><div><div class="text-[11px] font-black text-amber-100 uppercase tracking-wide">Team Race · Live Leaderboard</div><div class="text-[10px] text-white/75">Your position</div></div></div>
+              <div id="home-race-position" class="text-2xl font-black text-amber-300">#1</div>
+            </div>
+            <div class="flex items-center justify-between mt-2 gap-2"><div id="home-race-vehicle" class="text-sm font-black text-white">🚶 Walk</div><div id="home-race-next" class="text-[9px] font-bold text-amber-100/90">50 XP to Bicycle 🚲</div></div>
+            <div class="race-meter-track mt-2"><div id="home-race-meter" class="race-meter-fill" style="width:0%"></div><span id="home-race-marker" class="race-meter-marker" style="left:-12px">🚶</span></div>
+            <div class="flex items-center justify-between mt-2 text-[9px] font-bold text-white/70"><span>WALK</span><span>BICYCLE</span><span>MOTORBIKE</span><span>FERRARI</span><span>ROCKET</span></div>
+            <div class="mt-2 text-center text-[10px] font-extrabold text-amber-200">Tap to see where everyone stands →</div>
+          </button>
+
         <!-- Compact dashboard: everything stays above bottom navigation -->
         <!-- Compact Dashboard Content -->
         <div class="home-dashboard-content">
@@ -833,8 +850,8 @@
               <span id="stat-tasks" class="text-xs font-extrabold text-white">#1</span>
             </div>
             <div class="flex items-center justify-center gap-1">
-              <span class="text-sm">🏍️</span>
-              <span id="stat-streak" class="text-xs font-extrabold text-white">Comet 100</span>
+              <span class="text-sm">🚦</span>
+              <span id="stat-streak" class="text-xs font-extrabold text-white">Walk</span>
             </div>
             <div class="flex items-center justify-center gap-1">
               <span class="text-sm">⚡</span>
@@ -862,21 +879,7 @@
             </div>
           </div>
 
-          <!-- Today Rank Banner -->
-          <div class="rank-card glass-card rounded-2xl px-3 py-2 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <span class="text-2xl drop-shadow">🏆</span>
-              <div>
-                <div class="text-[10px] font-semibold text-slate-300 leading-none">Today Rank</div>
-                <div id="home-rank-num" class="text-xl font-black text-white leading-tight">#1</div>
-              </div>
-            </div>
-            <button onclick="switchTab('leaderboard')" class="px-4 py-2 rounded-full gold-gradient text-navy-950 font-extrabold text-xs flex items-center gap-1.5 gold-glow active:scale-95 transition">
-              <span>🏆</span>
-              <span>Leaderboard</span>
-              <span>›</span>
-            </button>
-          </div>
+          <!-- Team race position is highlighted near the top of Home. -->
         </div>
 
       </main>
@@ -930,7 +933,7 @@
       <main id="tab-leaderboard" class="hidden flex-1 px-3 py-3 space-y-3">
         <!-- Header & Filter Pills -->
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-white flex items-center gap-1.5"><span>🏆</span> Team Leaderboard</h2>
+          <div><h2 class="text-base font-extrabold text-white flex items-center gap-1.5"><span>🏁</span> Team Race</h2><p class="text-[9px] text-amber-200 font-bold">Healthy competition. Grow together.</p></div>
           <div class="flex bg-navy-950/80 p-0.5 rounded-lg border border-white/10">
             <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950">Today</button>
             <button id="lb-filter-all" onclick="setLeaderboardFilter('all')" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300">All Time</button>
@@ -995,8 +998,8 @@
               <div id="profile-level-badge" class="text-xs font-extrabold text-gold-300">L1 Eaglet</div>
             </div>
             <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
-              <div class="text-lg">🔥</div>
-              <div id="profile-streak-badge" class="text-xs font-extrabold text-white">1 Day</div>
+              <div class="text-lg">🚀</div>
+              <div id="profile-streak-badge" class="text-xs font-extrabold text-white">🚶 Walk</div>
             </div>
             <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
               <div class="text-lg">🪙</div>
@@ -2497,12 +2500,13 @@
       const raceRanked = getRankedTeam();
       const myRaceIndex = raceRanked.findIndex(member => member.uid === state.user?.uid);
       document.getElementById('stat-tasks').textContent = `#${myRaceIndex >= 0 ? myRaceIndex + 1 : 1}`;
-      document.getElementById('stat-streak').textContent = getBikeInfo(p.totalXP).name;
       document.getElementById('stat-xp').textContent = `${p.totalXP} XP`;
+      renderRaceMeter();
 
       // Profile Badges
       document.getElementById('profile-level-badge').textContent = `${lvl.current.code} ${lvl.current.name}`;
-      document.getElementById('profile-streak-badge').textContent = `${p.streak} Day${p.streak > 1 ? 's' : ''}`;
+      const raceVehicle = getRaceVehicle(p.totalXP);
+      document.getElementById('profile-streak-badge').textContent = `${raceVehicle.emoji} ${raceVehicle.name}`;
       document.getElementById('profile-xp-badge').textContent = `${p.totalXP} XP`;
 
       renderMissionGrid();
@@ -2554,12 +2558,42 @@
     }
 
     // ---------- Leaderboard ----------
-    function getBikeInfo(xp = 0) {
-      if (xp >= 500) return { name:'Thunder 1000', emoji:'🏍️', color:'#E8A62A', tier:'Legend' };
-      if (xp >= 300) return { name:'Storm 500', emoji:'🏍️', color:'#8B5CF6', tier:'Pro' };
-      if (xp >= 150) return { name:'Blaze 300', emoji:'🏍️', color:'#0EA5A4', tier:'Racer' };
-      if (xp >= 50) return { name:'Sprint 150', emoji:'🏍️', color:'#3B82F6', tier:'Rider' };
-      return { name:'Comet 100', emoji:'🏍️', color:'#16A34A', tier:'Starter' };
+    // Vehicle stages are a playful visual for XP pace, not real-world speed.
+    const RACE_VEHICLES = [
+      { min:0, max:49, name:'Walk', emoji:'🚶', color:'#16A34A', next:50 },
+      { min:50, max:149, name:'Bicycle', emoji:'🚲', color:'#0D9488', next:150 },
+      { min:150, max:299, name:'Motorbike', emoji:'🏍️', color:'#2563EB', next:300 },
+      { min:300, max:499, name:'Ferrari', emoji:'🏎️', color:'#D97706', next:500 },
+      { min:500, max:799, name:'Rocket', emoji:'🚀', color:'#9333EA', next:800 },
+      { min:800, max:Infinity, name:'Spaceship', emoji:'🛸', color:'#DB2777', next:null }
+    ];
+    function getRaceVehicle(xp = 0) {
+      const total = Math.max(0,Number(xp)||0);
+      const stageIndex = RACE_VEHICLES.findIndex(stage => total >= stage.min && total <= stage.max);
+      const stage = RACE_VEHICLES[Math.max(0,stageIndex)];
+      const next = RACE_VEHICLES[stageIndex+1] || null;
+      const progress = next ? Math.max(0,Math.min(100,Math.round((total-stage.min)/(stage.next-stage.min)*100))) : 100;
+      return { ...stage, stageIndex, next, progress, remaining:next ? Math.max(0,stage.next-total) : 0 };
+    }
+    function renderRaceMeter() {
+      const ranked = getRankedTeam();
+      const index = ranked.findIndex(member => member.uid === state.user?.uid);
+      const rank = index >= 0 ? index+1 : '—';
+      const vehicle = getRaceVehicle(state.profile.totalXP);
+      const rankEl = document.getElementById('home-rank-num');
+      const positionEl = document.getElementById('home-race-position');
+      const vehicleEl = document.getElementById('home-race-vehicle');
+      const nextEl = document.getElementById('home-race-next');
+      const meter = document.getElementById('home-race-meter');
+      const marker = document.getElementById('home-race-marker');
+      if(rankEl) rankEl.textContent = `#${rank}`;
+      if(positionEl) positionEl.textContent = `#${rank}`;
+      if(vehicleEl){vehicleEl.textContent=`${vehicle.emoji} ${vehicle.name}`;vehicleEl.style.color=vehicle.color;}
+      if(nextEl) nextEl.textContent = vehicle.next ? `${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}` : 'Top stage reached!';
+      if(meter) meter.style.width = `${vehicle.progress}%`;
+      if(marker){marker.textContent=vehicle.emoji;marker.style.left=`calc(${vehicle.progress}% - 12px)`;}
+      const nav=document.getElementById('nav-leaderboard');
+      if(nav) nav.classList.add('race-nav-highlight');
     }
 
     function getRankedTeam() {
@@ -2618,7 +2652,7 @@
       const podiumLabels = ['🥈 P2','👑 P1','🥉 P3'];
       document.getElementById('lb-podium').innerHTML = podiumOrder.map((member,index) => {
         if (!member) return '<div></div>';
-        const bike = getBikeInfo(member.totalXP || 0);
+        const bike = getRaceVehicle(member.totalXP || 0);
         return `
           <div class="flex flex-col items-center gap-1 rounded-xl bg-white/70 border border-emerald-100 p-2">
             <span class="text-[9px] font-black text-emerald-800">${podiumLabels[index]}</span>
@@ -2632,7 +2666,7 @@
 
       document.getElementById('lb-list').innerHTML = ranked.map((member,index) => {
         const isMe = state.user && member.uid === state.user.uid;
-        const bike = getBikeInfo(member.totalXP || 0);
+        const bike = getRaceVehicle(member.totalXP || 0);
         const value = Number(member[key] || 0);
         const barW = Math.max(5,Math.round(value/maxXP*100));
         return `
@@ -2645,10 +2679,10 @@
                 <span class="text-[10px] font-black text-amber-800">${value} XP</span>
               </div>
               <div class="relative mt-1 h-3 rounded-full bg-emerald-100 border border-emerald-200 overflow-hidden">
-                <div class="absolute inset-y-0 left-0 rounded-full" style="width:${barW}%;background:linear-gradient(90deg,#9DD9A7,${bike.color})"></div>
-                <span class="absolute top-[-3px] text-sm leading-none" style="left:calc(min(${barW}%, 92%) )">${bike.emoji}</span>
+                <div class="absolute inset-y-0 left-0 rounded-full" style="width:${bike.progress}%;background:linear-gradient(90deg,#9DD9A7,${bike.color})"></div>
+                <span class="absolute top-[-5px] text-base leading-none" style="left:calc(min(${bike.progress}%, 90%) )">${bike.emoji}</span>
               </div>
-              <div class="mt-0.5 text-[9px] font-bold text-emerald-700">${bike.name} · ${bike.tier}</div>
+              <div class="mt-0.5 text-[9px] font-bold text-emerald-700">${bike.name} · ${(bike.next ? bike.remaining + ' XP to ' + bike.next.name : 'Top stage')}</div>
             </div>
           </div>
         `;
