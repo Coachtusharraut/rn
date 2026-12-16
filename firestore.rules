@@ -83,7 +83,10 @@ service cloud.firestore {
         && request.resource.data.completedTaskIds is list
         && request.resource.data.completedCount is number
         && request.resource.data.totalTasks is number
-        && request.resource.data.todayXP is number;
+        && request.resource.data.todayXP is number
+        && request.resource.data.newContacts is number
+        && request.resource.data.dtmCount is number
+        && request.resource.data.missionDays is list;
       allow delete: if isAdmin();
     }
 
