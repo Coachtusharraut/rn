@@ -498,6 +498,43 @@
       #mission-grid .mission-name { font-size:9px; }
     }
 
+    /* Give missions real screen space: avoid the collapsed, unreadable tile strip. */
+    #tab-home > .home-dashboard-content > .missions-card {
+      flex:1 1 260px !important;
+      min-height:245px !important;
+      overflow:hidden !important;
+    }
+    #tab-home > .home-dashboard-content > #mission-grid,
+    #tab-home > .home-dashboard-content > .missions-card > #mission-grid {
+      flex:1 1 auto !important;
+      min-height:0 !important;
+      grid-template-rows:repeat(3,minmax(68px,1fr)) !important;
+      grid-auto-rows:minmax(68px,1fr) !important;
+      align-content:stretch !important;
+    }
+    #tab-home > .home-dashboard-content > .missions-card > #mission-grid > .mission-tile {
+      min-height:68px !important;
+      height:100% !important;
+    }
+    @media (max-height:760px) {
+      #tab-home > .home-dashboard-content > .missions-card {
+        flex-basis:225px !important;
+        min-height:215px !important;
+      }
+      #tab-home > .home-dashboard-content > .missions-card > #mission-grid {
+        grid-template-rows:repeat(3,minmax(60px,1fr)) !important;
+        grid-auto-rows:minmax(60px,1fr) !important;
+      }
+      #tab-home > .home-dashboard-content > .missions-card > #mission-grid > .mission-tile {
+        min-height:60px !important;
+      }
+    }
+    @media (max-width:360px) {
+      #tab-home > .home-dashboard-content > .missions-card { padding:8px !important; }
+      #tab-home > .home-dashboard-content > .missions-card > #mission-grid { gap:5px !important; }
+      #mission-grid .mission-name { font-size:10px; }
+    }
+
   </style>
 </head>
 <body class="flex justify-center">
