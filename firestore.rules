@@ -15,18 +15,25 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/blocked_users/$(userId));
     }
 
+    function isEmailNotBlocked(appId) {
+      return !(request.auth.token.email is string)
+        || request.auth.token.email.lower() == 'tusharraut2001@gmail.com'
+        || !exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/blocked_emails/$(request.auth.token.email.lower()));
+    }
+
     // Shared leaderboard profiles: all signed-in members can view the leaderboard.
     // Members can only modify their own profile; the administrator can manage all.
     match /artifacts/{appId}/public/data/eagle_users/{userId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && isEmailNotBlocked(appId);
       allow create, update: if isAdmin() || (
         signedIn()
         && request.auth.uid == userId
         && isNotBlocked(appId, userId)
+        && isEmailNotBlocked(appId)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly([
           'uid','name','avatar','todayXP','totalXP','streak',
-          'todayDate','completedTasks','dailyNote','newContacts','dtmCount','missionDays',
+          'todayDate','completedTasks','dailyNote','newContacts','dtmCount','challengeMessages','messagesCountedCycleId','missionDays',
           'consistencyDays','consistencyCycleId','dailyMissionCounts','contactsCountedCycleId','tvWatchProgress','weeklyXPByDate'
         ])
         && request.resource.data.name is string
@@ -46,6 +53,10 @@ service cloud.firestore {
         && request.resource.data.newContacts >= 0
         && request.resource.data.dtmCount is number
         && request.resource.data.dtmCount >= 0
+        && request.resource.data.challengeMessages is number
+        && request.resource.data.challengeMessages >= 0
+        && request.resource.data.messagesCountedCycleId is string
+        && request.resource.data.messagesCountedCycleId.size() <= 64
         && request.resource.data.missionDays is list
         && request.resource.data.missionDays.size() <= 365
         && request.resource.data.consistencyDays is list
@@ -64,7 +75,7 @@ service cloud.firestore {
 
     // Private email metadata: readable by the account owner and administrator only.
     match /artifacts/{appId}/private_user_meta/{userId} {
-      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == userId && isEmailNotBlocked(appId));
       allow create, update: if isAdmin() || (
         signedIn()
         && request.auth.uid == userId
@@ -78,11 +89,13 @@ service cloud.firestore {
     match /artifacts/{appId}/private_user_meta/{userId}/resource_notes/{resourceId} {
       allow read: if signedIn()
         && request.auth.uid == userId
-        && isNotBlocked(appId, userId);
+        && isNotBlocked(appId, userId)
+        && isEmailNotBlocked(appId);
 
       allow create, update: if signedIn()
         && request.auth.uid == userId
         && isNotBlocked(appId, userId)
+        && isEmailNotBlocked(appId)
         && request.resource.data.keys().hasOnly([
           'resourceId','resourceTitle','resourceType','content','updatedAt'
         ])
@@ -97,7 +110,19 @@ service cloud.firestore {
 
       allow delete: if signedIn()
         && request.auth.uid == userId
-        && isNotBlocked(appId, userId);
+        && isNotBlocked(appId, userId)
+        && isEmailNotBlocked(appId);
+    }
+
+    // Email-wide app blocks. A signed-in member can check only their own email marker;
+    // only the verified administrator can list, create, change or remove email blocks.
+    match /artifacts/{appId}/public/data/blocked_emails/{emailId} {
+      allow get: if isAdmin() || (signedIn() && (
+        resource == null ||
+        ((request.auth.token.email is string) && resource.data.email == request.auth.token.email.lower())
+      ));
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     // A removed member can read only their own block marker so the app can sign them out.
@@ -110,11 +135,12 @@ service cloud.firestore {
     // Daily progress snapshots: members can write only their own dated record.
     // Only the administrator can read the collection and view the team dashboard.
     match /artifacts/{appId}/public/data/daily_progress/{recordId} {
-      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && isEmailNotBlocked(appId));
       allow create, update: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && recordId == request.auth.uid + '_' + request.resource.data.date
         && isNotBlocked(appId, request.auth.uid)
+        && isEmailNotBlocked(appId)
         && request.resource.data.date is string
         && request.resource.data.date.size() == 10
         && request.resource.data.completedTasks is map
@@ -131,7 +157,7 @@ service cloud.firestore {
 
     // Shared mission configuration is editable only by the administrator email.
     match /artifacts/{appId}/public/data/eagle_config/{configId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && isEmailNotBlocked(appId);
       allow write: if isAdmin();
     }
   }
