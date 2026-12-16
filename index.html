@@ -1669,6 +1669,7 @@
       createUserWithEmailAndPassword,
       EmailAuthProvider,
       linkWithCredential,
+      reload,
       signInWithCustomToken,
       signInAnonymously,
       signOut
@@ -1804,13 +1805,17 @@
 
     // ---------- Admin Identity ----------
     const ADMIN_EMAIL = 'tusharraut2001@gmail.com';
+    function getAdminIdentityUser() {
+      return auth?.currentUser || state.user || null;
+    }
     function isAdminEmailAccount() {
-      const email = String(state.user?.email || auth?.currentUser?.email || '').trim().toLowerCase();
+      const email = String(getAdminIdentityUser()?.email || '').trim().toLowerCase();
       return email === ADMIN_EMAIL.toLowerCase();
     }
     function isAdminUser() {
-      const verified = state.user?.emailVerified === true || auth?.currentUser?.emailVerified === true;
-      return isAdminEmailAccount() && verified;
+      const user = getAdminIdentityUser();
+      return !!user && String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+        && user.emailVerified === true;
     }
     function refreshAdminControls() {
       const emailMatch = isAdminEmailAccount();
@@ -3923,9 +3928,27 @@
 
     // ---------- Admin Task Editor Modal ----------
     let draftTasks = [];
-    window.openAdminModal = () => {
+    window.openAdminModal = async () => {
+      // Refresh the Firebase user before checking admin privileges. This fixes stale
+      // emailVerified/auth state after mobile sign-in or account verification.
+      const authUser = auth?.currentUser || state.user;
+      if (authUser && String(authUser.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        try {
+          await reload(authUser);
+          state.user = auth?.currentUser || authUser;
+        } catch (err) {
+          console.warn('Could not refresh administrator authentication state:', err);
+        }
+      }
+      refreshAdminControls();
       if (!isAdminUser()) {
-        showToast('Admin access is restricted', '🔒');
+        const signedInEmail = String(getAdminIdentityUser()?.email || '').trim().toLowerCase();
+        showToast(
+          signedInEmail !== ADMIN_EMAIL.toLowerCase()
+            ? 'Please sign in with the administrator Google account'
+            : 'Administrator email is not verified. Sign in with Google or verify this email.',
+          '🔒'
+        );
         return;
       }
       draftTasks = state.tasks.map(t => ({ ...t, options: Array.isArray(t.options) ? t.options.map(o => ({...o})) : [] }));
@@ -4954,6 +4977,14 @@
           return;
         }
         state.user = user;
+        if (String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+          try {
+            await reload(user);
+            state.user = auth?.currentUser || user;
+          } catch (err) {
+            console.warn('Administrator auth refresh failed; using current session state:', err);
+          }
+        }
         refreshAdminControls();
         try {
           const blockedRef = doc(db, 'artifacts', appId, 'public', 'data', 'blocked_users', user.uid);
