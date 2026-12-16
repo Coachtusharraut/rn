@@ -2744,7 +2744,7 @@
       drberg:    { title:'Dr Berg', countLabel:'1', xp:5 },
       contacts:  { title:'Add Contacts', countLabel:'2', xp:20 },
       message:   { title:'Messages', countLabel:'10', xp:10 },
-      sm_audio_1:{ title:'SM Audio', countLabel:'1', xp:10 }
+      sm_audio_1:{ title:'SM Audio', countLabel:'Watch TV', xp:10 }
     };
 
     function applyMissionDisplaySettings(items) {
@@ -3044,6 +3044,21 @@
     window.handleMissionTap = (taskId, ev) => {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
+
+      // SM Audio is a shortcut to the full TV audio collection, not a
+      // one-tap completion. Members choose the audio they want to play there.
+      if (taskId === 'sm_audio_1') {
+        document.getElementById('modal-task-options')?.classList.add('hidden');
+        state.tvCollectionFilter = 'audio';
+        state.tvFilter = 'All';
+        state.tvSearchQuery = '';
+        const search = document.getElementById('tv-search-input');
+        if (search) search.value = '';
+        renderTVLibrary();
+        window.switchTab('tv');
+        return;
+      }
+
       if (taskId === 'message') {
         const personal = state.profile.messageLink || '';
         const defaultUrl = (getTaskOptions(task).find(option => option.url) || {}).url || '';
