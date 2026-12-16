@@ -530,8 +530,7 @@
       getAuth,
       onAuthStateChanged,
       GoogleAuthProvider,
-      signInWithRedirect,
-      getRedirectResult,
+      signInWithPopup,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
       signInWithCustomToken,
@@ -738,11 +737,11 @@
       }
 
       btn.disabled = true;
-      btn.textContent = 'Redirecting to Google...';
+      btn.textContent = 'Opening Google sign-in...';
       try {
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-        await signInWithRedirect(auth, provider);
+        await signInWithPopup(auth, provider);
       } catch (err) {
         errBox.textContent = err.message.replace('Firebase:', '').trim();
         errBox.classList.remove('hidden');
@@ -1235,15 +1234,6 @@
 
     // ---------- Auth State Boot ----------
     if (auth) {
-      getRedirectResult(auth).catch((err) => {
-        console.error('Google sign-in redirect error:', err);
-        const errBox = document.getElementById('auth-error');
-        if (errBox) {
-          errBox.textContent = err.message.replace('Firebase:', '').trim();
-          errBox.classList.remove('hidden');
-        }
-      });
-
       onAuthStateChanged(auth, async (user) => {
         if (!user) {
           state.user = null;
