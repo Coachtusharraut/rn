@@ -108,7 +108,7 @@
       display:flex; flex-direction:column; gap:clamp(4px, .8dvh, 8px);
     }
     #tab-home > div:nth-child(2) > .glass-card { flex:0 0 auto; }
-    #tab-home > div:nth-child(2) > .glass-card:nth-child(4) { flex:1 1 auto; min-height:0; overflow:hidden; }
+    #tab-home > div:nth-child(2) > .glass-card:nth-child(3) { flex:1 1 auto; min-height:0; overflow:hidden; }
     #mission-grid { grid-template-rows:repeat(2, minmax(0, 1fr)); gap:5px; }
     #mission-grid > div { height:clamp(54px, 9dvh, 78px) !important; }
     #tab-home > div:nth-child(3) { display:none; }
@@ -124,7 +124,7 @@
     #lb-podium { flex:0 0 auto; max-height:190px; padding:9px 10px 0; }
     #lb-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
     #lb-list > div { padding-top:5px; padding-bottom:5px; }
-    #tab-profile { overflow-y:auto !important; overscroll-behavior:contain; }
+    #tab-profile { overflow:hidden !important; overscroll-behavior:none; }
     #tab-profile > .glass-card { padding:12px; }
     #tab-profile #profile-avatar-img { width:64px; height:64px; }
     nav[aria-label="Main navigation"] {
@@ -137,7 +137,7 @@
       #tab-home > div:first-child { height:74px !important; }
       #mission-grid > div { height:clamp(48px, 7.5dvh, 62px) !important; }
       #tab-home > div:nth-child(2) { gap:4px; }
-      #tab-home > div:nth-child(2) > .glass-card:nth-child(4) { padding:7px; }
+      #tab-home > div:nth-child(2) > .glass-card:nth-child(3) { padding:7px; }
       #tab-home .text-2xl { font-size:1.25rem; }
     }
   </style>
@@ -1142,8 +1142,7 @@
     // ---------- Leaderboard ----------
     function getRankedTeam() {
       const map = new Map();
-      // Seed demo members so leaderboard always looks inspiring
-      DEMO_MEMBERS.forEach(m => map.set(m.uid, m));
+      // Only real registered team members appear on the live leaderboard.
       // Merge live Firestore users
       state.teamUsers.forEach(u => {
         if (u && u.uid && u.name) map.set(u.uid, u);
