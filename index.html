@@ -2918,10 +2918,22 @@
         }
         state.tasks = applyMissionDisplaySettings(normalizeSMAudioTasks(state.tasks));
         const missionSchemaVersion = Number((snap.data() || {}).schemaVersion || 0);
-        if (missionSchemaVersion < 2 && !state.tasks.some(task => task.id === 'calls')) {
-          const callsTask = DEFAULT_TASKS.find(task => task.id === 'calls');
-          const messageIndex = state.tasks.findIndex(task => task.id === 'message');
-          state.tasks.splice(messageIndex >= 0 ? messageIndex + 1 : state.tasks.length,0,{...callsTask});
+        if (missionSchemaVersion < 2) {
+          let callsTask = state.tasks.find(task => task.id === 'calls' || ['calls','number of calls'].includes(String(task.title || '').trim().toLowerCase()));
+          if (!callsTask) {
+            callsTask = { ...DEFAULT_TASKS.find(task => task.id === 'calls') };
+            const messageIndex = state.tasks.findIndex(task => task.id === 'message');
+            state.tasks.splice(messageIndex >= 0 ? messageIndex + 1 : state.tasks.length,0,callsTask);
+          } else {
+            Object.assign(callsTask,{ quantityEnabled:true, quantityTarget:Math.max(1,Number(callsTask.quantityTarget || 1)), xpMode:'per_unit', xpPerUnit:10, unitLabel:'call', unitLabelPlural:'calls', entryLabel:'Total calls made today' });
+            const callsIndex = state.tasks.indexOf(callsTask);
+            const messageIndex = state.tasks.findIndex(task => task.id === 'message');
+            if (messageIndex >= 0 && callsIndex !== messageIndex + 1) {
+              state.tasks.splice(callsIndex,1);
+              const nextMessageIndex = state.tasks.findIndex(task => task.id === 'message');
+              state.tasks.splice(nextMessageIndex + 1,0,callsTask);
+            }
+          }
         }
         renderAll();
       }, (err) => console.error('Tasks listener error:', err));
@@ -3389,6 +3401,18 @@
         return;
       }
 
+      if (task.redirectTarget === 'tv') {
+        state.tvCollectionFilter = ['all','audio','video','drberg'].includes(task.redirectCollection) ? task.redirectCollection : 'all';
+        state.tvFilter = String(task.redirectCategory || 'All');
+        state.tvSubcategoryFilter = String(task.redirectSubcategory || 'All');
+        state.tvSearchQuery = '';
+        const searchInput = document.getElementById('tv-search-input');
+        if (searchInput) searchInput.value = '';
+        renderTVLibrary();
+        document.getElementById('modal-task-options')?.classList.add('hidden');
+        window.switchTab('tv');
+        return;
+      }
       // SM Audio is a shortcut to the full TV audio collection, not a
       // one-tap completion. Members choose the audio they want to play there.
       // Dr Berg opens the TV library's dedicated Dr Berg video collection.
@@ -3411,18 +3435,6 @@
         return;
       }
 
-      if (task.redirectTarget === 'tv') {
-        state.tvCollectionFilter = ['all','audio','video','drberg'].includes(task.redirectCollection) ? task.redirectCollection : 'all';
-        state.tvFilter = String(task.redirectCategory || 'All');
-        state.tvSubcategoryFilter = String(task.redirectSubcategory || 'All');
-        state.tvSearchQuery = '';
-        const searchInput = document.getElementById('tv-search-input');
-        if (searchInput) searchInput.value = '';
-        renderTVLibrary();
-        document.getElementById('modal-task-options')?.classList.add('hidden');
-        window.switchTab('tv');
-        return;
-      }
 
       if (taskId === 'message') {
         const personal = state.profile.messageLink || '';
