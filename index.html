@@ -3413,6 +3413,8 @@
         window.switchTab('tv');
         return;
       }
+
+
       // SM Audio is a shortcut to the full TV audio collection, not a
       // one-tap completion. Members choose the audio they want to play there.
       // Dr Berg opens the TV library's dedicated Dr Berg video collection.
@@ -5053,7 +5055,7 @@
                 <input type="number" min="0" value="${xpValue}" onchange="updateDraftTask(${index},'${xpField}',Math.max(0,Number(this.value)))" class="w-full px-1 py-2 rounded-lg bg-slate-950 border border-white/10 text-center text-xs font-bold text-cyan-200" aria-label="${xpLabel}" title="${xpLabel}" />
               </div>
               <input value="${escapeHtml(task.img || '')}" onchange="updateDraftTask(${index},'img',this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-white/10 text-[10px] text-slate-200" placeholder="Image URL (optional)" aria-label="Mission image URL" />
-              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2">
+              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2" ${quantityEnabled?'open':''}>
                 <summary class="cursor-pointer text-[10px] font-extrabold text-cyan-200">COUNT &amp; XP SETTINGS ${quantityEnabled ? '· Quantity enabled' : '· Single completion'}</summary>
                 <div class="mt-2 grid grid-cols-2 gap-2">
                   <label class="text-[9px] font-bold text-slate-300">Progress tracking
@@ -5082,7 +5084,7 @@
                   ` : '<p class="col-span-2 text-[9px] text-slate-500">This mission awards its XP once when marked complete.</p>'}
                 </div>
               </details>
-              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2">
+              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2" ${task.redirectTarget==='tv'?'open':''}>
                 <summary class="cursor-pointer text-[10px] font-extrabold text-emerald-200">REDIRECT DESTINATION ${task.redirectTarget==='tv' ? '· RN TV' : ''}</summary>
                 <div class="mt-2 grid grid-cols-2 gap-2">
                   <label class="text-[9px] font-bold text-slate-300">On mission tap
