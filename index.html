@@ -1013,6 +1013,14 @@
       document.getElementById('admin-edit-tasks-btn')?.classList.toggle('hidden', !admin);
     }
 
+    // ---------- Challenge Theme ----------
+    const DEFAULT_CHALLENGE_THEME = {
+      title: '15-Day Consistency Champions',
+      startDate: '2026-12-17',
+      endDate: '2026-12-31',
+      imageUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80'
+    };
+
     // ---------- App State ----------
     let state = {
       authMode: 'login',
@@ -1031,6 +1039,7 @@
       tasks: [...DEFAULT_TASKS],
       smAudioSchedule: {},
       pendingSMAudioSchedule: null,
+      challengeTheme: { ...DEFAULT_CHALLENGE_THEME },
       teamUsers: [],
       teamPrivateMeta: [],
       unsubPrivateMeta: null,
@@ -1040,6 +1049,7 @@
       unsubTasks: null,
       unsubBlock: null,
       unsubAudioSchedule: null,
+      unsubChallenge: null,
       dailyProgress: [],
       unsubDailyProgress: null,
       adminProgressDays: 7
@@ -1060,7 +1070,7 @@
       if (xp >= 300) return { code: 'L4', title: 'Golden Eagle', next: 500, prev: 300 };
       if (xp >= 150) return { code: 'L3', title: 'Sky Hunter', next: 300, prev: 150 };
       if (xp >= 50)  return { code: 'L2', title: 'Fledgling', next: 150, prev: 50 };
-      return { code: 'L1', title: 'Eaglet', next: 50, prev: 0 };
+      return { code: 'L1', title: 'Rising Champion', next: 50, prev: 0 };
     }
 
     // ---------- Toast & Effects ----------
@@ -1255,9 +1265,11 @@
       if (state.unsubPrivateMeta) state.unsubPrivateMeta();
       if (state.unsubBlock) state.unsubBlock();
       if (state.unsubAudioSchedule) state.unsubAudioSchedule();
+      if (state.unsubChallenge) state.unsubChallenge();
       if (state.unsubDailyProgress) state.unsubDailyProgress();
       state.unsubBlock = null;
       state.unsubAudioSchedule = null;
+      state.unsubChallenge = null;
       state.unsubDailyProgress = null;
       state.dailyProgress = [];
       if (auth) await signOut(auth);
@@ -1440,6 +1452,17 @@
         state.smAudioSchedule = snap.exists() ? (snap.data().itemsByDate || {}) : {};
         renderAll();
       }, (err) => console.error('SM Audio schedule listener error:', err));
+
+      const challengeDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'challenge_theme');
+      state.unsubChallenge = onSnapshot(challengeDoc, (snap) => {
+        state.challengeTheme = snap.exists()
+          ? { ...DEFAULT_CHALLENGE_THEME, ...snap.data() }
+          : { ...DEFAULT_CHALLENGE_THEME };
+        renderChallengeBanner();
+        if (isAdminUser() && !document.getElementById('admin-theme-panel')?.classList.contains('hidden')) {
+          renderChallengeAdminEditor();
+        }
+      }, (err) => console.error('Challenge theme listener error:', err));
     }
 
     function enterMainDashboard() {
@@ -1801,27 +1824,134 @@
       }
     };
 
+    // ---------- Challenge dates and banner ----------
+    function parseLocalDate(value) {
+      const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!match) return null;
+      const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      return isNaN(date.getTime()) ? null : date;
+    }
+
+    function formatChallengeDate(date, includeYear = false) {
+      if (!date) return '';
+      return date.toLocaleDateString('en-IN', {
+        day:'numeric', month:'short', ...(includeYear ? {year:'numeric'} : {})
+      });
+    }
+
+    function renderChallengeBanner() {
+      const theme = { ...DEFAULT_CHALLENGE_THEME, ...(state.challengeTheme || {}) };
+      const titleEl = document.getElementById('challenge-banner-title');
+      const datesEl = document.getElementById('challenge-banner-dates');
+      const statusEl = document.getElementById('challenge-banner-status');
+      const imageEl = document.getElementById('challenge-banner-image');
+      if (!titleEl || !datesEl || !statusEl || !imageEl) return;
+
+      titleEl.textContent = theme.title || 'Consistency Champions';
+      imageEl.src = theme.imageUrl || DEFAULT_CHALLENGE_THEME.imageUrl;
+      const start = parseLocalDate(theme.startDate);
+      const end = parseLocalDate(theme.endDate);
+      if (!start || !end || end < start) {
+        datesEl.textContent = 'Challenge dates not set';
+        statusEl.textContent = 'New challenge coming soon';
+        return;
+      }
+
+      const duration = Math.round((end - start) / 86400000) + 1;
+      const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+      const range = sameMonth
+        ? `${start.getDate()}–${formatChallengeDate(end, true)}`
+        : `${formatChallengeDate(start)} – ${formatChallengeDate(end, true)}`;
+      datesEl.textContent = `${range} · ${duration} day${duration === 1 ? '' : 's'}`;
+
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      start.setHours(0,0,0,0);
+      end.setHours(0,0,0,0);
+      if (today < start) {
+        const days = Math.round((start - today) / 86400000);
+        statusEl.textContent = days === 0 ? 'Starts today' : `Starts in ${days} day${days === 1 ? '' : 's'}`;
+        statusEl.dataset.phase = 'upcoming';
+      } else if (today <= end) {
+        const day = Math.round((today - start) / 86400000) + 1;
+        statusEl.textContent = `Day ${day} of ${duration} · Keep showing up!`;
+        statusEl.dataset.phase = 'active';
+      } else {
+        const days = Math.round((today - end) / 86400000);
+        statusEl.textContent = `This round has ended · ${days} day${days === 1 ? '' : 's'} ago`;
+        statusEl.dataset.phase = 'ended';
+      }
+    }
+
+    function renderChallengeAdminEditor() {
+      const theme = { ...DEFAULT_CHALLENGE_THEME, ...(state.challengeTheme || {}) };
+      const title = document.getElementById('challenge-title-input');
+      const start = document.getElementById('challenge-start-input');
+      const end = document.getElementById('challenge-end-input');
+      const image = document.getElementById('challenge-image-input');
+      const previewTitle = document.getElementById('challenge-theme-preview-title');
+      const previewImage = document.getElementById('challenge-theme-preview-image');
+      if (!title || !start || !end || !image) return;
+      title.value = theme.title || '';
+      start.value = theme.startDate || '';
+      end.value = theme.endDate || '';
+      image.value = theme.imageUrl || '';
+      if (previewTitle) previewTitle.textContent = theme.title || 'Challenge theme';
+      if (previewImage) previewImage.src = theme.imageUrl || DEFAULT_CHALLENGE_THEME.imageUrl;
+    }
+
+    window.saveChallengeTheme = async () => {
+      if (!isAdminUser() || !db) return;
+      const title = document.getElementById('challenge-title-input').value.trim();
+      const startDate = document.getElementById('challenge-start-input').value;
+      const endDate = document.getElementById('challenge-end-input').value;
+      const imageUrl = document.getElementById('challenge-image-input').value.trim();
+      const status = document.getElementById('challenge-theme-status');
+      const start = parseLocalDate(startDate);
+      const end = parseLocalDate(endDate);
+      if (!title || title.length > 64) {
+        status.textContent = 'Add a theme name (up to 64 characters).';
+        return;
+      }
+      if (!start || !end || end < start) {
+        status.textContent = 'Choose valid From and To dates.';
+        return;
+      }
+      if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+        status.textContent = 'Use a complete image URL starting with https://';
+        return;
+      }
+      const theme = { title, startDate, endDate, imageUrl };
+      status.textContent = 'Saving…';
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'challenge_theme'), {
+          ...theme, updatedAt:Date.now(), updatedBy:ADMIN_EMAIL
+        });
+        state.challengeTheme = theme;
+        renderChallengeBanner();
+        renderChallengeAdminEditor();
+        status.textContent = 'Saved. The Home banner is updated for everyone.';
+        showToast('Challenge theme updated', '🏆');
+      } catch (err) {
+        console.error('Challenge theme save failed:', err);
+        status.textContent = 'Could not save. Check your admin access and try again.';
+      }
+    };
+
     // ---------- Rendering ----------
     function renderAll() {
       const p = state.profile;
       const doneCount = state.tasks.filter(t => p.completedTasks[t.id]).length;
       const totalCount = state.tasks.length || 1;
-      const pct = Math.round((doneCount / totalCount) * 100);
 
-      // Header & Greeting
-      document.getElementById('home-name').textContent = p.name || 'Eagle';
+      // Header and challenge theme
+      renderChallengeBanner();
       document.getElementById('header-avatar').src = p.avatar;
       document.getElementById('profile-avatar-img').src = p.avatar;
       document.getElementById('profile-name-input').value = p.name || '';
       document.getElementById('daily-note-input').value = p.dailyNote || '';
       document.getElementById('profile-message-link').value = p.messageLink || '';
       renderAdminPasswordSetup();
-
-      // Dynamic Eagle Altitude Position (rises from bottom 8% to 52%, right 6% to 22%)
-      document.getElementById('home-altitude-pct').textContent = `${pct}%`;
-      const eagleEl = document.getElementById('flying-eagle');
-      eagleEl.style.bottom = `${8 + (pct * 0.42)}%`;
-      eagleEl.style.right = `${6 + (pct * 0.16)}%`;
 
       // Level Bar
       const lvl = getLevelInfo(p.totalXP);
@@ -2484,10 +2614,12 @@
           if (state.unsubPrivateMeta) state.unsubPrivateMeta();
           if (state.unsubBlock) state.unsubBlock();
           if (state.unsubAudioSchedule) state.unsubAudioSchedule();
+      if (state.unsubChallenge) state.unsubChallenge();
           if (state.unsubDailyProgress) state.unsubDailyProgress();
           state.unsubPrivateMeta = null;
           state.unsubBlock = null;
           state.unsubAudioSchedule = null;
+      state.unsubChallenge = null;
           state.unsubDailyProgress = null;
           state.dailyProgress = [];
           state.teamPrivateMeta = [];
