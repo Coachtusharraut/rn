@@ -81,6 +81,65 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* App-like mobile viewport: no document/page scrolling. */
+    html, body { width:100%; height:100%; overflow:hidden; overscroll-behavior:none; }
+    body { position:fixed; inset:0; }
+    .app-shell {
+      height:100vh; height:100dvh; min-height:0;
+      overflow:hidden; display:flex; flex-direction:column;
+      padding-bottom:env(safe-area-inset-bottom);
+    }
+    #screen-auth, #screen-onboarding { height:100%; min-height:0; overflow:hidden; }
+    #screen-main:not(.hidden) {
+      display:flex; flex:1 1 auto; min-height:0; height:100%;
+      overflow:hidden; padding-bottom:calc(66px + env(safe-area-inset-bottom));
+    }
+    #screen-main > header { flex:0 0 auto; min-height:48px; }
+    #screen-main > main:not(.hidden) {
+      display:flex; flex:1 1 auto; min-height:0; height:0;
+      flex-direction:column; overflow:hidden;
+    }
+    #screen-main > main { padding-top:8px; padding-bottom:8px; }
+    #tab-home { gap:6px; }
+    #tab-home > div:first-child { height:clamp(82px, 13dvh, 112px) !important; flex:0 0 auto; }
+    #tab-home > div:nth-child(2) {
+      flex:1 1 auto; min-height:0; overflow:hidden;
+      display:flex; flex-direction:column; gap:clamp(4px, .8dvh, 8px);
+    }
+    #tab-home > div:nth-child(2) > .glass-card { flex:0 0 auto; }
+    #tab-home > div:nth-child(2) > .glass-card:nth-child(4) { flex:1 1 auto; min-height:0; overflow:hidden; }
+    #mission-grid { grid-template-rows:repeat(2, minmax(0, 1fr)); gap:5px; }
+    #mission-grid > div { height:clamp(54px, 9dvh, 78px) !important; }
+    #tab-home > div:nth-child(3) { display:none; }
+    #tab-tasks { gap:7px; }
+    #tasks-list {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+      align-content:start; gap:6px; flex:1 1 auto; min-height:0;
+      overflow-y:auto; overscroll-behavior:contain;
+    }
+    #tasks-list > div { min-width:0; padding:6px; gap:6px; }
+    #tasks-list > div img { width:30px; height:30px; }
+    #tab-leaderboard { gap:7px; }
+    #lb-podium { flex:0 0 auto; max-height:190px; padding:9px 10px 0; }
+    #lb-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    #lb-list > div { padding-top:5px; padding-bottom:5px; }
+    #tab-profile { overflow-y:auto !important; overscroll-behavior:contain; }
+    #tab-profile > .glass-card { padding:12px; }
+    #tab-profile #profile-avatar-img { width:64px; height:64px; }
+    nav[aria-label="Main navigation"] {
+      bottom:0; padding-bottom:calc(6px + env(safe-area-inset-bottom));
+      min-height:66px;
+    }
+    #modal-admin > div { max-height:90dvh; min-height:0; overflow:hidden; }
+    #admin-tasks-editor, #admin-members-list { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    @media (max-height:700px) {
+      #tab-home > div:first-child { height:74px !important; }
+      #mission-grid > div { height:clamp(48px, 7.5dvh, 62px) !important; }
+      #tab-home > div:nth-child(2) { gap:4px; }
+      #tab-home > div:nth-child(2) > .glass-card:nth-child(4) { padding:7px; }
+      #tab-home .text-2xl { font-size:1.25rem; }
+    }
   </style>
 </head>
 <body class="flex justify-center">
@@ -197,7 +256,7 @@
 
       <!-- TOP HEADER -->
       <header class="sticky top-0 z-40 px-3 py-2 bg-navy-900/90 backdrop-blur-md border-b border-amber-500/15 flex items-center justify-between">
-        <button onclick="openAdminModal()" class="p-1.5 rounded-lg text-slate-200 hover:bg-white/10 active:scale-95 transition" title="Admin Task Editor">
+        <button id="admin-menu-btn" onclick="openAdminModal()" class="hidden p-1.5 rounded-lg text-slate-200 hover:bg-white/10 active:scale-95 transition" title="Admin Console">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
 
@@ -360,7 +419,7 @@
       <main id="tab-tasks" class="hidden flex-1 px-3 py-3 space-y-2.5">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-extrabold text-white flex items-center gap-1.5"><span>📋</span> Daily Missions</h2>
-          <button onclick="openAdminModal()" class="px-2.5 py-1 rounded-lg bg-gold-500/20 border border-gold-500/40 text-gold-300 text-[11px] font-bold active:scale-95 transition">
+          <button id="admin-edit-tasks-btn" onclick="openAdminModal()" class="hidden px-2.5 py-1 rounded-lg bg-gold-500/20 border border-gold-500/40 text-gold-300 text-[11px] font-bold active:scale-95 transition">
             ⚙️ Admin: Edit Tasks
           </button>
         </div>
@@ -446,7 +505,7 @@
       </main>
 
       <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
-      <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50 bg-navy-900/95 backdrop-blur-lg border-t border-gold-500/25 px-2 py-1.5 flex items-center justify-around">
+      <nav aria-label="Main navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-50 bg-navy-900/95 backdrop-blur-lg border-t border-gold-500/25 px-2 py-1.5 flex items-center justify-around">
         <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-0.5 px-2 py-1 text-gold-400 transition">
           <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg>
           <span class="text-[10px] font-bold">Home</span>
@@ -508,13 +567,23 @@
     <div id="modal-admin" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="glass-card w-full max-w-[390px] max-h-[85vh] rounded-2xl p-4 flex flex-col shadow-2xl">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5"><span>⚙️</span> Admin: Edit Team Tasks</h3>
+          <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5"><span>⚙️</span> ReshapeNation Admin Console</h3>
           <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
         </div>
 
-        <div id="admin-tasks-editor" class="flex-1 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 rounded-lg gold-gradient text-navy-950 text-xs font-extrabold">Edit Missions</button>
+          <button id="admin-tab-members" onclick="switchAdminSection('members')" class="py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-bold">Team Progress</button>
+        </div>
+        <div id="admin-tasks-panel" class="flex-1 min-h-0 flex flex-col">
+          <div id="admin-tasks-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
+        </div>
+        <div id="admin-members-panel" class="hidden flex-1 min-h-0 flex flex-col">
+          <div id="admin-summary" class="text-[11px] text-gold-300 font-bold mb-2"></div>
+          <div id="admin-members-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
+        </div>
 
-        <div class="pt-3 mt-2 border-t border-white/10 flex gap-2">
+        <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
           <button onclick="addAdminTaskRow()" class="flex-1 py-2 rounded-xl bg-white/10 text-white text-xs font-bold">+ Add Task</button>
           <button onclick="saveAdminTasks()" class="flex-1 py-2 rounded-xl gold-gradient text-navy-950 text-xs font-extrabold gold-glow">Save All</button>
         </div>
@@ -542,6 +611,7 @@
       doc,
       setDoc,
       getDoc,
+      deleteDoc,
       collection,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -601,6 +671,17 @@
       { level: 'L1', name: 'Base Camp', min: 0, icon: '🏕️' }
     ];
 
+    // ---------- Admin Identity ----------
+    const ADMIN_EMAIL = 'tusharraut@gmail.com';
+    function isAdminUser() {
+      return !!state.user && String(state.user.email || '').trim().toLowerCase() === ADMIN_EMAIL;
+    }
+    function refreshAdminControls() {
+      const admin = isAdminUser();
+      document.getElementById('admin-menu-btn')?.classList.toggle('hidden', !admin);
+      document.getElementById('admin-edit-tasks-btn')?.classList.toggle('hidden', !admin);
+    }
+
     // ---------- App State ----------
     let state = {
       authMode: 'login',
@@ -617,6 +698,8 @@
       },
       tasks: [...DEFAULT_TASKS],
       teamUsers: [],
+      teamPrivateMeta: [],
+      unsubPrivateMeta: null,
       lbFilter: 'today',
       activeTab: 'home',
       unsubUsers: null,
@@ -772,6 +855,7 @@
     window.handleLogout = async () => {
       if (state.unsubUsers) state.unsubUsers();
       if (state.unsubTasks) state.unsubTasks();
+      if (state.unsubPrivateMeta) state.unsubPrivateMeta();
       if (auth) await signOut(auth);
       state.user = null;
       showScreen('auth');
@@ -861,6 +945,14 @@
           completedTasks: state.profile.completedTasks,
           dailyNote: state.profile.dailyNote || ''
         }, { merge: true });
+
+        // Private identity metadata is visible only to this user and the admin.
+        await setDoc(doc(db, 'artifacts', appId, 'private_user_meta', state.user.uid), {
+          uid: state.user.uid,
+          email: state.user.email || '',
+          displayName: state.user.displayName || state.profile.name || '',
+          lastSeenAt: Date.now()
+        }, { merge: true });
       } catch (err) {
         console.error('Sync error:', err);
       }
@@ -877,7 +969,18 @@
         state.teamUsers = list;
         renderLeaderboard();
         updateHomeRank();
+        if (isAdminUser()) renderAdminMembers();
       }, (err) => console.error('Users listener error:', err));
+
+      // Admin-only private member details.
+      if (isAdminUser()) {
+        const privateMetaCol = collection(db, 'artifacts', appId, 'private_user_meta');
+        state.unsubPrivateMeta = onSnapshot(privateMetaCol, (snap) => {
+          state.teamPrivateMeta = [];
+          snap.forEach(d => state.teamPrivateMeta.push(d.data()));
+          renderAdminMembers();
+        }, (err) => console.error('Admin member details listener error:', err));
+      }
 
       // 2. Live Admin Tasks Listener
       const tasksDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks');
@@ -1181,11 +1284,95 @@
     // ---------- Admin Task Editor Modal ----------
     let draftTasks = [];
     window.openAdminModal = () => {
+      if (!isAdminUser()) {
+        showToast('Admin access is restricted', '🔒');
+        return;
+      }
       draftTasks = state.tasks.map(t => ({ ...t }));
       renderAdminEditor();
+      renderAdminMembers();
+      switchAdminSection('tasks');
       document.getElementById('modal-admin').classList.remove('hidden');
     };
     window.closeAdminModal = () => document.getElementById('modal-admin').classList.add('hidden');
+
+    window.switchAdminSection = (section) => {
+      if (!isAdminUser()) return;
+      const tasks = section === 'tasks';
+      document.getElementById('admin-tasks-panel').classList.toggle('hidden', !tasks);
+      document.getElementById('admin-members-panel').classList.toggle('hidden', tasks);
+      document.getElementById('admin-task-actions').classList.toggle('hidden', !tasks);
+      document.getElementById('admin-tab-tasks').className = tasks
+        ? 'py-2 rounded-lg gold-gradient text-navy-950 text-xs font-extrabold'
+        : 'py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-bold';
+      document.getElementById('admin-tab-members').className = !tasks
+        ? 'py-2 rounded-lg gold-gradient text-navy-950 text-xs font-extrabold'
+        : 'py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-bold';
+      if (!tasks) renderAdminMembers();
+    };
+
+    function renderAdminMembers() {
+      if (!isAdminUser()) return;
+      const listEl = document.getElementById('admin-members-list');
+      if (!listEl) return;
+      const meta = new Map(state.teamPrivateMeta.map(m => [m.uid, m]));
+      const members = state.teamUsers.slice().sort((a,b) => String(a.name||'').localeCompare(String(b.name||'')));
+      document.getElementById('admin-summary').textContent = `${members.length} registered team profile(s) • Live progress`;
+      if (!members.length) {
+        listEl.innerHTML = '<div class="glass-card rounded-xl p-3 text-xs text-slate-300">No team members have completed their profiles yet.</div>';
+        return;
+      }
+      listEl.innerHTML = members.map(member => {
+        const info = meta.get(member.uid) || {};
+        const done = member.todayDate === getTodayKey() ? Object.keys(member.completedTasks || {}).filter(k => member.completedTasks[k]) : [];
+        const doneNames = state.tasks.filter(t => done.includes(t.id)).map(t => `${t.emoji} ${t.title}`);
+        const email = info.email || 'Email not yet synced';
+        const note = member.dailyNote || 'No progress note added today';
+        const isSelf = state.user && member.uid === state.user.uid;
+        return `
+          <div class="bg-navy-950/80 border border-white/10 rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center gap-2">
+              <img src="${member.avatar || PRESET_AVATARS[0]}" class="w-9 h-9 rounded-full object-cover border border-gold-500/40" alt="" />
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-extrabold text-white truncate">${escapeHtml(member.name || 'Unnamed member')}</div>
+                <div class="text-[10px] text-slate-400 break-all">${escapeHtml(email)}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-black text-gold-300">${member.todayXP || 0} XP today</div>
+                <div class="text-[10px] text-slate-400">${member.totalXP || 0} total XP • ${member.streak || 0} day streak</div>
+              </div>
+            </div>
+            <div class="text-[10px] text-emerald-300">Done today: ${doneNames.length ? doneNames.map(escapeHtml).join(' · ') : 'No missions marked complete'}</div>
+            <div class="text-[10px] text-slate-300">Progress note: ${escapeHtml(note)}</div>
+            ${isSelf ? '<div class="text-[10px] text-gold-300 font-bold">Your administrator account</div>' : `<button onclick="removeTeamMember('${member.uid}')" class="mt-1 px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-400/30 text-rose-300 text-[10px] font-bold">Remove app access</button>`}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[ch]));
+    }
+
+    window.removeTeamMember = async (uid) => {
+      if (!isAdminUser() || !db || !uid || uid === state.user.uid) return;
+      const member = state.teamUsers.find(u => u.uid === uid);
+      const label = member?.name || uid;
+      if (!window.confirm(`Remove ${label} from ReshapeNation? This blocks app access and removes their profile and private member details.`)) return;
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'blocked_users', uid), {
+          uid, blockedAt: Date.now(), removedBy: ADMIN_EMAIL
+        });
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid));
+        await deleteDoc(doc(db, 'artifacts', appId, 'private_user_meta', uid));
+        showToast(`${label} access removed`, '🔒');
+      } catch (err) {
+        console.error('Remove member error:', err);
+        showToast('Could not remove member. Check admin permissions.', '⚠️');
+      }
+    };
 
     function renderAdminEditor() {
       document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((t, i) => `
@@ -1198,9 +1385,10 @@
       `).join('');
     }
 
-    window.updateDraftTask = (idx, field, val) => { draftTasks[idx][field] = val; };
-    window.removeDraftTask = (idx) => { draftTasks.splice(idx, 1); renderAdminEditor(); };
+    window.updateDraftTask = (idx, field, val) => { if (isAdminUser()) draftTasks[idx][field] = val; };
+    window.removeDraftTask = (idx) => { if (!isAdminUser()) return; draftTasks.splice(idx, 1); renderAdminEditor(); };
     window.addAdminTaskRow = () => {
+      if (!isAdminUser()) return;
       draftTasks.push({
         id: 'task_' + Date.now(),
         title: 'New Task',
@@ -1212,6 +1400,10 @@
     };
 
     window.saveAdminTasks = async () => {
+      if (!isAdminUser()) {
+        showToast('Only the administrator can edit missions', '🔒');
+        return;
+      }
       const nextTasks = draftTasks.filter(t => t.title.trim() !== '');
       if (!db || !state.user) {
         showToast('Please sign in to save team tasks', '⚠️');
@@ -1237,11 +1429,35 @@
       onAuthStateChanged(auth, async (user) => {
         if (!user) {
           state.user = null;
+          refreshAdminControls();
+          if (state.unsubPrivateMeta) state.unsubPrivateMeta();
+          state.unsubPrivateMeta = null;
+          state.teamPrivateMeta = [];
           showScreen('auth');
           return;
         }
         state.user = user;
+        refreshAdminControls();
         try {
+          const blockedRef = doc(db, 'artifacts', appId, 'public', 'data', 'blocked_users', user.uid);
+          const blockedSnap = await getDoc(blockedRef);
+          if (blockedSnap.exists()) {
+            await signOut(auth);
+            const errBox = document.getElementById('auth-error');
+            errBox.textContent = 'Access to this team app has been removed. Please contact the administrator.';
+            errBox.classList.remove('hidden');
+            showScreen('auth');
+            return;
+          }
+
+          const privateRef = doc(db, 'artifacts', appId, 'private_user_meta', user.uid);
+          await setDoc(privateRef, {
+            uid: user.uid,
+            email: user.email || '',
+            displayName: user.displayName || '',
+            lastSeenAt: Date.now()
+          }, { merge: true });
+
           const ref = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', user.uid);
           const snap = await getDoc(ref);
           if (snap.exists() && snap.data().name) {
