@@ -703,7 +703,8 @@
       lbFilter: 'today',
       activeTab: 'home',
       unsubUsers: null,
-      unsubTasks: null
+      unsubTasks: null,
+      unsubBlock: null
     };
 
     function getTodayKey() {
@@ -856,6 +857,8 @@
       if (state.unsubUsers) state.unsubUsers();
       if (state.unsubTasks) state.unsubTasks();
       if (state.unsubPrivateMeta) state.unsubPrivateMeta();
+      if (state.unsubBlock) state.unsubBlock();
+      state.unsubBlock = null;
       if (auth) await signOut(auth);
       state.user = null;
       showScreen('auth');
@@ -1375,11 +1378,14 @@
 
     function renderAdminEditor() {
       document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((t, i) => `
-        <div class="bg-navy-950/80 border border-white/10 rounded-xl p-2 flex items-center gap-1.5">
-          <input value="${t.emoji}" onchange="updateDraftTask(${i}, 'emoji', this.value)" class="w-9 text-center py-1 rounded-lg bg-navy-900 border border-white/10 text-xs text-white" />
-          <input value="${t.title}" onchange="updateDraftTask(${i}, 'title', this.value)" class="flex-1 px-2 py-1 rounded-lg bg-navy-900 border border-white/10 text-xs font-bold text-white" placeholder="Task name" />
-          <input type="number" value="${t.xp}" onchange="updateDraftTask(${i}, 'xp', Number(this.value))" class="w-12 text-center py-1 rounded-lg bg-navy-900 border border-gold-500/30 text-xs font-bold text-gold-300" />
-          <button onclick="removeDraftTask(${i})" class="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold">✕</button>
+        <div class="bg-navy-950/80 border border-white/10 rounded-xl p-2 space-y-1.5">
+          <div class="flex items-center gap-1.5">
+            <input value="${t.emoji}" onchange="updateDraftTask(${i}, 'emoji', this.value)" class="w-9 text-center py-1 rounded-lg bg-navy-900 border border-white/10 text-xs text-white" aria-label="Mission emoji" />
+            <input value="${t.title}" onchange="updateDraftTask(${i}, 'title', this.value)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-navy-900 border border-white/10 text-xs font-bold text-white" placeholder="Task name" aria-label="Mission title" />
+            <input type="number" min="0" value="${t.xp}" onchange="updateDraftTask(${i}, 'xp', Math.max(0, Number(this.value)))" class="w-12 text-center py-1 rounded-lg bg-navy-900 border border-gold-500/30 text-xs font-bold text-gold-300" aria-label="XP points" />
+            <button onclick="removeDraftTask(${i})" class="w-7 h-7 shrink-0 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold" aria-label="Remove mission">✕</button>
+          </div>
+          <input value="${t.img || ''}" onchange="updateDraftTask(${i}, 'img', this.value)" class="w-full px-2 py-1.5 rounded-lg bg-navy-900 border border-white/10 text-[10px] text-slate-200" placeholder="Mission image URL" aria-label="Mission image URL" />
         </div>
       `).join('');
     }
@@ -1430,7 +1436,9 @@
           state.user = null;
           refreshAdminControls();
           if (state.unsubPrivateMeta) state.unsubPrivateMeta();
+          if (state.unsubBlock) state.unsubBlock();
           state.unsubPrivateMeta = null;
+          state.unsubBlock = null;
           state.teamPrivateMeta = [];
           showScreen('auth');
           return;
@@ -1441,13 +1449,24 @@
           const blockedRef = doc(db, 'artifacts', appId, 'public', 'data', 'blocked_users', user.uid);
           const blockedSnap = await getDoc(blockedRef);
           if (blockedSnap.exists()) {
-            await signOut(auth);
             const errBox = document.getElementById('auth-error');
             errBox.textContent = 'Access to this team app has been removed. Please contact the administrator.';
             errBox.classList.remove('hidden');
             showScreen('auth');
+            await signOut(auth);
             return;
           }
+
+          if (state.unsubBlock) state.unsubBlock();
+          state.unsubBlock = onSnapshot(blockedRef, async (snap) => {
+            if (snap.exists() && auth.currentUser?.uid === user.uid) {
+              const errBox = document.getElementById('auth-error');
+              errBox.textContent = 'Access to this team app has been removed. Please contact the administrator.';
+              errBox.classList.remove('hidden');
+              showScreen('auth');
+              await signOut(auth);
+            }
+          }, (err) => console.error('Access status listener error:', err));
 
           const privateRef = doc(db, 'artifacts', appId, 'private_user_meta', user.uid);
           await setDoc(privateRef, {
