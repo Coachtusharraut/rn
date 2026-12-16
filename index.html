@@ -911,7 +911,7 @@
             <h2 class="text-base font-extrabold text-white">📺 RN TV</h2>
             <p class="text-[10px] text-slate-400">Listen · Watch · Learn</p>
           </div>
-          <span class="rounded-full px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Your library</span>
+          <button id="tv-admin-edit-btn" onclick="openAdminModal();switchAdminSection('tv')" class="hidden rounded-xl px-3 py-2 bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">＋ Add</button>
         </div>
         <div id="tv-filter-bar" class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           <button onclick="setTVFilter('All')" class="tv-filter active">All</button>
@@ -1152,11 +1152,12 @@
           <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
         </div>
 
-        <div class="grid grid-cols-4 gap-1 mb-3">
-          <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="py-2 px-0.5 rounded-lg bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-[9px] font-extrabold">📊 Overview</button>
-          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[9px] font-bold">🎯 Missions</button>
-          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[9px] font-bold">🎧 Audio</button>
-          <button id="admin-tab-theme" onclick="switchAdminSection('theme')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[9px] font-bold">🖼️ Theme</button>
+        <div class="grid grid-cols-5 gap-1 mb-3">
+          <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="py-2 px-0.5 rounded-lg bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-[8px] font-extrabold">📊 Overview</button>
+          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">🎯 Missions</button>
+          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">🎧 Audio</button>
+          <button id="admin-tab-theme" onclick="switchAdminSection('theme')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">🖼️ Theme</button>
+          <button id="admin-tab-tv" onclick="switchAdminSection('tv')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">📺 TV</button>
         </div>
         <div id="admin-overview-panel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
           <div class="flex items-center justify-between gap-2">
@@ -1232,7 +1233,11 @@
             </div>
             <div>
               <label for="challenge-image-input" class="block text-[10px] font-bold text-emerald-900 mb-1">Right-side picture URL</label>
-              <input id="challenge-image-input" type="url" placeholder="https://..." class="w-full rounded-xl px-3 py-2 text-xs border border-emerald-200 bg-white" />
+              <input id="challenge-image-input" type="url" placeholder="Paste image link or upload below" class="w-full rounded-xl px-3 py-2 text-xs border border-emerald-200 bg-white" />
+              <label class="mt-2 inline-flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-3 py-2 text-[10px] font-extrabold text-emerald-900 cursor-pointer">
+                ↑ Upload picture
+                <input type="file" accept="image/*" class="hidden" onchange="uploadChallengeImage(event)" />
+              </label>
             </div>
             <div id="challenge-theme-preview" class="h-20 rounded-xl overflow-hidden border border-emerald-200 bg-white flex items-center justify-between px-3">
               <span id="challenge-theme-preview-title" class="text-sm font-extrabold text-emerald-900 max-w-[60%]">15-Day Consistency Champions</span>
@@ -1241,6 +1246,17 @@
             <button onclick="saveChallengeTheme()" class="w-full py-3 rounded-xl bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save challenge theme</button>
             <div id="challenge-theme-status" class="text-[10px] text-emerald-800 text-center"></div>
           </div>
+        </div>
+
+        <div id="admin-tv-panel" class="hidden flex-1 min-h-0 flex flex-col gap-2">
+          <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3">
+            <div class="text-sm font-black text-emerald-950">📺 TV Library</div>
+            <div class="text-[10px] text-emerald-800 mt-0.5">Add a link, upload a file, or both.</div>
+            <button onclick="addTVResource()" class="mt-2 px-3 py-2 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">+ Add resource</button>
+          </div>
+          <div id="admin-tv-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 no-scrollbar"></div>
+          <button onclick="saveTVLibrary()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save TV Library</button>
+          <div id="admin-tv-status" class="text-[10px] text-center text-emerald-700"></div>
         </div>
 
         <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
@@ -1400,6 +1416,7 @@
       const admin = isAdminUser();
       document.getElementById('admin-menu-btn')?.classList.toggle('hidden', !admin);
       document.getElementById('admin-edit-tasks-btn')?.classList.toggle('hidden', !admin);
+      document.getElementById('tv-admin-edit-btn')?.classList.toggle('hidden', !admin);
     }
 
     // ---------- Challenge Theme ----------
@@ -2112,15 +2129,15 @@
     }
 
     window.openActivityMedia = async (taskId, optionId, suppliedOption = null) => {
-      const task = state.tasks.find(t => t.id === taskId);
-      if (!task) return;
+      const foundTask = state.tasks.find(t => t.id === taskId);
+      const task = foundTask || { id:taskId, title:suppliedOption?.category || 'TV Library' };
       const option = suppliedOption || getTaskOptions(task).find(item => item.id === optionId);
       if (!option?.url) {
         showToast('This resource link is not ready yet', '🔗');
         return;
       }
       window.closeTaskOptions();
-      currentActivity = { taskId, option };
+      currentActivity = { taskId, option, trackCompletion:!!foundTask && suppliedOption?.trackCompletion !== false };
       document.getElementById('media-title').textContent = option.label || getMissionDisplayTitle(task);
       document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
       document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
@@ -2155,7 +2172,7 @@
           </div>`;
           const audio = document.getElementById('activity-audio-player');
           audio.play().catch(() => {});
-        } else if (getVimeoEmbed(url)) {
+        } else if (option.type === 'video' || getVimeoEmbed(url)) {
           wrap.innerHTML = `<iframe id="activity-vimeo-player" src="${getVimeoEmbed(url)}" title="${escapeHtml(option.label || 'Video')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
           document.getElementById('media-completion-hint').textContent = 'Close this preview when finished. The mission will be marked complete.';
         } else if (isDirectVideo(url)) {
@@ -2192,7 +2209,7 @@
       document.getElementById('modal-media').classList.add('hidden');
       // Reading, Drive and Vimeo embeds do not report completion to this page.
       // Closing their in-app viewer counts as finishing the resource.
-      if (finishedByMember && activity) {
+      if (finishedByMember && activity && activity.trackCompletion) {
         const url = activity.option.url || '';
         const nativeCompletionTracked = !!getYoutubeId(url) || isDirectAudio(url) || isDirectVideo(url);
         const embeddedCompletion = !nativeCompletionTracked && (
@@ -2212,9 +2229,11 @@
     window.markCurrentActivityDone = () => {
       if (!currentActivity) return;
       const taskId = currentActivity.taskId;
-      if (!state.profile.completedTasks[taskId]) {
+      if (currentActivity.trackCompletion && !state.profile.completedTasks[taskId]) {
         window.toggleTask(taskId);
         showToast('Completed! XP added', '🎉');
+      } else {
+        showToast('Enjoyed this resource', '✅');
       }
       window.closeActivityMedia(false);
       window.closeTaskOptions();
@@ -2695,8 +2714,10 @@
         showToast('Admin access is restricted', '🔒');
         return;
       }
-      draftTasks = state.tasks.map(t => ({ ...t }));
+      draftTasks = state.tasks.map(t => ({ ...t, options: Array.isArray(t.options) ? t.options.map(o => ({...o})) : [] }));
+      draftTvLibrary = state.tvLibrary.map(item => ({...item}));
       renderAdminEditor();
+      renderTVAdminEditor();
       renderAdminOverview();
       switchAdminSection('overview');
       document.getElementById('modal-admin').classList.remove('hidden');
@@ -2709,12 +2730,14 @@
       const tasks = section === 'tasks';
       const audio = section === 'audio';
       const theme = section === 'theme';
+      const tv = section === 'tv';
       document.getElementById('admin-overview-panel').classList.toggle('hidden', !overview);
       document.getElementById('admin-tasks-panel').classList.toggle('hidden', !tasks);
       document.getElementById('admin-audio-panel').classList.toggle('hidden', !audio);
       document.getElementById('admin-theme-panel').classList.toggle('hidden', !theme);
+      document.getElementById('admin-tv-panel').classList.toggle('hidden', !tv);
       document.getElementById('admin-task-actions').classList.toggle('hidden', !tasks);
-      ['overview','tasks','audio','theme'].forEach(key => {
+      ['overview','tasks','audio','theme','tv'].forEach(key => {
         const btn = document.getElementById('admin-tab-' + key);
         const selected = key === section;
         btn.className = selected
@@ -2724,6 +2747,7 @@
       if (overview) renderAdminOverview();
       if (audio) renderSMAudioPreview();
       if (theme) renderChallengeAdminEditor();
+      if (tv) renderTVAdminEditor();
     };
 
     window.setAdminProgressDays = (days) => {
@@ -2961,7 +2985,14 @@
                     </select>
                     <button onclick="removeMissionOption(${index},${optionIndex})" class="w-8 h-8 rounded-lg bg-rose-400/10 text-rose-300 text-sm">×</button>
                   </div>
-                  <input value="${escapeHtml(option.url || '')}" onchange="updateMissionOption(${index},${optionIndex},'url',this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white" placeholder="Paste link here" />
+                  <input value="${escapeHtml(option.url || '')}" onchange="updateMissionOption(${index},${optionIndex},'url',this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white" placeholder="Paste link here (optional if uploading)" />
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-100 text-emerald-900 text-[10px] font-extrabold cursor-pointer">
+                      ↑ Upload file
+                      <input type="file" accept="video/*,audio/*,image/*,application/pdf,.pdf" class="hidden" onchange="uploadMissionResource(event,${index},${optionIndex})" />
+                    </label>
+                    <span class="min-w-0 truncate text-[9px] text-slate-400">${escapeHtml(option.fileName || (option.storagePath ? 'Uploaded file' : ''))}</span>
+                  </div>
                   ${task.id === 'meetaudio' ? `
                     <select onchange="updateMissionOption(${index},${optionIndex},'schedule',this.value)" class="w-full px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-slate-200">
                       <option value="all" ${(option.schedule||'all')==='all'?'selected':''}>Every day</option>
@@ -3114,6 +3145,195 @@
         document.getElementById('sm-audio-import-status').textContent = 'Could not save schedule. Check admin permissions.';
       }
     };
+
+    // ---------- Admin mission file uploads ----------
+    window.uploadMissionResource = async (event, taskIndex, optionIndex) => {
+      if (!isAdminUser()) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const target = draftTasks[taskIndex]?.options?.[optionIndex];
+      if (!target) return;
+      const status = event.target.closest('label')?.parentElement?.querySelector('span');
+      if (status) status.textContent = 'Uploading…';
+      try {
+        const result = await uploadAdminResourceFile(file, `missions/${draftTasks[taskIndex].id}`);
+        target.url = result.url;
+        target.storagePath = result.storagePath;
+        target.fileName = result.fileName;
+        target.type = inferResourceType(file, target.type);
+        openMissionEditorIndex = taskIndex;
+        renderAdminEditor();
+        showToast('Resource uploaded', '✅');
+      } catch (err) {
+        console.error('Mission resource upload failed:', err);
+        if (status) status.textContent = err.message || 'Upload failed';
+        showToast(err.message || 'Upload failed', '⚠️');
+      } finally {
+        event.target.value = '';
+      }
+    };
+
+    window.uploadChallengeImage = async (event) => {
+      if (!isAdminUser()) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const status = document.getElementById('challenge-theme-status');
+      status.textContent = 'Uploading image…';
+      try {
+        const result = await uploadAdminResourceFile(file, 'challenge');
+        document.getElementById('challenge-image-input').value = result.url;
+        const preview = document.getElementById('challenge-theme-preview-image');
+        if (preview) preview.src = result.url;
+        status.textContent = 'Picture uploaded. Save the challenge theme to publish it.';
+      } catch (err) {
+        status.textContent = err.message || 'Image upload failed';
+      } finally {
+        event.target.value = '';
+      }
+    };
+
+    // ---------- Admin TV Library ----------
+    let draftTvLibrary = [];
+    function renderTVAdminEditor() {
+      const el = document.getElementById('admin-tv-editor');
+      if (!el) return;
+      el.innerHTML = draftTvLibrary.map((item,index) => `
+        <div class="rounded-xl border border-emerald-100 bg-white p-3 space-y-2">
+          <div class="flex items-center gap-2">
+            <input value="${escapeHtml(item.title || '')}" onchange="updateTVResource(${index},'title',this.value)" class="flex-1 min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-xs font-bold text-slate-800" placeholder="Resource title" />
+            <button onclick="removeTVResource(${index})" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 font-bold">×</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select onchange="updateTVResource(${index},'category',this.value)" class="rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800">
+              <option value="SM Audio" ${item.category==='SM Audio'?'selected':''}>SM Audio</option>
+              <option value="Videos" ${item.category==='Videos'?'selected':''}>Videos</option>
+              <option value="Reading" ${item.category==='Reading'?'selected':''}>Reading</option>
+              <option value="Meetings" ${item.category==='Meetings'?'selected':''}>Meetings</option>
+              <option value="Other" ${item.category==='Other'?'selected':''}>Other</option>
+            </select>
+            <select onchange="updateTVResource(${index},'type',this.value)" class="rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800">
+              <option value="audio" ${item.type==='audio'?'selected':''}>Audio</option>
+              <option value="video" ${item.type==='video'?'selected':''}>Video</option>
+              <option value="link" ${item.type==='link'?'selected':''}>Reading / Link</option>
+            </select>
+          </div>
+          <input value="${escapeHtml(item.url || '')}" onchange="updateTVResource(${index},'url',this.value)" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800" placeholder="Paste link (optional if uploading)" />
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 text-emerald-900 px-3 py-2 text-[10px] font-extrabold cursor-pointer">
+              ↑ Upload file
+              <input type="file" accept="video/*,audio/*,image/*,application/pdf,.pdf" class="hidden" onchange="uploadTVResource(event,${index})" />
+            </label>
+            <span class="min-w-0 truncate text-[9px] text-slate-500">${escapeHtml(item.fileName || '')}</span>
+          </div>
+          <div class="text-[9px] text-slate-400">Add a title and either a link or an uploaded file.</div>
+        </div>
+      `).join('') || '<div class="rounded-xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">No resources yet. Tap + Add resource.</div>';
+    }
+
+    window.addTVResource = () => {
+      if (!isAdminUser()) return;
+      draftTvLibrary.push({ id:'tv_' + Date.now(), title:'New resource', category:'SM Audio', type:'audio', url:'', fileName:'', storagePath:'' });
+      renderTVAdminEditor();
+    };
+    window.updateTVResource = (index, field, value) => {
+      if (!isAdminUser() || !draftTvLibrary[index]) return;
+      draftTvLibrary[index][field] = value;
+    };
+    window.removeTVResource = (index) => {
+      if (!isAdminUser()) return;
+      draftTvLibrary.splice(index,1);
+      renderTVAdminEditor();
+    };
+    window.uploadTVResource = async (event, index) => {
+      if (!isAdminUser() || !draftTvLibrary[index]) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const item = draftTvLibrary[index];
+      try {
+        const result = await uploadAdminResourceFile(file, 'tv-library');
+        item.url = result.url;
+        item.storagePath = result.storagePath;
+        item.fileName = result.fileName;
+        item.type = inferResourceType(file, item.type);
+        renderTVAdminEditor();
+        showToast('TV resource uploaded', '✅');
+      } catch (err) {
+        console.error('TV resource upload failed:', err);
+        showToast(err.message || 'Upload failed', '⚠️');
+      } finally {
+        event.target.value = '';
+      }
+    };
+    window.saveTVLibrary = async () => {
+      if (!isAdminUser() || !db) return;
+      const valid = draftTvLibrary.filter(item => String(item.title || '').trim() && /^https?:\/\//i.test(item.url || ''));
+      const status = document.getElementById('admin-tv-status');
+      status.textContent = 'Saving…';
+      try {
+        await setDoc(doc(db,'artifacts',appId,'public','data','eagle_config','tv_library'), {
+          items:valid.map(item=>({...item,title:item.title.trim()})),
+          updatedAt:Date.now(), updatedBy:ADMIN_EMAIL
+        });
+        state.tvLibrary = valid;
+        renderTVLibrary();
+        status.textContent = 'Saved. The team TV library is updated.';
+        showToast('TV library saved', '📺');
+      } catch (err) {
+        console.error('TV library save failed:',err);
+        status.textContent = 'Could not save. Check admin access.';
+      }
+    };
+
+    // ---------- TV Library for members ----------
+    function getTVItems() {
+      const todayItems = (state.smAudioSchedule?.[getTodayKey()] || []).map((item,index)=>({
+        ...item, category:'SM Audio', type:item.type || 'audio', id:item.id || `today_audio_${index+1}`, today:true
+      }));
+      return [...todayItems,...(state.tvLibrary || [])];
+    }
+    window.setTVFilter = (category) => {
+      state.tvFilter = category;
+      document.querySelectorAll('.tv-filter').forEach(button => {
+        const selected = button.textContent.trim() === category || (category === 'All' && button.textContent.trim() === 'All');
+        button.classList.toggle('active', selected);
+      });
+      renderTVLibrary();
+    };
+    window.openTVResource = (id) => {
+      const item = getTVItems().find(resource => resource.id === id);
+      if (!item) return;
+      window.openActivityMedia('tv_library', item.id, { ...item, trackCompletion:false });
+    };
+    function renderTVLibrary() {
+      const el = document.getElementById('tv-resource-list');
+      if (!el) return;
+      const items = getTVItems().filter(item => state.tvFilter === 'All' || item.category === state.tvFilter);
+      if (!items.length) {
+        el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">Nothing here yet</div><div class="text-[10px] text-slate-500 mt-1">New audios, videos and resources will appear here.</div></div>';
+        return;
+      }
+      const order = ['SM Audio','Videos','Reading','Meetings','Other'];
+      const groups = state.tvFilter === 'All' ? order : [state.tvFilter];
+      el.innerHTML = groups.map(category => {
+        const groupItems = items.filter(item => item.category === category);
+        if (!groupItems.length) return '';
+        return `
+          <section class="space-y-2">
+            <div class="text-[11px] font-black uppercase tracking-wide text-emerald-900">${category}</div>
+            ${groupItems.map(item => `
+              <button onclick="openTVResource('${item.id}')" class="w-full flex items-center gap-3 rounded-2xl bg-white border border-emerald-100 p-3 text-left shadow-sm active:scale-[.99]">
+                <span class="w-11 h-11 flex items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-amber-100 text-xl">${item.type==='audio'?'🎧':item.type==='video'?'▶️':'📖'}</span>
+                <span class="flex-1 min-w-0">
+                  <span class="block text-xs font-extrabold text-emerald-950 truncate">${escapeHtml(item.title || 'Resource')}</span>
+                  <span class="block text-[9px] text-slate-500">${item.type==='audio'?'Listen in app':item.type==='video'?'Watch in app':'Read / open in app'}</span>
+                </span>
+                <span class="text-emerald-700 text-xl">›</span>
+              </button>
+            `).join('')}
+          </section>
+        `;
+      }).join('');
+    }
 
     window.saveAdminTasks = async () => {
       if (!isAdminUser()) {
