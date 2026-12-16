@@ -1473,6 +1473,28 @@
       </div>
     </div>
 
+    <!-- Daily quantity entry for contacts and messages. -->
+    <div id="modal-quantity-mission" class="hidden fixed inset-0 z-[96] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3">
+      <div class="w-full max-w-[390px] rounded-2xl border border-emerald-100 bg-[#FFFDF7] p-4 shadow-2xl">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="text-[9px] font-black tracking-[.14em] text-emerald-700">TODAY'S PROGRESS</div>
+            <div id="quantity-mission-title" class="text-base font-black text-emerald-950">Add Contacts</div>
+            <div id="quantity-mission-subtitle" class="text-[10px] text-emerald-700">Enter today's total.</div>
+          </div>
+          <button type="button" onclick="closeQuantityMissionModal()" aria-label="Close quantity entry" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-900">×</button>
+        </div>
+        <label id="quantity-mission-input-label" for="quantity-mission-input" class="block text-xs font-extrabold text-emerald-950 mb-1">How many?</label>
+        <input id="quantity-mission-input" type="number" min="0" max="100000" step="1" inputmode="numeric" oninput="previewQuantityMissionCount()" class="w-full rounded-xl border border-emerald-200 bg-white px-4 py-3 text-2xl font-black text-emerald-950 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" value="0" />
+        <div id="quantity-mission-reward" class="mt-3 rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-center text-sm font-black text-emerald-900">0 XP earned</div>
+        <p id="quantity-mission-help" class="mt-2 text-[10px] leading-relaxed text-emerald-700">Your total can be edited later. XP adjusts automatically without duplicate rewards.</p>
+        <div class="mt-3 flex gap-2">
+          <button type="button" onclick="closeQuantityMissionModal()" class="flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-xs font-bold text-emerald-800">Cancel</button>
+          <button type="button" onclick="saveQuantityMissionCount()" class="flex-1 rounded-xl gold-gradient px-3 py-2.5 text-xs font-black text-amber-950">Save count</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Today's note, saved with today's dated progress snapshot. -->
     <div id="modal-daily-note" class="hidden fixed inset-0 z-[84] bg-black/55 backdrop-blur-sm flex items-center justify-center p-3">
       <div class="w-full max-w-[410px] rounded-2xl border border-emerald-100 bg-[#FFFDF7] p-4 shadow-2xl">
@@ -1941,8 +1963,10 @@
         streak: 0,
         todayDate: getTodayKey(),
         completedTasks: {},
+        dailyMissionCounts: {},
         dailyNote: '',
         messageLink: '',
+        contactsCountedCycleId: '',
         newContacts: 0,
         dtmCount: 0,
         missionDays: [],
@@ -2006,8 +2030,11 @@
           name:p.name, avatar:p.avatar || PRESET_AVATARS[0],
           todayXP:Number(p.todayXP || 0), totalXP:Number(p.totalXP || 0),
           streak:Number(p.streak || 0), todayDate:p.todayDate || getTodayKey(),
-          completedTasks:p.completedTasks || {}, dailyNote:p.dailyNote || '',
+          completedTasks:p.completedTasks || {},
+          dailyMissionCounts:p.todayDate === getTodayKey() ? (p.dailyMissionCounts || {}) : {},
+          dailyNote:p.dailyNote || '',
           messageLink:p.messageLink || '', newContacts:Number(p.newContacts || 0),
+          contactsCountedCycleId:String(p.contactsCountedCycleId || ''),
           dtmCount:Number(p.dtmCount || 0),
           missionDays:Array.isArray(p.missionDays) ? p.missionDays.slice(-365) : [],
           consistencyDays:Array.isArray(p.consistencyDays) ? p.consistencyDays.slice(-365) : [],
@@ -2036,6 +2063,8 @@
           todayDate:today,
           todayXP:cached.todayDate === today ? Number(cached.todayXP || 0) : 0,
           completedTasks:cached.todayDate === today ? (cached.completedTasks || {}) : {},
+          dailyMissionCounts:cached.todayDate === today ? (cached.dailyMissionCounts || {}) : {},
+          contactsCountedCycleId:String(cached.contactsCountedCycleId || ''),
           missionDays:Array.isArray(cached.missionDays) ? cached.missionDays : [],
           consistencyDays:Array.isArray(cached.consistencyDays) ? cached.consistencyDays : [],
           consistencyCycleId:String(cached.consistencyCycleId || ''),
@@ -2152,6 +2181,7 @@
       profile.newContacts = 0;
       profile.dtmCount = 0;
       profile.consistencyDays = [];
+      profile.contactsCountedCycleId = '';
       return true;
     }
 
@@ -2558,8 +2588,10 @@
           streak: state.profile.streak,
           todayDate: state.profile.todayDate,
           completedTasks: state.profile.completedTasks,
+          dailyMissionCounts: state.profile.dailyMissionCounts || {},
           dailyNote: state.profile.dailyNote || '',
           newContacts: Number(state.profile.newContacts || 0),
+          contactsCountedCycleId: String(state.profile.contactsCountedCycleId || ''),
           dtmCount: Number(state.profile.dtmCount || 0),
           missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
           consistencyDays: Array.isArray(state.profile.consistencyDays) ? state.profile.consistencyDays.slice(-365) : [],
@@ -2587,6 +2619,7 @@
           name: state.profile.name || 'Member',
           avatar: state.profile.avatar || '',
           completedTasks: { ...(state.profile.completedTasks || {}) },
+          dailyMissionCounts: { ...(state.profile.dailyMissionCounts || {}) },
           completedTaskIds,
           completedCount: completedTaskIds.length,
           totalTasks: state.tasks.length,
@@ -2742,8 +2775,8 @@
       posting:   { title:'Posting', countLabel:'4', xp:4 },
       reading:   { title:'Reading', countLabel:'5 min', xp:5 },
       drberg:    { title:'Dr Berg', countLabel:'1', xp:5 },
-      contacts:  { title:'Add Contacts', countLabel:'2', xp:20 },
-      message:   { title:'Messages', countLabel:'10', xp:10 },
+      contacts:  { title:'Add Contacts', countLabel:'2', xp:20, quantityTarget:2, xpPerUnit:10, entryLabel:'New contacts added today' },
+      message:   { title:'Messages', countLabel:'10', xp:10, quantityTarget:10, xpPerUnit:1, entryLabel:'New messages sent today' },
       sm_audio_1:{ title:'SM Audio', countLabel:'Watch TV', xp:10 }
     };
 
@@ -2752,6 +2785,72 @@
         const fixed = MISSION_DISPLAY_SETTINGS[task.id];
         return fixed ? { ...task, ...fixed } : task;
       });
+    }
+
+    function getQuantityMissionProgress(taskId, profile = state.profile) {
+      const settings = MISSION_DISPLAY_SETTINGS[taskId];
+      if (!settings?.quantityTarget || !settings?.xpPerUnit) return null;
+      const count = Math.max(0, Math.floor(Number(profile?.dailyMissionCounts?.[taskId] || 0)));
+      const target = Number(settings.quantityTarget);
+      return {
+        count,
+        target,
+        earnedXP: Math.min(count, target) * Number(settings.xpPerUnit),
+        maxXP: target * Number(settings.xpPerUnit),
+        complete: count >= target,
+        settings
+      };
+    }
+
+    function ensureTodayMissionState() {
+      const today = getTodayKey();
+      if (state.profile.todayDate !== today) {
+        state.profile.todayDate = today;
+        state.profile.todayXP = 0;
+        state.profile.completedTasks = {};
+        state.profile.dailyMissionCounts = {};
+        state.profile.dailyNote = '';
+        state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
+        updateWeeklyXPForToday();
+        saveLocalProfileCache();
+      }
+      state.profile.dailyMissionCounts = state.profile.dailyMissionCounts || {};
+      state.profile.completedTasks = state.profile.completedTasks || {};
+    }
+
+    function refreshDailyMissionActivity() {
+      const today = getTodayKey();
+      ensureConsistencyCycle(state.profile);
+      const counts = state.profile.dailyMissionCounts || {};
+      const anyQuantityActivity = Object.values(counts).some(value => Number(value) > 0);
+      const anyMissionDone = Object.values(state.profile.completedTasks || {}).some(Boolean) || anyQuantityActivity;
+      state.profile.consistencyDays = Array.isArray(state.profile.consistencyDays) ? state.profile.consistencyDays : [];
+      if (anyMissionDone && !state.profile.consistencyDays.includes(today)) state.profile.consistencyDays.push(today);
+      if (!anyMissionDone) state.profile.consistencyDays = state.profile.consistencyDays.filter(day => day !== today);
+
+      // The separate full-mission streak still requires every mission, including
+      // the full target for quantity-based missions.
+      state.profile.missionDays = Array.isArray(state.profile.missionDays) ? state.profile.missionDays : [];
+      const fullDayDone = state.tasks.length > 0 && state.tasks.every(item => !!state.profile.completedTasks[item.id]);
+      if (fullDayDone && !state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
+      if (!fullDayDone) state.profile.missionDays = state.profile.missionDays.filter(day => day !== today);
+      state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
+      updateWeeklyXPForToday();
+    }
+
+    function getMissionTileCountLabel(task) {
+      const progress = getQuantityMissionProgress(task.id);
+      return progress ? progress.count + '/' + progress.target : (task.countLabel || '');
+    }
+
+    function getMissionTileXPLabel(task) {
+      const progress = getQuantityMissionProgress(task.id);
+      return progress ? '+' + progress.earnedXP + ' XP' : '+' + Number(task.xp || 0) + ' XP';
+    }
+
+    function getMissionTileDone(task) {
+      const progress = getQuantityMissionProgress(task.id);
+      return progress ? progress.complete : !!state.profile.completedTasks[task.id];
     }
 
     function getMissionDisplayTitle(task) {
@@ -3045,6 +3144,11 @@
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
 
+      if (MISSION_DISPLAY_SETTINGS[taskId]?.quantityTarget) {
+        window.openQuantityMissionModal(taskId);
+        return;
+      }
+
       // SM Audio is a shortcut to the full TV audio collection, not a
       // one-tap completion. Members choose the audio they want to play there.
       if (taskId === 'sm_audio_1') {
@@ -3077,6 +3181,92 @@
       } else {
         window.openTaskOptions(taskId);
       }
+    };
+
+    let activeQuantityMissionId = null;
+
+    window.openQuantityMissionModal = (taskId) => {
+      const settings = MISSION_DISPLAY_SETTINGS[taskId];
+      if (!settings?.quantityTarget) return;
+      ensureTodayMissionState();
+      activeQuantityMissionId = taskId;
+      const progress = getQuantityMissionProgress(taskId);
+      document.getElementById('quantity-mission-title').textContent = settings.title;
+      document.getElementById('quantity-mission-subtitle').textContent = 'Daily target: ' + settings.quantityTarget + ' · Earn ' + settings.xpPerUnit + ' XP per ' + (taskId === 'contacts' ? 'contact' : 'message') + '.';
+      document.getElementById('quantity-mission-input-label').textContent = settings.entryLabel;
+      document.getElementById('quantity-mission-input').value = String(progress.count);
+      document.getElementById('quantity-mission-help').textContent =
+        'Enter the total for today, not an extra amount. Target: ' + settings.quantityTarget +
+        '. XP is capped at ' + progress.maxXP + ' for this mission. You can edit the total later; the app adjusts only the difference.';
+      previewQuantityMissionCount();
+      document.getElementById('modal-quantity-mission').classList.remove('hidden');
+      document.getElementById('quantity-mission-input').focus();
+    };
+
+    window.closeQuantityMissionModal = () => {
+      document.getElementById('modal-quantity-mission')?.classList.add('hidden');
+      activeQuantityMissionId = null;
+    };
+
+    window.previewQuantityMissionCount = () => {
+      const taskId = activeQuantityMissionId;
+      const settings = MISSION_DISPLAY_SETTINGS[taskId];
+      const input = document.getElementById('quantity-mission-input');
+      const reward = document.getElementById('quantity-mission-reward');
+      if (!settings || !input || !reward) return;
+      const count = Math.max(0, Math.floor(Number(input.value || 0)));
+      const earned = Math.min(count, settings.quantityTarget) * settings.xpPerUnit;
+      reward.textContent = '+' + earned + ' XP earned · ' + count + '/' + settings.quantityTarget + ' target';
+    };
+
+    window.saveQuantityMissionCount = async () => {
+      const taskId = activeQuantityMissionId;
+      const settings = MISSION_DISPLAY_SETTINGS[taskId];
+      const input = document.getElementById('quantity-mission-input');
+      if (!settings || !input) return;
+      const raw = String(input.value ?? '').trim();
+      const count = Number(raw);
+      if (!raw || !Number.isInteger(count) || count < 0 || count > 100000) {
+        showToast('Enter a valid whole number (0 or more).', '⚠️');
+        input.focus();
+        return;
+      }
+
+      ensureTodayMissionState();
+      const previousBadge = getChampionLevel().achieved;
+      const previousCount = Math.max(0, Math.floor(Number(state.profile.dailyMissionCounts?.[taskId] || 0)));
+      const previousXP = Math.min(previousCount, settings.quantityTarget) * settings.xpPerUnit;
+      const nextXP = Math.min(count, settings.quantityTarget) * settings.xpPerUnit;
+      const xpDelta = nextXP - previousXP;
+
+      state.profile.dailyMissionCounts = state.profile.dailyMissionCounts || {};
+      state.profile.dailyMissionCounts[taskId] = count;
+      state.profile.todayXP = Math.max(0, Number(state.profile.todayXP || 0) + xpDelta);
+      state.profile.totalXP = Math.max(0, Number(state.profile.totalXP || 0) + xpDelta);
+
+      // The contact count also contributes to the 15-day challenge's contacts total.
+      if (taskId === 'contacts') {
+        const cycleId = getConsistencyCycleId();
+        const alreadyCountedThisCycle = state.profile.contactsCountedCycleId === cycleId;
+        const contactDelta = alreadyCountedThisCycle ? count - previousCount : count;
+        state.profile.newContacts = Math.max(0, Number(state.profile.newContacts || 0) + contactDelta);
+        state.profile.contactsCountedCycleId = cycleId;
+      }
+
+      state.profile.completedTasks = state.profile.completedTasks || {};
+      if (count >= settings.quantityTarget) state.profile.completedTasks[taskId] = true;
+      else delete state.profile.completedTasks[taskId];
+
+      refreshDailyMissionActivity();
+      saveLocalProfileCache();
+      renderAll();
+      closeQuantityMissionModal();
+      const saved = await syncUserProfile();
+      if (!saved) showToast('Count saved on this device. Cloud sync will retry.', '☁️');
+      else showToast('Progress saved · +' + nextXP + ' XP for today', '✅');
+
+      const newBadge = getChampionLevel().achieved;
+      if (newBadge > previousBadge) showToast(CHAMPION_LEVELS[newBadge].name + ' unlocked!', '🏆');
     };
 
     window.openTaskOptions = (taskId) => {
@@ -3385,16 +3575,13 @@
     window.toggleTask = async (taskId, ev) => {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
+      if (MISSION_DISPLAY_SETTINGS[taskId]?.quantityTarget) {
+        window.openQuantityMissionModal(taskId);
+        return;
+      }
       const previousBadge = getChampionLevel().achieved;
 
-      const today = getTodayKey();
-      if (state.profile.todayDate !== today) {
-        state.profile.todayDate = today;
-        state.profile.todayXP = 0;
-        state.profile.completedTasks = {};
-        state.profile.dailyNote = '';
-        state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
-      }
+      ensureTodayMissionState();
 
       const wasDone = !!state.profile.completedTasks[taskId];
       if (wasDone) {
@@ -3409,20 +3596,7 @@
         showToast(`+${task.xp} XP • ${task.title} Done!`, '🦅');
       }
 
-      // Consistency day: at least one mission completed. Days may be non-consecutive.
-      ensureConsistencyCycle(state.profile);
-      state.profile.consistencyDays = Array.isArray(state.profile.consistencyDays) ? state.profile.consistencyDays : [];
-      const anyMissionDone = Object.values(state.profile.completedTasks || {}).some(Boolean);
-      if (anyMissionDone && !state.profile.consistencyDays.includes(today)) state.profile.consistencyDays.push(today);
-      if (!anyMissionDone) state.profile.consistencyDays = state.profile.consistencyDays.filter(day => day !== today);
-
-      // Keep the full-mission streak as a separate dashboard statistic.
-      state.profile.missionDays = Array.isArray(state.profile.missionDays) ? state.profile.missionDays : [];
-      const fullDayDone = state.tasks.length > 0 && state.tasks.every(item => !!state.profile.completedTasks[item.id]);
-      if (fullDayDone && !state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
-      if (!fullDayDone) state.profile.missionDays = state.profile.missionDays.filter(day => day !== today);
-      state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
-      updateWeeklyXPForToday();
+      refreshDailyMissionActivity();
 
       renderAll();
       if (!document.getElementById('modal-levels')?.classList.contains('hidden')) renderChampionLevels();
@@ -3432,16 +3606,8 @@
     };
 
     window.openDailyNote = () => {
+      ensureTodayMissionState();
       const today = getTodayKey();
-      if (state.profile.todayDate !== today) {
-        state.profile.todayDate = today;
-        state.profile.todayXP = 0;
-        state.profile.completedTasks = {};
-        state.profile.dailyNote = '';
-        state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
-        updateWeeklyXPForToday();
-        saveLocalProfileCache();
-      }
       const input = document.getElementById('daily-note-modal-input');
       const dateLabel = document.getElementById('daily-note-date');
       const status = document.getElementById('daily-note-save-status');
@@ -3659,7 +3825,7 @@
       const today = getTodayKey();
       if (state.profile?.todayDate === today) {
         const ids = Object.keys(state.profile.completedTasks || {}).filter(id => state.profile.completedTasks[id]);
-        map.set(today,{uid:uid,date:today,name:state.profile.name,avatar:state.profile.avatar,completedTasks:{...(state.profile.completedTasks||{})},completedTaskIds:ids,completedCount:ids.length,totalTasks:state.tasks.length,todayXP:Number(state.profile.todayXP||0),totalXP:Number(state.profile.totalXP||0),streak:Number(state.profile.streak||0),dailyNote:state.profile.dailyNote||'',newContacts:Number(state.profile.newContacts||0),dtmCount:Number(state.profile.dtmCount||0),consistencyDays:Array.isArray(state.profile.consistencyDays)?state.profile.consistencyDays.slice(-365):[]});
+        map.set(today,{uid:uid,date:today,name:state.profile.name,avatar:state.profile.avatar,completedTasks:{...(state.profile.completedTasks||{})},dailyMissionCounts:{...(state.profile.dailyMissionCounts||{})},completedTaskIds:ids,completedCount:ids.length,totalTasks:state.tasks.length,todayXP:Number(state.profile.todayXP||0),totalXP:Number(state.profile.totalXP||0),streak:Number(state.profile.streak||0),dailyNote:state.profile.dailyNote||'',newContacts:Number(state.profile.newContacts||0),dtmCount:Number(state.profile.dtmCount||0),consistencyDays:Array.isArray(state.profile.consistencyDays)?state.profile.consistencyDays.slice(-365):[]});
       }
       return map;
     }
@@ -3755,9 +3921,12 @@
     function renderMissionGrid() {
       const grid = document.getElementById('mission-grid');
       grid.innerHTML = state.tasks.map(task => {
-        const done = !!state.profile.completedTasks[task.id];
+        const quantityProgress = getQuantityMissionProgress(task.id);
+        const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[task.id];
         const hasLinks = getTaskOptions(task).some(option => option.url);
         const title = getMissionDisplayTitle(task);
+        const countLabel = quantityProgress ? quantityProgress.count + '/' + quantityProgress.target : task.countLabel || '';
+        const xpLabel = quantityProgress ? '+' + quantityProgress.earnedXP + ' XP' : '+' + Number(task.xp || 0) + ' XP';
         return `
           <button type="button" onclick="handleMissionTap('${task.id}', event)"
             title="${escapeHtml(title)}"
@@ -3770,9 +3939,9 @@
             <span class="mission-content">
               <span class="mission-name">
                 <span class="mission-name-text">${escapeHtml(task.emoji || '')} ${escapeHtml(title)}</span>
-                ${task.countLabel ? '<small class="mission-count">(' + escapeHtml(task.countLabel) + ')</small>' : ''}
+                ${countLabel ? '<small class="mission-count">(' + escapeHtml(countLabel) + ')</small>' : ''}
               </span>
-              <span class="mission-xp">+${Number(task.xp || 0)} XP</span>
+              <span class="mission-xp">${xpLabel}</span>
             </span>
           </button>
         `;
@@ -3782,13 +3951,16 @@
     function renderTasksList() {
       const el = document.getElementById('tasks-list');
       el.innerHTML = state.tasks.map(t => {
-        const done = !!state.profile.completedTasks[t.id];
+        const quantityProgress = getQuantityMissionProgress(t.id);
+        const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[t.id];
+        const countLabel = quantityProgress ? quantityProgress.count + '/' + quantityProgress.target : t.countLabel || '';
+        const xpLabel = quantityProgress ? '+' + quantityProgress.earnedXP + ' XP' : '+' + Number(t.xp || 0) + ' XP';
         return `
           <div onclick="handleMissionTap('${t.id}', event)" class="glass-card rounded-xl p-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
             <img src="${escapeHtml(t.img || '')}" onerror="this.src='https://placehold.co/80x80/0F1A30/F5A623?text=Mission'" class="w-10 h-10 rounded-lg object-cover border border-white/10" alt="" />
             <div class="flex-1 min-w-0">
-              <div class="text-xs font-extrabold text-white truncate">${escapeHtml(t.emoji || '')} ${escapeHtml(getMissionDisplayTitle(t))} ${t.countLabel ? '<small class="text-[9px] opacity-75">(' + escapeHtml(t.countLabel) + ')</small>' : ''}</div>
-              <div class="text-[10px] font-bold text-gold-300">+${Number(t.xp || 0)} XP ${getTaskOptions(t).some(option => option.url) ? '· Open resources' : ''}</div>
+              <div class="text-xs font-extrabold text-white truncate">${escapeHtml(t.emoji || '')} ${escapeHtml(getMissionDisplayTitle(t))} ${countLabel ? '<small class="text-[9px] opacity-75">(' + escapeHtml(countLabel) + ')</small>' : ''}</div>
+              <div class="text-[10px] font-bold text-gold-300">${xpLabel} ${getTaskOptions(t).some(option => option.url) ? '· Open resources' : ''}</div>
             </div>
             <div class="w-6 h-6 rounded-lg flex items-center justify-center ${done ? 'bg-emerald-500 text-white' : 'bg-navy-950 border border-white/30'}">${done ? '✓' : '›'}</div>
           </div>
@@ -5165,9 +5337,11 @@
               weeklyXPByDate: data.weeklyXPByDate || {},
               todayDate: today,
               completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
+              dailyMissionCounts: data.todayDate === today ? (data.dailyMissionCounts || {}) : {},
               dailyNote: data.todayDate === today ? (data.dailyNote || '') : '',
               messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : '',
               newContacts: Number(data.newContacts || 0),
+              contactsCountedCycleId: String(data.contactsCountedCycleId || ''),
               dtmCount: Number(data.dtmCount || 0),
               missionDays: Array.isArray(data.missionDays) ? data.missionDays : [],
               consistencyDays: Array.isArray(data.consistencyDays) ? data.consistencyDays : [],
