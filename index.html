@@ -999,11 +999,21 @@
     .book-reader-header-copy { flex:1; min-width:0; }
     .book-reader-header-copy b { display:block; font-size:11px; line-height:1.3; color:#254B36; }
     .book-reader-header-copy small { display:block; font-size:8px; color:#718076; margin-top:2px; }
-    .book-reader-toolbar { flex:0 0 auto; display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 8px; background:#F8FAF5; border-bottom:1px solid #E1EBDD; }
-    .book-reader-toolbar button { border:1px solid #DDEBDD; border-radius:9px; background:#fff; color:#315B3D; min-width:34px; padding:6px 8px; font-size:10px; font-weight:900; }
-    .book-reader-toolbar #book-reader-fullscreen { margin-left:auto; padding-inline:9px; }
-    #book-reader-canvas-wrap { flex:1 1 auto; min-height:0; overflow:auto; padding:12px 8px; background:#EDEFE8; display:block; }
+    .book-reader-exit { flex:0 0 auto; width:34px; height:34px; border:1px solid #DDEBDD; border-radius:50%; background:#F1F8EF; color:#315B3D; font-size:20px; line-height:1; display:flex; align-items:center; justify-content:center; }
+    .book-reader-toolbar { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:5px; padding:6px 8px; background:#F8FAF5; border-bottom:1px solid #E1EBDD; }
+    .book-reader-tool-group,.book-reader-mode-group { display:flex; align-items:center; gap:4px; min-width:0; }
+    .book-reader-toolbar button { border:1px solid #DDEBDD; border-radius:9px; background:#fff; color:#315B3D; min-width:31px; height:31px; padding:5px 7px; font-size:10px; font-weight:900; }
+    .book-reader-toolbar .book-reader-mode-button { min-width:34px; font-size:15px; }
+    .book-reader-toolbar .book-reader-mode-button.is-active { background:#E5F4E6; border-color:#79B98A; color:#1E6A3C; box-shadow:inset 0 0 0 1px rgba(47,143,91,.1); }
+    .book-reader-toolbar #book-reader-zoom-label { min-width:35px; font-size:9px; }
+    .book-reader-toolbar #book-reader-fullscreen { flex:0 0 32px; min-width:32px; padding:5px; font-size:14px; }
+    #book-reader-canvas-wrap { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:12px 8px; background:#EDEFE8; display:block; }
     #book-reader-canvas { display:block; max-width:none; height:auto; margin:0 auto; background:#fff; box-shadow:0 3px 14px rgba(0,0,0,.14); }
+    #book-reader-pages { width:100%; display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .book-reader-page { width:100%; min-height:100px; display:flex; flex-direction:column; align-items:center; gap:5px; scroll-margin-top:8px; }
+    .book-reader-page-label { width:100%; max-width:520px; padding:0 2px; color:#718076; font-size:8px; font-weight:900; letter-spacing:.1em; text-align:center; }
+    .book-reader-page-canvas { display:block; max-width:none; height:auto; margin:0 auto; background:#fff; box-shadow:0 3px 14px rgba(0,0,0,.14); }
+    .book-reader-page-error { padding:16px; color:#9B3C2D; font-size:10px; }
     .book-reader-shell:fullscreen { width:100vw; max-width:none; height:100dvh; }
     .book-reader-shell.reader-fullscreen { width:100vw; max-width:none; height:100dvh; }
     .book-reader-footer { flex:0 0 auto; padding:8px 10px calc(9px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #E1EBDD; }
@@ -1504,19 +1514,25 @@
     <div id="modal-book-reader" class="hidden fixed inset-0 z-[96] flex items-center justify-center" aria-hidden="true">
       <section class="book-reader-shell" role="dialog" aria-modal="true" aria-labelledby="book-reader-title">
         <header class="book-reader-header">
-          <button type="button" onclick="closeBookReader()" aria-label="Close reader" class="w-8 h-8 rounded-full border border-emerald-100 bg-emerald-50 text-emerald-900 text-lg">×</button>
           <div class="book-reader-header-copy">
             <b id="book-reader-title">Chapter</b>
             <small id="book-reader-book-title">Book</small>
           </div>
           <span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-1 text-[8px] font-black text-amber-800">+1 XP / page</span>
+          <button type="button" onclick="closeBookReader()" aria-label="Exit book reading" title="Exit book reading" class="book-reader-exit">×</button>
         </header>
-        <div class="book-reader-toolbar" aria-label="PDF viewing controls">
-          <button type="button" onclick="bookReaderZoomOut()" aria-label="Zoom out" title="Zoom out">−</button>
-          <span id="book-reader-zoom-label" class="min-w-[40px] text-center text-[9px] font-black text-emerald-900">100%</span>
-          <button type="button" onclick="bookReaderZoomIn()" aria-label="Zoom in" title="Zoom in">＋</button>
-          <button type="button" onclick="bookReaderZoomFit()" title="Fit to screen">Fit</button>
-          <button id="book-reader-fullscreen" type="button" onclick="bookReaderToggleFullscreen()">⛶ Full screen</button>
+        <div class="book-reader-toolbar" aria-label="Reading and viewing controls">
+          <div class="book-reader-tool-group">
+            <button type="button" onclick="bookReaderZoomOut()" aria-label="Zoom out" title="Zoom out">−</button>
+            <span id="book-reader-zoom-label" class="text-center font-black text-emerald-900">100%</span>
+            <button type="button" onclick="bookReaderZoomIn()" aria-label="Zoom in" title="Zoom in">＋</button>
+            <button type="button" onclick="bookReaderZoomFit()" aria-label="Fit page to screen" title="Fit page to screen">Fit</button>
+          </div>
+          <div class="book-reader-mode-group" aria-label="Choose reading layout">
+            <button id="book-reader-mode-page" type="button" class="book-reader-mode-button" onclick="bookReaderSetMode('page')" aria-label="Page by page reading" title="Page by page">▣</button>
+            <button id="book-reader-mode-scroll" type="button" class="book-reader-mode-button" onclick="bookReaderSetMode('scroll')" aria-label="Continuous vertical scrolling" title="Scroll vertically">☷</button>
+          </div>
+          <button id="book-reader-fullscreen" type="button" onclick="bookReaderToggleFullscreen()" aria-label="Full screen" title="Full screen">⛶</button>
         </div>
         <div id="book-reader-canvas-wrap">
           <canvas id="book-reader-canvas"></canvas>
@@ -2228,7 +2244,7 @@
       attach: () => { if (bookLibraryModule) bookLibraryModule.attach(); },
       onTabOpened: () => { if (bookLibraryModule) bookLibraryModule.onTabOpened(); }
     };
-    import('./book-library.js?v=20261216-library-frontmatter-fix').then(({ initBookLibrary }) => {
+    import('./book-library.js?v=20261216-reader-modes-exit-library-mission').then(({ initBookLibrary }) => {
       bookLibraryModule = initBookLibrary({
         state: state,
         db: db,
@@ -3441,6 +3457,12 @@
     window.handleMissionTap = (taskId, ev) => {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
+
+      if (taskId === 'reading' || task.redirectTarget === 'library') {
+        document.getElementById('modal-task-options')?.classList.add('hidden');
+        window.switchTab('library');
+        return;
+      }
 
       if (getQuantityMissionProgress(taskId)) {
         window.openQuantityMissionModal(taskId);
@@ -5131,13 +5153,14 @@
                   ` : '<p class="col-span-2 text-[9px] text-slate-500">This mission awards its XP once when marked complete.</p>'}
                 </div>
               </details>
-              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2" ${task.redirectTarget==='tv'?'open':''}>
-                <summary class="cursor-pointer text-[10px] font-extrabold text-emerald-200">REDIRECT DESTINATION ${task.redirectTarget==='tv' ? '· RN TV' : ''}</summary>
+              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2" ${['tv','library'].includes(task.redirectTarget)?'open':''}>
+                <summary class="cursor-pointer text-[10px] font-extrabold text-emerald-200">REDIRECT DESTINATION ${task.redirectTarget==='tv' ? '· RN TV' : task.redirectTarget==='library' ? '· Library' : ''}</summary>
                 <div class="mt-2 grid grid-cols-2 gap-2">
                   <label class="text-[9px] font-bold text-slate-300">On mission tap
                     <select onchange="updateDraftTask(${index},'redirectTarget',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white">
-                      <option value="none" ${task.redirectTarget!=='tv'?'selected':''}>No redirect</option>
+                      <option value="none" ${!['tv','library'].includes(task.redirectTarget)?'selected':''}>No redirect</option>
                       <option value="tv" ${task.redirectTarget==='tv'?'selected':''}>Open RN TV</option>
+                      <option value="library" ${task.redirectTarget==='library'?'selected':''}>Open Library</option>
                     </select>
                   </label>
                   ${task.redirectTarget==='tv' ? `
@@ -5159,7 +5182,7 @@
                         ${subcategoryOptions.map(value=>`<option value="${escapeHtml(value)}" ${(task.redirectSubcategory||'All')===value?'selected':''}>${escapeHtml(value)}</option>`).join('')}
                       </select>
                     </label>
-                  ` : '<p class="col-span-2 text-[9px] text-slate-500">Choose RN TV to send this mission to a collection, category and subcategory.</p>'}
+                  ` : task.redirectTarget==='library' ? '<p class="col-span-2 text-[9px] text-slate-500">This mission opens the shared Book Library.</p>' : '<p class="col-span-2 text-[9px] text-slate-500">Choose RN TV or Library to open a learning destination when this mission is tapped.</p>'}
                 </div>
               </details>
               <div class="flex items-center justify-between">
