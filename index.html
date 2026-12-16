@@ -1283,6 +1283,10 @@
             <span class="flex-1 min-w-0">
               <span class="block text-xs font-extrabold text-emerald-950">Admin Console</span>
               <span id="admin-console-status" class="block text-[9px] text-emerald-700">Administrator tools</span>
+              <span id="admin-console-verification-actions" class="hidden mt-2 flex flex-wrap gap-2">
+                <button type="button" onclick="sendAdminVerificationEmail()" class="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-[9px] font-extrabold text-amber-900">✉️ Send verification email</button>
+                <button type="button" onclick="refreshAdminVerification()" class="rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-[9px] font-extrabold text-emerald-800">✓ I've verified</button>
+              </span>
             </span>
             <button id="admin-console-open" type="button" onclick="openAdminModal()" class="rounded-lg gold-gradient px-3 py-2 text-[10px] font-black">Open</button>
           </div>
@@ -1671,6 +1675,7 @@
       linkWithCredential,
       reload,
       getIdToken,
+      sendEmailVerification,
       signInWithCustomToken,
       signInAnonymously,
       signOut
@@ -1826,13 +1831,74 @@
       const card = document.getElementById('admin-console-card');
       const openButton = document.getElementById('admin-console-open');
       const status = document.getElementById('admin-console-status');
+      const verificationActions = document.getElementById('admin-console-verification-actions');
       card?.classList.toggle('hidden', !emailMatch);
       if (openButton) openButton.disabled = !admin;
       if (openButton) openButton.classList.toggle('opacity-50', !admin);
+      verificationActions?.classList.toggle('hidden', !emailMatch || admin);
       if (status) status.textContent = admin
         ? 'Verified administrator · full team controls'
-        : 'Verify this Google account to enable admin controls.';
+        : emailMatch
+          ? 'Administrator email needs verification. Send the link below.'
+          : 'Sign in with the administrator account.';
     }
+
+    window.sendAdminVerificationEmail = async () => {
+      const user = auth?.currentUser || state.user;
+      const status = document.getElementById('admin-console-status');
+      if (!user || String(user.email || '').trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        showToast('Sign in with the administrator email first', '🔒');
+        return;
+      }
+      try {
+        await reload(user);
+        state.user = auth?.currentUser || user;
+        if (isAdminUser()) {
+          await getIdToken(state.user, true);
+          refreshAdminControls();
+          showToast('Administrator email is already verified', '✅');
+          return;
+        }
+        await sendEmailVerification(user);
+        if (status) status.textContent = 'Verification link sent. Check your inbox and spam folder, then tap the link.';
+        showToast('Verification email sent. Check your inbox.', '✉️');
+      } catch (err) {
+        console.error('Admin verification email failed:', err);
+        const messages = {
+          'auth/too-many-requests':'Too many requests. Wait a little before trying again.',
+          'auth/network-request-failed':'Network error. Check your connection and try again.',
+          'auth/user-token-expired':'Your session expired. Log out and sign in again.'
+        };
+        if (status) status.textContent = messages[err.code] || 'Could not send the verification email. Please try again.';
+        showToast(messages[err.code] || 'Could not send verification email', '⚠️');
+      }
+    };
+
+    window.refreshAdminVerification = async () => {
+      const user = auth?.currentUser || state.user;
+      const status = document.getElementById('admin-console-status');
+      if (!user || String(user.email || '').trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        showToast('Sign in with the administrator email first', '🔒');
+        return;
+      }
+      try {
+        await reload(user);
+        await getIdToken(user, true);
+        state.user = auth?.currentUser || user;
+        refreshAdminControls();
+        if (isAdminUser()) {
+          showToast('Administrator verified. Opening Admin Console…', '✅');
+          await window.openAdminModal();
+        } else {
+          if (status) status.textContent = 'Still waiting for verification. Open the email link first, then tap here again.';
+          showToast('Email is not verified yet. Check your inbox.', '🔒');
+        }
+      } catch (err) {
+        console.error('Admin verification refresh failed:', err);
+        if (status) status.textContent = 'Could not refresh verification status. Please try again.';
+        showToast('Could not refresh verification status', '⚠️');
+      }
+    };
 
     // ---------- Challenge Theme ----------
     const DEFAULT_CHALLENGE_THEME = {
