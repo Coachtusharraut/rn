@@ -798,6 +798,28 @@
       #media-notes-panel textarea { min-height:60px; }
     }
 
+    /* Keep the video visible as a compact sticky player while typing notes. */
+    @media (max-width:767px) {
+      #modal-media.notes-focused > .glass-card {
+        scroll-padding-top:154px;
+      }
+      #modal-media.notes-focused > .glass-card #activity-player-wrap {
+        position:sticky !important;
+        top:0;
+        z-index:20;
+        width:min(100%,260px) !important;
+        height:auto !important;
+        min-height:0 !important;
+        max-height:none !important;
+        aspect-ratio:16/9 !important;
+        margin:0 auto;
+        border:2px solid rgba(134,239,172,.55);
+        border-radius:12px;
+        box-shadow:0 5px 16px rgba(0,0,0,.35);
+        background:#08120D;
+      }
+    }
+
     .lb-header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:0 0 auto; }
     .lb-eyebrow { color:#B07B21; font-size:7px; font-weight:1000; letter-spacing:.16em; margin-bottom:2px; }
     .lb-filter-pills { display:flex; flex:0 0 auto; gap:2px; padding:3px; border:1px solid #E5E8DB; border-radius:12px; background:#F0F5EC; }
@@ -1390,6 +1412,7 @@
             <span class="text-[9px] text-emerald-700">Private to you</span>
           </div>
           <textarea id="media-notes-input" rows="3" maxlength="12000"
+            onfocus="setMediaNotesFocus(true)" onblur="setMediaNotesFocus(false)"
             oninput="handleResourceNotesInput(this.value)"
             placeholder="Write your key learnings, ideas or action points here…"
             class="w-full min-h-[72px] max-h-[132px] resize-y rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-emerald-950 placeholder:text-emerald-500/70 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"></textarea>
@@ -2669,6 +2692,11 @@
           : 'Could not load cloud notes. You can still write a device backup.', true);
       }
     }
+
+    window.setMediaNotesFocus = (focused) => {
+      const modal = document.getElementById('modal-media');
+      if (modal) modal.classList.toggle('notes-focused',!!focused);
+    };
 
     window.handleResourceNotesInput = (value) => {
       if (!currentActivity || !supportsResourceNotes(currentActivity)) return;
