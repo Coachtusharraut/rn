@@ -3988,7 +3988,7 @@
               onerror="this.src='https://placehold.co/200x200/2F6B47/FFFFFF?text=Mission'"
               alt="" class="mission-img" />
             <span class="mission-shade"></span>
-            ${done || hasLinks ? '<span class="mission-check">' + (done ? '✓' : '↗') + '</span>' : ''}
+            ${done ? '<span class="mission-check">✓</span>' : (!quantityProgress && hasLinks ? '<span class="mission-check">↗</span>' : '')}
             <span class="mission-content">
               <span class="mission-name">
                 <span class="mission-name-text">${escapeHtml(task.emoji || '')} ${escapeHtml(title)}</span>
