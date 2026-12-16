@@ -18,6 +18,25 @@ jobs:
         with:
           node-version: 22
 
+      - name: Prepare hosted book chapters
+        env:
+          BOOK_ARCHIVE_URL: https://d2ol7oe51mr4n9.cloudfront.net/user_3JJi53Zo4lc393VgZ4zCd1n2Gvp/4726a284-17e5-418d-91b6-7549d82b3491.zip
+        run: |
+          set -euo pipefail
+          mkdir -p books/raw
+          curl --fail --location --retry 3 --retry-delay 2 "$BOOK_ARCHIVE_URL" --output "$RUNNER_TEMP/rnchamps-book-chapters.zip"
+          unzip -j "$RUNNER_TEMP/rnchamps-book-chapters.zip" '*.pdf' -d books/raw
+          count=$(find books/raw -maxdepth 1 -type f -iname '*.pdf' | wc -l | tr -d ' ')
+          test "$count" = "30"
+          i=1
+          while IFS= read -r file; do
+            target=$(printf "chapter-%02d.pdf" "$i")
+            mv "$file" "books/$target"
+            i=$((i + 1))
+          done < <(find books/raw -maxdepth 1 -type f -iname '*.pdf' | sort -V)
+          rm -rf books/raw
+          echo "Prepared $count individual PDFs for Firebase Hosting."
+
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
 

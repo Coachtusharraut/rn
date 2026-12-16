@@ -10,39 +10,7 @@ export function initBookLibrary(ctx) {
   const FIRST_BOOK_TITLE = 'How to Win Friends and Influence People';
   const FIRST_BOOK_AUTHOR = 'Dale Carnegie';
 
-  const FIRST_BOOK_ARCHIVE_URL = "https://d2ol7oe51mr4n9.cloudfront.net/user_3JJi53Zo4lc393VgZ4zCd1n2Gvp/4726a284-17e5-418d-91b6-7549d82b3491.zip";
-  const FIRST_BOOK_CHAPTER_PATHS = [
-    "01 - Introduction and Part 1 Chapter 01 - If You Want to Gather Honey.pdf",
-    "02 - Part 1 - Chapter 02 - The Big Secret of Dealing with People.pdf",
-    "03 - Part 1 - Chapter 03 - He Who Can Do This Has the Whole World with Him.pdf",
-    "04 - Part 2 - Chapter 01 - Do This and Youll Be Welcome Anywhere.pdf",
-    "05 - Part 2 - Chapter 02 - A Simple Way to Make a Good First Impression.pdf",
-    "06 - Part 2 - Chapter 03 - If You Dont Do This, You Are Headed for Trouble.pdf",
-    "07 - Part 2 - Chapter 04 - An Easy Way to Become a Good Conversationalist.pdf",
-    "08 - Part 2 - Chapter 05 - How to Interest People.pdf",
-    "09 - Part 2 - Chapter 06 - How to Make People Like You Instantly.pdf",
-    "10 - Part 3 - Chapter 01 - You Cant Win an Argument.pdf",
-    "11 - Part 3 - Chapter 02 - A Sure Way of Making Enemies and How to Avoid It.pdf",
-    "12 - Part 3 - Chapter 03 - If Youre Wrong, Admit It.pdf",
-    "13 - Part 3 - Chapter 04 - A Drop of Honey.pdf",
-    "14 - Part 3 - Chapter 05 - The Secret of Socrates.pdf",
-    "15 - Part 3 - Chapter 06 - The Safety Valve in Handling Complaints.pdf",
-    "16 - Part 3 - Chapter 07 - How to Get Cooperation.pdf",
-    "17 - Part 3 - Chapter 08 - A Formula That Will Work Wonders for You.pdf",
-    "18 - Part 3 - Chapter 09 - What Everybody Wants.pdf",
-    "19 - Part 3 - Chapter 10 - An Appeal That Everybody Likes.pdf",
-    "20 - Part 3 - Chapter 11 - The Movies Do It TV Does It Why Dont You Do It.pdf",
-    "21 - Part 3 - Chapter 12 - When Nothing Else Works Try This.pdf",
-    "22 - Part 4 - Chapter 01 - If You Must Find Fault This Is the Way to Begin.pdf",
-    "23 - Part 4 - Chapter 02 - How to Criticise and Not Be Hated for It.pdf",
-    "24 - Part 4 - Chapter 03 - Talk About Your Own Mistakes First.pdf",
-    "25 - Part 4 - Chapter 04 - No One Likes to Take Orders.pdf",
-    "26 - Part 4 - Chapter 05 - Let the Other Person Save Face.pdf",
-    "27 - Part 4 - Chapter 06 - How to Spur People On to Success.pdf",
-    "28 - Part 4 - Chapter 07 - Give a Dog a Good Name.pdf",
-    "29 - Part 4 - Chapter 08 - Make the Fault Seem Easy to Correct.pdf",
-    "30 - Part 4 - Chapter 09 - Making People Glad to Do What You Want.pdf"
-];
+  const FIRST_BOOK_PDF_BASE = '/books/chapter-';
 
   const FIRST_BOOK_CHAPTERS = [
     { id: 'ch01', title: "Introduction + Chapter 1 — If You Want to Gather Honey, Don't Kick Over the Beehive", expectedPages: 33 },
@@ -87,12 +55,10 @@ export function initBookLibrary(ctx) {
       id: chapter.id,
       title: chapter.title,
       pageCount: chapter.expectedPages,
-      url: '',
+      url: FIRST_BOOK_PDF_BASE + String(index + 1).padStart(2, '0') + '.pdf',
       storagePath: '',
-      order: index + 1,
-      archivePath: FIRST_BOOK_CHAPTER_PATHS[index]
-    })),
-    archiveUrl: FIRST_BOOK_ARCHIVE_URL
+      order: index + 1
+    }))
   }];
 
   let categories = DEFAULT_CATEGORIES.slice();
@@ -102,25 +68,7 @@ export function initBookLibrary(ctx) {
   let shuffledPick = null;
   let unsubscribe = null;
   let reader = null;
-  let firstBookArchivePromise = null;
   const READING_SECONDS_PER_PAGE = 20;
-
-  async function loadFirstBookArchive(url) {
-    if (!window.JSZip) throw new Error('The book archive reader is not loaded. Refresh and try again.');
-    if (!firstBookArchivePromise) {
-      firstBookArchivePromise = fetch(url, { mode: 'cors', credentials: 'omit', cache: 'force-cache' })
-        .then(function(response) {
-          if (!response.ok) throw new Error('Book archive download failed (' + response.status + ').');
-          return response.arrayBuffer();
-        })
-        .then(function(buffer) { return window.JSZip.loadAsync(buffer); })
-        .catch(function(error) {
-          firstBookArchivePromise = null;
-          throw error;
-        });
-    }
-    return firstBookArchivePromise;
-  }
 
   const esc = function(value) {
     return ctx.escapeHtml ? ctx.escapeHtml(String(value == null ? '' : value)) : String(value == null ? '' : value)
@@ -614,8 +562,7 @@ export function initBookLibrary(ctx) {
     const book = books.find(function(item) { return item.id === bookId; });
     const chapter = book && (book.chapters || []).find(function(item) { return item.id === chapterId; });
     if (!book || !chapter) return;
-    const hasHostedArchive = !!(book.archiveUrl && chapter.archivePath);
-    if (!chapter.url && !hasHostedArchive) {
+    if (!chapter.url) {
       ctx.showToast('This chapter PDF has not been published yet.', '📚');
       return;
     }
@@ -651,17 +598,7 @@ export function initBookLibrary(ctx) {
     modal.setAttribute('aria-hidden', 'false');
     try {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      let loading;
-      if (chapter.url) {
-        loading = window.pdfjsLib.getDocument({ url: chapter.url });
-      } else {
-        if (status) status.textContent = 'Downloading book chapters…';
-        const archive = await loadFirstBookArchive(book.archiveUrl);
-        const chapterFile = archive.file(chapter.archivePath);
-        if (!chapterFile) throw new Error('This chapter is missing from the hosted book archive.');
-        const chapterBytes = await chapterFile.async('arraybuffer');
-        loading = window.pdfjsLib.getDocument({ data: new Uint8Array(chapterBytes) });
-      }
+      const loading = window.pdfjsLib.getDocument({ url: chapter.url });
       reader.pdf = await loading.promise;
       reader.pageCount = reader.pdf.numPages;
       reader.page = Math.min(Math.max(1, reader.page), reader.pageCount);
@@ -775,10 +712,10 @@ export function initBookLibrary(ctx) {
             if (book.id !== FIRST_BOOK_ID || !bundledFirstBook) return book;
             const fallbackChapters = new Map((bundledFirstBook.chapters || []).map(function(chapter) { return [chapter.id, chapter]; }));
             return Object.assign({}, bundledFirstBook, book, {
-              archiveUrl: book.archiveUrl || bundledFirstBook.archiveUrl,
               chapters: (book.chapters || []).map(function(chapter) {
-                return Object.assign({}, fallbackChapters.get(chapter.id) || {}, chapter, {
-                  archivePath: chapter.archivePath || (fallbackChapters.get(chapter.id) || {}).archivePath
+                const fallbackChapter = fallbackChapters.get(chapter.id) || {};
+                return Object.assign({}, fallbackChapter, chapter, {
+                  url: chapter.url || fallbackChapter.url || ''
                 });
               })
             });
