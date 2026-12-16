@@ -806,17 +806,7 @@
           </div>
         </section>
 
-          <!-- Always-visible team race meter -->
-          <button type="button" onclick="switchTab('leaderboard')" class="home-race-card w-full text-left rounded-2xl p-3 border border-amber-300/50 shadow-lg active:scale-[.99] transition">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2"><span class="text-xl">🏆</span><div><div class="text-[11px] font-black text-amber-100 uppercase tracking-wide">Team Race · Live Leaderboard</div><div class="text-[10px] text-white/75">Your position</div></div></div>
-              <div id="home-race-position" class="text-2xl font-black text-amber-300">#1</div>
-            </div>
-            <div class="flex items-center justify-between mt-2 gap-2"><div id="home-race-vehicle" class="text-sm font-black text-white">🚶 Walk</div><div id="home-race-next" class="text-[9px] font-bold text-amber-100/90">50 XP to Bicycle 🚲</div></div>
-            <div class="race-meter-track mt-2"><div id="home-race-meter" class="race-meter-fill" style="width:0%"></div><span id="home-race-marker" class="race-meter-marker" style="left:-12px">🚶</span></div>
-            <div class="flex items-center justify-between mt-2 text-[9px] font-bold text-white/70"><span>WALK</span><span>BICYCLE</span><span>MOTORBIKE</span><span>FERRARI</span><span>ROCKET</span></div>
-            <div class="mt-2 text-center text-[10px] font-extrabold text-amber-200">Tap to see where everyone stands →</div>
-          </button>
+
 
         <!-- Compact dashboard: everything stays above bottom navigation -->
         <!-- Compact Dashboard Content -->
@@ -879,7 +869,18 @@
             </div>
           </div>
 
-          <!-- Team race position is highlighted near the top of Home. -->
+          <div class="rank-card glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-2xl">🏆</span>
+              <div class="min-w-0">
+                <div class="text-[10px] font-semibold text-slate-500 leading-none">Today's Rank</div>
+                <div id="home-rank-num" class="text-xl font-black text-emerald-900 leading-tight">#1</div>
+              </div>
+            </div>
+            <button onclick="switchTab('leaderboard')" class="px-4 py-2 rounded-full gold-gradient text-amber-950 font-extrabold text-xs flex items-center gap-1.5 active:scale-95 transition shadow-md">
+              <span>🏆</span><span>Leaderboard</span><span>›</span>
+            </button>
+          </div>
         </div>
 
       </main>
