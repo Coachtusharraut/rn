@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>RN — Team Activity & Leaderboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -184,6 +185,15 @@
       .eagle-float, .task-pop { animation:none !important; }
       * { scroll-behavior:auto !important; transition-duration:.01ms !important; }
     }
+    #mission-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+    #mission-grid > div { height:clamp(48px,6.7dvh,62px) !important; }
+    #modal-task-options > div, #modal-media > div { max-height:92dvh; min-height:0; }
+    #activity-player-wrap { aspect-ratio:16/9; min-height:180px; background:#02050b; }
+    #activity-player-wrap iframe, #activity-player-wrap video { width:100%; height:100%; border:0; }
+    #activity-player-wrap audio { width:100%; }
+    #sm-audio-preview { max-height:100px; overflow:auto; }
+    @media (max-height:760px) { #mission-grid > div { height:clamp(44px,6dvh,54px) !important; } }
+    @media (max-height:650px) { #mission-grid > div { height:46px !important; } }
   </style>
 </head>
 <body class="flex justify-center">
@@ -527,6 +537,15 @@
             <button onclick="saveProfileName()" class="px-4 py-2 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs active:scale-95 transition">Update</button>
           </div>
 
+          <!-- Personal message link; this only changes this member's shortcut. -->
+          <div class="w-full text-left mb-3 rounded-xl bg-navy-950/65 border border-white/10 p-2.5">
+            <label for="profile-message-link" class="block text-[11px] font-bold text-gold-300 mb-1">💬 My Message / Contact Link</label>
+            <input id="profile-message-link" type="url" placeholder="Paste your personal WhatsApp / message link"
+                   class="w-full px-3 py-2 rounded-lg bg-navy-900 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+            <button onclick="savePersonalMessageLink()" class="mt-2 w-full py-2 rounded-lg gold-gradient text-navy-950 font-extrabold text-xs">Save My Link</button>
+            <p class="text-[10px] text-slate-400 mt-1">This shortcut is personal to your account.</p>
+          </div>
+
           <!-- Badges Row -->
           <div class="grid grid-cols-3 gap-2 w-full">
             <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
@@ -608,6 +627,41 @@
       </div>
     </div>
 
+    <!-- Activity choices for a mission -->
+    <div id="modal-task-options" class="hidden fixed inset-0 z-[85] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+      <div class="glass-card w-full max-w-[390px] max-h-[92dvh] rounded-2xl p-4 flex flex-col shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <div id="task-options-title" class="text-base font-extrabold text-white">Choose an activity</div>
+            <div class="text-[10px] text-slate-400">Open a resource inside the app</div>
+          </div>
+          <button onclick="closeTaskOptions()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
+        </div>
+        <div id="task-options-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 no-scrollbar"></div>
+        <button id="task-manual-complete" onclick="markSelectedTaskDone()" class="mt-3 w-full py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">✓ Mark mission done manually</button>
+      </div>
+    </div>
+
+    <!-- In-app video / audio / reading viewer -->
+    <div id="modal-media" class="hidden fixed inset-0 z-[90] bg-black/90 backdrop-blur-md flex items-center justify-center p-2">
+      <div class="glass-card w-full max-w-[520px] max-h-[94dvh] rounded-2xl p-3 flex flex-col shadow-2xl gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div id="media-title" class="text-sm font-extrabold text-white truncate">Activity</div>
+            <div id="media-subtitle" class="text-[10px] text-gold-300">Watch or listen</div>
+          </div>
+          <button onclick="closeActivityMedia()" class="w-8 h-8 shrink-0 rounded-full bg-white/10 text-white">✕</button>
+        </div>
+        <div id="activity-player-wrap" class="w-full rounded-xl overflow-hidden flex items-center justify-center"></div>
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="toggleActivityFullscreen()" class="px-3 py-2 rounded-lg bg-white/10 text-white text-[10px] font-bold">⛶ Full screen</button>
+          <button onclick="openActivityExternal()" class="px-3 py-2 rounded-lg bg-white/10 text-white text-[10px] font-bold">↗ Open link</button>
+        </div>
+        <p id="media-completion-hint" class="text-[10px] text-slate-400 text-center">Finishing the video or audio marks this mission complete. You can also mark it manually.</p>
+        <button onclick="markCurrentActivityDone()" class="w-full py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">✓ Mark mission done manually</button>
+      </div>
+    </div>
+
     <!-- ==================== MODAL: ADMIN TASK EDITOR ==================== -->
     <div id="modal-admin" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="glass-card w-full max-w-[390px] max-h-[85vh] rounded-2xl p-4 flex flex-col shadow-2xl">
@@ -616,9 +670,10 @@
           <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 mb-3">
-          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 rounded-lg gold-gradient text-navy-950 text-xs font-extrabold">Edit Missions</button>
-          <button id="admin-tab-members" onclick="switchAdminSection('members')" class="py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-bold">Team Progress</button>
+        <div class="grid grid-cols-3 gap-1.5 mb-3">
+          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-1 rounded-lg gold-gradient text-navy-950 text-[10px] font-extrabold">Missions & Links</button>
+          <button id="admin-tab-members" onclick="switchAdminSection('members')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">Team Progress</button>
+          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">SM Audio Sheet</button>
         </div>
         <div id="admin-tasks-panel" class="flex-1 min-h-0 flex flex-col">
           <div id="admin-tasks-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
@@ -626,6 +681,22 @@
         <div id="admin-members-panel" class="hidden flex-1 min-h-0 flex flex-col">
           <div id="admin-summary" class="text-[11px] text-gold-300 font-bold mb-2"></div>
           <div id="admin-members-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
+        </div>
+        <div id="admin-audio-panel" class="hidden flex-1 min-h-0 flex flex-col gap-2">
+          <div class="rounded-xl border border-gold-500/25 bg-navy-950/70 p-3">
+            <div class="text-sm font-extrabold text-white mb-1">🎧 Daily SM Audio Schedule</div>
+            <p class="text-[10px] leading-relaxed text-slate-300">Upload an Excel or CSV sheet with columns <b>Date</b>, <b>Title</b>, <b>URL</b>. For each date, the first three links become SM Audio 1, 2 and 3.</p>
+            <button onclick="downloadSMAudioTemplate()" class="mt-2 px-3 py-1.5 rounded-lg bg-white/10 text-white text-[10px] font-bold">⬇ Download sample sheet</button>
+          </div>
+          <label class="block rounded-xl border border-dashed border-gold-400/40 p-4 text-center bg-navy-950/60">
+            <span class="block text-2xl mb-1">📄</span>
+            <span class="text-xs font-bold text-white">Choose Excel / CSV file</span>
+            <span class="block text-[10px] text-slate-400 mt-1">.xlsx · .xls · .csv</span>
+            <input id="sm-audio-file" type="file" accept=".xlsx,.xls,.csv,text/csv" class="hidden" onchange="importSMAudioSheet(event)" />
+          </label>
+          <div id="sm-audio-import-status" class="text-[10px] text-slate-300"></div>
+          <button id="sm-audio-save-btn" onclick="saveSMAudioSchedule()" class="hidden w-full py-2 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">Save Daily Audio Schedule</button>
+          <div id="sm-audio-preview" class="space-y-1"></div>
         </div>
 
         <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
@@ -683,14 +754,32 @@
 
     // ---------- Default Data ----------
     const DEFAULT_TASKS = [
-      { id: 'posting', title: 'Posting', xp: 4, emoji: '📱', img: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=400&q=75' },
-      { id: 'workout', title: 'Workout', xp: 5, emoji: '🏋️', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=400&q=75' },
-      { id: 'upline', title: 'Upline', xp: 5, emoji: '🤝', img: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=400&q=75' },
-      { id: 'reading', title: 'Reading', xp: 5, emoji: '📖', img: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=400&q=75' },
-      { id: 'drberg', title: 'Dr Berg', xp: 5, emoji: '▶️', img: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=400&q=75' },
-      { id: 'meetaudio', title: 'Meet / Audio', xp: 5, emoji: '🎧', img: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400&q=75' },
-      { id: 'contacts', title: 'Add Contacts', xp: 2, emoji: '👤', img: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=400&q=75' },
-      { id: 'message', title: 'Message', xp: 10, emoji: '💬', img: 'https://images.unsplash.com/photo-1577563908411-5077b6dc7624?auto=format&fit=crop&w=400&q=75' }
+      { id: 'posting', title: 'Posting', xp: 4, emoji: '📱', img: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=400&q=75', options: [] },
+      { id: 'workout', title: 'Workout', xp: 5, emoji: '🏋️', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=400&q=75', options: [
+        { id:'cardio', label:'Cardio', type:'video', url:'', schedule:'all' },
+        { id:'strength', label:'Strength Training', type:'video', url:'', schedule:'all' },
+        { id:'yoga', label:'Yoga', type:'video', url:'', schedule:'all' }
+      ] },
+      { id: 'upline', title: 'Upline', xp: 5, emoji: '🤝', img: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=400&q=75', options: [] },
+      { id: 'reading', title: 'Reading', xp: 5, emoji: '📖', img: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=400&q=75', options: [
+        { id:'reading_1', label:'Reading 1', type:'link', url:'', schedule:'all' },
+        { id:'reading_2', label:'Reading 2', type:'link', url:'', schedule:'all' }
+      ] },
+      { id: 'drberg', title: 'Dr Berg', xp: 5, emoji: '▶️', img: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=400&q=75', options: [
+        { id:'drberg_1', label:'Video 1', type:'video', url:'', schedule:'all' },
+        { id:'drberg_2', label:'Video 2', type:'video', url:'', schedule:'all' }
+      ] },
+      { id: 'meetaudio', title: 'Meeting', xp: 5, emoji: '🎧', img: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400&q=75', options: [
+        { id:'association_meeting', label:'Association Meeting', type:'video', url:'', schedule:'association' },
+        { id:'daily_meeting', label:'Meeting', type:'video', url:'', schedule:'other' }
+      ] },
+      { id: 'contacts', title: 'Add Contacts', xp: 2, emoji: '👤', img: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=400&q=75', options: [] },
+      { id: 'message', title: 'Message', xp: 10, emoji: '💬', img: 'https://images.unsplash.com/photo-1577563908411-5077b6dc7624?auto=format&fit=crop&w=400&q=75', options: [
+        { id:'message_default', label:'Open Message Link', type:'link', url:'', schedule:'all' }
+      ] },
+      { id: 'sm_audio_1', title: 'SM Audio 1', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=400&q=75', options: [] },
+      { id: 'sm_audio_2', title: 'SM Audio 2', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=400&q=75', options: [] },
+      { id: 'sm_audio_3', title: 'SM Audio 3', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=75', options: [] }
     ];
 
     const PRESET_AVATARS = [
@@ -739,9 +828,12 @@
         streak: 1,
         todayDate: getTodayKey(),
         completedTasks: {},
-        dailyNote: ''
+        dailyNote: '',
+        messageLink: ''
       },
       tasks: [...DEFAULT_TASKS],
+      smAudioSchedule: {},
+      pendingSMAudioSchedule: null,
       teamUsers: [],
       teamPrivateMeta: [],
       unsubPrivateMeta: null,
@@ -749,7 +841,8 @@
       activeTab: 'home',
       unsubUsers: null,
       unsubTasks: null,
-      unsubBlock: null
+      unsubBlock: null,
+      unsubAudioSchedule: null
     };
 
     function getTodayKey() {
@@ -991,7 +1084,8 @@
           streak: state.profile.streak,
           todayDate: state.profile.todayDate,
           completedTasks: state.profile.completedTasks,
-          dailyNote: state.profile.dailyNote || ''
+          dailyNote: state.profile.dailyNote || '',
+          messageLink: state.profile.messageLink || ''
         }, { merge: true });
 
         // Private identity metadata is visible only to this user and the admin.
@@ -1107,6 +1201,7 @@
       document.getElementById('profile-avatar-img').src = p.avatar;
       document.getElementById('profile-name-input').value = p.name || '';
       document.getElementById('daily-note-input').value = p.dailyNote || '';
+      document.getElementById('profile-message-link').value = p.messageLink || '';
 
       // Dynamic Eagle Altitude Position (rises from bottom 8% to 52%, right 6% to 22%)
       document.getElementById('home-altitude-pct').textContent = `${pct}%`;
@@ -1534,7 +1629,8 @@
               streak: data.streak || 1,
               todayDate: today,
               completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
-              dailyNote: data.dailyNote || ''
+              dailyNote: data.dailyNote || '',
+              messageLink: data.messageLink || ''
             };
             enterMainDashboard();
           } else {
