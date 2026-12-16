@@ -782,6 +782,22 @@
     }
     #tv-filter-bar { min-height:25px; }
 
+    /* Resource notes: keep the player usable while allowing the note panel to scroll on phones. */
+    #modal-media { overflow-y:auto; overscroll-behavior:contain; align-items:flex-start; }
+    #modal-media > .glass-card {
+      max-height:calc(94dvh - 12px) !important;
+      overflow-y:auto !important;
+      overscroll-behavior:contain;
+      -webkit-overflow-scrolling:touch;
+    }
+    #activity-player-wrap { flex:0 0 auto; aspect-ratio:16/9; min-height:0 !important; max-height:42dvh; }
+    #media-notes-panel textarea { font-family:inherit; }
+    @media (max-height:700px) {
+      #modal-media > .glass-card { max-height:calc(96dvh - 8px) !important; }
+      #activity-player-wrap { max-height:36dvh; }
+      #media-notes-panel textarea { min-height:60px; }
+    }
+
 </style>
 </head>
 <body class="flex justify-center">
@@ -1304,6 +1320,23 @@
           </div>
           <div class="h-2 rounded-full bg-emerald-100 overflow-hidden mt-1.5"><div id="tv-watch-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400" style="width:0%"></div></div>
           <div id="tv-watch-message" class="text-[9px] text-emerald-800 mt-1">Keep watching. Ten focused minutes count as completed.</div>
+        </div>
+        <div id="media-notes-panel" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-2.5">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="text-[11px] font-extrabold text-emerald-900">📝 My notes for this resource</div>
+            <span class="text-[9px] text-emerald-700">Private to you</span>
+          </div>
+          <textarea id="media-notes-input" rows="3" maxlength="12000"
+            oninput="handleResourceNotesInput(this.value)"
+            placeholder="Write your key learnings, ideas or action points here…"
+            class="w-full min-h-[72px] max-h-[132px] resize-y rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-emerald-950 placeholder:text-emerald-500/70 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"></textarea>
+          <div class="mt-1.5 flex items-center justify-between gap-2">
+            <span id="media-notes-status" class="min-w-0 text-[9px] text-emerald-700" aria-live="polite">Notes save to your account.</span>
+            <button type="button" onclick="saveCurrentResourceNotes()"
+              class="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-extrabold text-white active:scale-95">
+              Save notes
+            </button>
+          </div>
         </div>
         <p id="media-completion-hint" class="text-[10px] text-slate-400 text-center">Finish the video or audio to complete this mission.</p>
       </div>
@@ -2362,6 +2395,181 @@
     let currentActivity = null;
     let currentYoutubePlayer = null;
     let youtubeApiPromise = null;
+    let resourceNotesTimer = null;
+    let resourceNotesEditVersion = 0;
+    let resourceNotesLoadToken = 0;
+    let resourceNotesDirty = false;
+
+    function supportsResourceNotes(activity) {
+      if (!activity?.option) return false;
+      const option = activity.option;
+      return activity.isTV === true ||
+        ['audio','video'].includes(String(option.type || '').toLowerCase()) ||
+        !!getYoutubeId(option.url || '') ||
+        isDirectAudio(option.url || '') ||
+        isDirectVideo(option.url || '') ||
+        !!getVimeoEmbed(option.url || '');
+    }
+
+    function getResourceNoteDocId(activity) {
+      const option = activity?.option || {};
+      const source = `${option.id || ''}|${option.url || ''}`;
+      let hash = 2166136261;
+      for (let i = 0; i < source.length; i++) {
+        hash ^= source.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const slug = String(option.id || option.title || option.label || 'resource')
+        .toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48) || 'resource';
+      return `${slug}_${(hash >>> 0).toString(36)}`;
+    }
+
+    function getResourceNoteRef(activity) {
+      if (!db || !state.user?.uid || !activity) return null;
+      return doc(db, 'artifacts', appId, 'private_user_meta', state.user.uid,
+        'resource_notes', getResourceNoteDocId(activity));
+    }
+
+    function getResourceNoteCacheKey(activity) {
+      if (!state.user?.uid || !activity) return '';
+      return `rnchamps_note_v1_${state.user.uid}_${getResourceNoteDocId(activity)}`;
+    }
+
+    function setResourceNotesStatus(message, error = false) {
+      const status = document.getElementById('media-notes-status');
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle('text-rose-700', !!error);
+      status.classList.toggle('text-emerald-700', !error);
+    }
+
+    async function loadCurrentResourceNotes(activity) {
+      const panel = document.getElementById('media-notes-panel');
+      const input = document.getElementById('media-notes-input');
+      if (!panel || !input) return;
+      const token = ++resourceNotesLoadToken;
+      if (resourceNotesTimer) clearTimeout(resourceNotesTimer);
+      resourceNotesTimer = null;
+      resourceNotesDirty = false;
+      resourceNotesEditVersion = 0;
+
+      if (!supportsResourceNotes(activity)) {
+        panel.classList.add('hidden');
+        input.value = '';
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      input.value = '';
+      const title = activity.option.label || activity.option.title || 'this resource';
+      input.placeholder = `Write your key learnings from “${String(title).slice(0, 90)}”…`;
+      setResourceNotesStatus('Loading your private notes…');
+
+      const cacheKey = getResourceNoteCacheKey(activity);
+      let cached = '';
+      try { cached = cacheKey ? (localStorage.getItem(cacheKey) || '') : ''; } catch (_) {}
+      if (cached) input.value = cached;
+
+      const noteRef = getResourceNoteRef(activity);
+      if (!noteRef) {
+        setResourceNotesStatus('Saved on this device. Sign in to sync notes across devices.');
+        return;
+      }
+
+      try {
+        const snap = await getDoc(noteRef);
+        if (currentActivity !== activity || token !== resourceNotesLoadToken || resourceNotesDirty) return;
+        if (snap.exists()) {
+          const note = String(snap.data().content || '');
+          input.value = note;
+          try { localStorage.setItem(cacheKey, note); } catch (_) {}
+          const updatedAt = Number(snap.data().updatedAt || 0);
+          setResourceNotesStatus(updatedAt
+            ? `Saved privately · ${new Date(updatedAt).toLocaleString()}`
+            : 'Your saved notes are ready.');
+        } else {
+          setResourceNotesStatus(cached
+            ? 'A local draft is available. Save it to sync to your account.'
+            : 'Your private notes for this resource start here.');
+        }
+      } catch (err) {
+        console.warn('Could not load personal resource notes:', err);
+        if (currentActivity !== activity || token !== resourceNotesLoadToken) return;
+        setResourceNotesStatus(cached
+          ? 'Showing your device backup. Cloud notes could not load.'
+          : 'Could not load cloud notes. You can still write a device backup.', true);
+      }
+    }
+
+    window.handleResourceNotesInput = (value) => {
+      if (!currentActivity || !supportsResourceNotes(currentActivity)) return;
+      const content = String(value || '').slice(0, 12000);
+      resourceNotesDirty = true;
+      resourceNotesEditVersion++;
+      const cacheKey = getResourceNoteCacheKey(currentActivity);
+      try { if (cacheKey) localStorage.setItem(cacheKey, content); } catch (_) {}
+      setResourceNotesStatus('Auto-saving in a moment…');
+      if (resourceNotesTimer) clearTimeout(resourceNotesTimer);
+      const activity = currentActivity;
+      const version = resourceNotesEditVersion;
+      resourceNotesTimer = setTimeout(() => {
+        resourceNotesTimer = null;
+        saveResourceNotesForActivity(activity, content, version, true);
+      }, 1100);
+    };
+
+    async function saveResourceNotesForActivity(activity, content, editVersion, quiet = false) {
+      if (!activity || !supportsResourceNotes(activity)) return false;
+      const text = String(content || '').slice(0, 12000);
+      const cacheKey = getResourceNoteCacheKey(activity);
+      try { if (cacheKey) localStorage.setItem(cacheKey, text); } catch (_) {}
+
+      const noteRef = getResourceNoteRef(activity);
+      if (!noteRef) {
+        if (currentActivity === activity) setResourceNotesStatus('Saved on this device. Sign in to sync notes.');
+        return false;
+      }
+
+      if (currentActivity === activity) setResourceNotesStatus('Saving your notes…');
+      const option = activity.option;
+      const resourceId = String(option.id || option.url || activity.taskId || 'resource').slice(0, 500);
+      const resourceTitle = String(option.label || option.title || 'Learning resource').slice(0, 200);
+      const resourceType = ['audio','video'].includes(String(option.type || '').toLowerCase())
+        ? String(option.type).toLowerCase()
+        : 'video';
+
+      try {
+        await setDoc(noteRef, {
+          resourceId,
+          resourceTitle,
+          resourceType,
+          content:text,
+          updatedAt:Date.now()
+        }, { merge:true });
+        if (currentActivity === activity && resourceNotesEditVersion === editVersion) {
+          resourceNotesDirty = false;
+          setResourceNotesStatus(text.trim()
+            ? `Saved privately · ${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`
+            : 'Your notes are cleared and saved.');
+        }
+        return true;
+      } catch (err) {
+        console.error('Personal resource notes could not be saved:', err);
+        if (currentActivity === activity) setResourceNotesStatus('Cloud save failed. Your text is backed up on this device; tap Save notes to retry.', true);
+        return false;
+      }
+    }
+
+    window.saveCurrentResourceNotes = async () => {
+      const activity = currentActivity;
+      const input = document.getElementById('media-notes-input');
+      if (!activity || !input || !supportsResourceNotes(activity)) return;
+      if (resourceNotesTimer) clearTimeout(resourceNotesTimer);
+      resourceNotesTimer = null;
+      const version = resourceNotesEditVersion;
+      const saved = await saveResourceNotesForActivity(activity, input.value, version, false);
+      if (saved) showToast('Your notes are saved to this resource.', '📝');
+    };
 
     window.handleMissionTap = (taskId, ev) => {
       const task = state.tasks.find(t => t.id === taskId);
@@ -2561,6 +2769,7 @@
       watchStatus.classList.toggle('hidden', !isTV || (option.type !== 'video' && !getYoutubeId(option.url)));
       if (isTV) updateTVWatchUI();
       document.getElementById('modal-media').classList.remove('hidden');
+      loadCurrentResourceNotes(currentActivity);
 
       const url = option.url.trim();
       const youtubeId = getYoutubeId(url);
@@ -2632,6 +2841,14 @@
 
     window.closeActivityMedia = (finishedByMember = false) => {
       const activity = currentActivity;
+      if (resourceNotesTimer) clearTimeout(resourceNotesTimer);
+      resourceNotesTimer = null;
+      const notesInput = document.getElementById('media-notes-input');
+      if (activity && resourceNotesDirty && notesInput) {
+        saveResourceNotesForActivity(activity, notesInput.value, resourceNotesEditVersion, true);
+      }
+      resourceNotesDirty = false;
+      resourceNotesLoadToken++;
       if (activity?.isTV) {
         if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
         state.tvWatchTimer = null;
