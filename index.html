@@ -2172,10 +2172,10 @@
           </div>`;
           const audio = document.getElementById('activity-audio-player');
           audio.play().catch(() => {});
-        } else if (option.type === 'video' || getVimeoEmbed(url)) {
+        } else if (getVimeoEmbed(url)) {
           wrap.innerHTML = `<iframe id="activity-vimeo-player" src="${getVimeoEmbed(url)}" title="${escapeHtml(option.label || 'Video')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
           document.getElementById('media-completion-hint').textContent = 'Close this preview when finished. The mission will be marked complete.';
-        } else if (isDirectVideo(url)) {
+        } else if (option.type === 'video' || isDirectVideo(url)) {
           wrap.innerHTML = `<video id="activity-video-player" controls playsinline onended="markCurrentActivityDone(true)" class="w-full h-full object-contain"><source src="${escapeHtml(url)}"></video>`;
           document.getElementById('activity-video-player').play().catch(() => {});
         } else {
@@ -2568,7 +2568,10 @@
           avatar: state.profile.avatar,
           todayXP: state.profile.todayXP,
           totalXP: state.profile.totalXP,
-          streak: state.profile.streak
+          streak: state.profile.streak,
+          newContacts: state.profile.newContacts || 0,
+          dtmCount: state.profile.dtmCount || 0,
+          missionDays: state.profile.missionDays || []
         });
       }
 
@@ -2903,6 +2906,11 @@
               <div class="px-3 pb-3 pt-1 border-t border-white/10">
                 <div class="flex justify-between text-[9px] text-slate-400 mb-1"><span>${item.totalDone} task completions</span><span>${item.ownRows.length} active day(s)</span></div>
                 <div class="h-2 rounded-full bg-white/10 overflow-hidden mb-3"><div class="h-full rounded-full bg-gradient-to-r from-cyan-300 to-emerald-300" style="width:${item.percent}%"></div></div>
+                <div class="grid grid-cols-3 gap-1 mb-2">
+                  <div class="rounded-lg bg-emerald-50 p-1.5 text-center"><b class="block text-xs text-emerald-900">${Number(item.member.newContacts||0)}</b><span class="text-[8px] text-emerald-700">Contacts</span></div>
+                  <div class="rounded-lg bg-blue-50 p-1.5 text-center"><b class="block text-xs text-blue-900">${Number(item.member.dtmCount||0)}</b><span class="text-[8px] text-blue-700">DTMs</span></div>
+                  <div class="rounded-lg bg-amber-50 p-1.5 text-center"><b class="block text-xs text-amber-900">${getChallengeDayCount(item.member) || 0}</b><span class="text-[8px] text-amber-700">Mission days</span></div>
+                </div>
                 <div class="grid grid-cols-2 gap-x-3 gap-y-2">
                   ${item.taskCounts.map(taskItem => `
                     <div class="min-w-0">
