@@ -828,6 +828,21 @@
     .admin-tab-btn.active { color:#143A29; background:linear-gradient(110deg,#C9F27C,#FFCF61); box-shadow:0 2px 7px rgba(8,35,20,.16); }
     @media (max-width:380px) { .lb-filter-btn { padding:7px 6px; font-size:8px; } .lb-winner-avatar { width:52px; height:52px; flex-basis:52px; } .lb-winner-name { font-size:13px; } }
 
+    .tv-collection-filter-bar { display:flex; flex:0 0 auto; gap:7px; overflow-x:auto; white-space:nowrap; padding:1px 0 3px; -webkit-overflow-scrolling:touch; }
+    .tv-collection-filter { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:7px 12px; border-radius:999px; background:#F2F7EF; border:1px solid #DDEBDD; color:#45684D; font-size:10px; font-weight:900; }
+    .tv-collection-filter.active { background:linear-gradient(110deg,#FFE27A,#F8B64E); border-color:#E4B74C; color:#4B310C; box-shadow:0 3px 9px rgba(182,126,27,.13); }
+    .tv-collection-filter small { font-size:9px; opacity:.8; font-weight:900; }
+    .tv-category-heading { display:flex; align-items:center; justify-content:space-between; color:#64816A; font-size:8px; font-weight:1000; letter-spacing:.12em; padding:0 2px; }
+    .tv-category-heading span:last-child { font-size:8px; letter-spacing:0; font-weight:700; color:#91A092; }
+    .tv-recommended-card { border:1.5px solid #E7BD5C !important; background:linear-gradient(105deg,#E8F7EB 0%,#FFF4D5 65%,#FFF0D8 100%) !important; box-shadow:0 4px 14px rgba(182,126,27,.13) !important; min-height:58px !important; flex-basis:58px !important; }
+    .tv-featured-play { background:linear-gradient(130deg,#FFD966,#F39A2D) !important; color:#50330A !important; font-size:16px !important; }
+    .tv-quick-label { color:#8A5A12 !important; font-size:8px !important; letter-spacing:.1em; font-weight:1000 !important; }
+    .tv-quick-title { color:#214B32 !important; font-size:11px !important; font-weight:1000 !important; }
+    .tv-quick-speaker { color:#657B68; font-size:8px; font-weight:800; line-height:1.1; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .tv-dice { border:1px solid rgba(43,121,75,.12); }
+    .tv-featured-play:active,.tv-shuffle:active { transform:scale(.94); }
+    #tv-filter-bar { gap:6px !important; }
+
 </style>
 </head>
 <body class="flex justify-center">
@@ -1110,21 +1125,23 @@
           </div>
           <button id="tv-admin-edit-btn" onclick="openAdminModal();switchAdminSection('tv')" class="hidden rounded-xl px-3 py-2 bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">＋ Add</button>
         </div>
-        <div id="tv-featured" class="tv-quickbar">
-          <button id="tv-featured-play" onclick="playFeaturedTV()" class="tv-quick-icon" aria-label="Play today's SM Audio">🎧</button>
-          <button onclick="playFeaturedTV()" class="tv-quick-copy">
-            <span class="tv-quick-label">TODAY'S SM AUDIO</span>
-            <span id="tv-featured-title" class="tv-quick-title">Loading audio…</span>
+        <div id="tv-featured" class="tv-quickbar tv-recommended-card">
+          <button id="tv-featured-play" onclick="playFeaturedTV()" class="tv-quick-icon tv-featured-play" aria-label="Play recommended SM Audio">▶</button>
+          <button onclick="playFeaturedTV()" class="tv-quick-copy" aria-label="Play the recommended audio">
+            <span id="tv-featured-label" class="tv-quick-label">TODAY'S RECOMMENDED SM AUDIO</span>
+            <span id="tv-featured-title" class="tv-quick-title">Loading recommended audio…</span>
+            <span id="tv-featured-speaker" class="tv-quick-speaker">Finding speaker…</span>
           </button>
-          <button onclick="shuffleLuckyTV()" class="tv-quick-icon tv-dice" aria-label="Shuffle another SM Audio">🎲</button>
+          <button id="tv-featured-shuffle" onclick="shuffleLuckyTV()" class="tv-quick-icon tv-dice tv-shuffle" aria-label="Choose another recommended SM Audio">🎲</button>
         </div>
         <div class="tv-search-wrap">
           <span class="text-base">⌕</span>
           <input id="tv-search-input" type="search" oninput="setTVSearch(this.value)" placeholder="Search all audios & videos…" autocomplete="off" />
           <button id="tv-search-clear" onclick="clearTVSearch()" aria-label="Clear search">×</button>
         </div>
-        <div id="tv-type-filter-bar" class="tv-type-filter-bar no-scrollbar" aria-label="Filter by media type"></div>
-        <div id="tv-filter-bar" class="tv-category-strip no-scrollbar" aria-label="Filter by category"></div>
+        <div id="tv-collection-filter-bar" class="tv-type-filter-bar no-scrollbar" aria-label="Choose a learning collection"></div>
+        <div class="tv-category-heading"><span id="tv-category-heading">CATEGORIES</span><span id="tv-category-hint">Choose a topic</span></div>
+        <div id="tv-filter-bar" class="tv-category-strip no-scrollbar" aria-label="Filter by category or topic"></div>
         <div id="tv-resource-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-3">
           <div class="rounded-2xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">Loading your learning resources…</div>
         </div>
@@ -1746,6 +1763,7 @@
       tvSearchQuery: '',
       tvFilter: 'All',
       tvTypeFilter: 'All',
+      tvCollectionFilter: 'all',
       tvRecommendedId: null,
       tvLuckyItemId: null,
       unsubTvLibrary: null,
@@ -4200,6 +4218,11 @@
                 <option value="link" ${item.type==='link'?'selected':''}>↗ Reading / Link</option>
               </select>
             </div>
+            <select onchange="updateTVResource(${index},'source',this.value)" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] font-bold text-slate-800">
+              <option value="SM Audio" ${item.source==='SM Audio'?'selected':''}>🎧 Collection: SM Audio</option>
+              <option value="SM Video Collection" ${item.source==='SM Video Collection'?'selected':''}>▶ Collection: SM Videos</option>
+              <option value="Dr Berg" ${String(item.source||'').toLowerCase().includes('berg')?'selected':''}>🩺 Collection: Dr Berg</option>
+            </select>
             <input value="${escapeHtml(item.url || '')}" onchange="updateTVResource(${index},'url',this.value)" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800" placeholder="Paste link (or upload below)" />
             <div class="flex items-center justify-between gap-2">
               <label class="inline-flex items-center gap-1 rounded-lg bg-emerald-100 text-emerald-900 px-3 py-2 text-[10px] font-extrabold cursor-pointer">
@@ -4211,6 +4234,7 @@
             <details class="text-[10px] text-slate-500">
               <summary class="cursor-pointer">More details</summary>
               <input value="${escapeHtml(item.speaker || '')}" onchange="updateTVResource(${index},'speaker',this.value)" class="mt-2 w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800" placeholder="Speaker / presenter" />
+              <input value="${escapeHtml(item.subcategory || '')}" onchange="updateTVResource(${index},'subcategory',this.value)" class="mt-2 w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800" placeholder="Topic / subcategory (e.g. Thyroid)" />
               <select onchange="updateTVResource(${index},'audience',this.value)" class="mt-2 w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800">
                 <option value="All" ${!item.audience || item.audience==='All'?'selected':''}>For everyone</option>
                 <option value="Prospects" ${item.audience==='Prospects'?'selected':''}>For prospects</option>
@@ -4259,7 +4283,7 @@
 
     window.addTVResource = () => {
       if (!isAdminUser()) return;
-      draftTvLibrary.push({ id:'tv_' + Date.now(), title:'New resource', speaker:'', audience:'All', category:(draftTvCategories[0] || 'Personal Growth'), type:'video', url:'', fileName:'', storagePath:'' });
+      draftTvLibrary.push({ id:'tv_' + Date.now(), title:'New resource', speaker:'', audience:'All', category:(draftTvCategories[0] || 'Personal Growth'), subcategory:'', source:'SM Video Collection', type:'video', url:'', fileName:'', storagePath:'' });
       renderTVAdminEditor();
     };
     window.updateTVResource = (index, field, value) => {
@@ -4297,7 +4321,12 @@
     };
     window.saveTVLibrary = async () => {
       if (!isAdminUser() || !db) return;
-      const valid = draftTvLibrary.filter(item => String(item.title || '').trim() && /^https?:\/\//i.test(item.url || ''));
+      const valid = draftTvLibrary.filter(item => String(item.title || '').trim() && /^https?:\/\//i.test(item.url || ''))
+        .map(item => ({
+          ...item,
+          source:item.source || (item.type==='audio'?'SM Audio':'SM Video Collection'),
+          subcategory:String(item.subcategory || '').trim()
+        }));
       const status = document.getElementById('admin-tv-status');
       status.textContent = 'Saving…';
       try {
@@ -4427,41 +4456,75 @@
       return audios[key % audios.length];
     }
 
-    // Missing in the previous build: this ReferenceError interrupted the
-    // dashboard before the bundled RN TV catalogue fetch could begin.
+    const DR_BERG_SUBCATEGORIES = ['Thyroid','Weight Loss','Nutrition','Blood Sugar','Gut Health','Fatty Liver'];
+
     function getTVCategoryOptions() {
-      const configured = Array.isArray(state.tvCategories) && state.tvCategories.length
-        ? state.tvCategories
-        : DEFAULT_TV_CATEGORIES;
-      const inLibrary = getTVItems().map(item => item.category).filter(Boolean);
-      const unique = [...new Set([...configured, ...inLibrary]
-        .map(category => String(category || '').trim())
-        .filter(category => category && category.toLowerCase() !== 'all'))];
-      return ['All', ...unique];
+      const collectionItems = getTVCollectionItems();
+      if (state.tvCollectionFilter === 'drberg') {
+        const dynamic = collectionItems.flatMap(item => [item.subcategory,item.category]).filter(Boolean);
+        return ['All',...new Set([...DR_BERG_SUBCATEGORIES,...dynamic].map(value => String(value).trim()).filter(Boolean))];
+      }
+      const configured = Array.isArray(state.tvCategories) && state.tvCategories.length ? state.tvCategories : DEFAULT_TV_CATEGORIES;
+      const inLibrary = collectionItems.map(item => item.category).filter(Boolean);
+      const unique = [...new Set([...configured,...inLibrary].map(value => String(value||'').trim()).filter(value => value && value.toLowerCase() !== 'all'))];
+      return ['All',...unique];
     }
 
-    function renderTVTypeFilterButtons() {
-      const bar = document.getElementById('tv-type-filter-bar');
+    function getTVCollectionKey(item) {
+      const source = String(item?.source || '').toLowerCase();
+      if (source.includes('berg')) return 'drberg';
+      if (source.includes('sm audio') || (!source && item?.type === 'audio')) return 'audio';
+      if (source.includes('sm video') || (!source && item?.type === 'video')) return 'video';
+      return 'other';
+    }
+
+    function getTVCollectionItems() {
+      const items = getTVItems().filter(item => item.url);
+      if (state.tvCollectionFilter === 'audio') return items.filter(item => getTVCollectionKey(item) === 'audio');
+      if (state.tvCollectionFilter === 'video') return items.filter(item => getTVCollectionKey(item) === 'video');
+      if (state.tvCollectionFilter === 'drberg') return items.filter(item => getTVCollectionKey(item) === 'drberg');
+      return items;
+    }
+
+    function renderTVCollectionButtons() {
+      const bar = document.getElementById('tv-collection-filter-bar');
       if (!bar) return;
-      const items = getTVItems();
+      const items = getTVItems().filter(item => item.url);
       const counts = {
-        All:items.length,
-        audio:items.filter(item => item.type === 'audio').length,
-        video:items.filter(item => item.type === 'video').length
+        all:items.length,
+        audio:items.filter(item => getTVCollectionKey(item) === 'audio').length,
+        video:items.filter(item => getTVCollectionKey(item) === 'video').length,
+        drberg:items.filter(item => getTVCollectionKey(item) === 'drberg').length
       };
       const options = [
-        {value:'All',label:`All · ${counts.All}`},
-        {value:'audio',label:`🎧 Audio · ${counts.audio}`},
-        {value:'video',label:`▶ Videos · ${counts.video}`}
+        {value:'all',label:'All Library',count:counts.all},
+        {value:'audio',label:'🎧 SM Audio',count:counts.audio},
+        {value:'video',label:'▶ SM Videos',count:counts.video},
+        {value:'drberg',label:'🩺 Dr Berg',count:counts.drberg}
       ];
       bar.innerHTML = options.map(option => `
-        <button type="button" onclick="setTVTypeFilter('${option.value}')" class="tv-filter tv-type-filter ${state.tvTypeFilter===option.value?'active':''}">${option.label}</button>
+        <button type="button" onclick="setTVCollection('${option.value}')" class="tv-collection-filter ${state.tvCollectionFilter===option.value?'active':''}">
+          ${option.label}<small>${option.count}</small>
+        </button>
       `).join('');
     }
+
+    window.setTVCollection = (collection) => {
+      state.tvCollectionFilter = ['all','audio','video','drberg'].includes(collection) ? collection : 'all';
+      state.tvFilter = 'All';
+      state.tvSearchQuery = '';
+      const search = document.getElementById('tv-search-input');
+      if (search) search.value = '';
+      renderTVLibrary();
+    };
 
     function renderTVCategoryButtons() {
       const bar = document.getElementById('tv-filter-bar');
       if (!bar) return;
+      const heading = document.getElementById('tv-category-heading');
+      const hint = document.getElementById('tv-category-hint');
+      if (heading) heading.textContent = state.tvCollectionFilter === 'drberg' ? 'DR BERG TOPICS' : 'CATEGORIES';
+      if (hint) hint.textContent = state.tvCollectionFilter === 'drberg' ? 'Thyroid · Nutrition · More' : 'Choose a topic';
       const categories = getTVCategoryOptions();
       bar.innerHTML = categories.map(category => `
         <button type="button" data-category="${escapeHtml(category)}" onclick="setTVFilter(this.dataset.category)" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
@@ -4492,24 +4555,20 @@
       if (state.tvRecommendedId) window.openTVResource(state.tvRecommendedId);
     };
     window.shuffleLuckyTV = () => {
-      const audios = getTVItems().filter(item => item.type === 'audio' && item.url);
+      const audios = getTVItems().filter(item => getTVCollectionKey(item)==='audio' && item.url);
       if (!audios.length) {
         showToast('SM Audio collection is being prepared', '🎧');
         return;
       }
       const todayAudio = getTodaysSMAudio();
-      const pool = audios.filter(item => item.id !== todayAudio?.id);
-      const choices = pool.length ? pool : audios;
-      let chosen = choices[Math.floor(Math.random()*choices.length)];
-      if (choices.length > 1 && chosen.id === state.tvLuckyItemId) {
-        chosen = choices[(choices.indexOf(chosen)+1)%choices.length];
-      }
+      const pool = audios.filter(item => item.id !== todayAudio?.id && item.id !== state.tvLuckyItemId);
+      const choices = pool.length ? pool : audios.filter(item => item.id !== state.tvLuckyItemId);
+      const fallback = choices.length ? choices : audios;
+      const chosen = fallback[Math.floor(Math.random()*fallback.length)];
       state.tvLuckyItemId = chosen.id;
       state.tvRecommendedId = chosen.id;
-      const title = document.getElementById('tv-featured-title');
-      if (title) title.textContent = chosen.title || 'Surprise SM Audio';
-      showToast('Your surprise SM Audio is ready.', '🎲');
-      window.openTVResource(chosen.id);
+      renderTVLibrary();
+      showToast('New audio selected. Tap the play icon when you are ready.', '🎲');
     };
     window.openTVResource = (id) => {
       const item = [...getTVItems(),getTodaysSMAudio()].find(resource => resource && resource.id === id);
@@ -4523,25 +4582,30 @@
       const el = document.getElementById('tv-resource-list');
       if (!el) return;
       const allItems = getTVItems().filter(item => item.url);
+      const collectionItems = getTVCollectionItems();
       const todayAudio = getTodaysSMAudio();
       const featured = state.tvLuckyItemId
         ? allItems.find(item => item.id === state.tvLuckyItemId) || todayAudio
         : todayAudio;
       state.tvRecommendedId = featured?.id || null;
+      const label = document.getElementById('tv-featured-label');
       const title = document.getElementById('tv-featured-title');
+      const speaker = document.getElementById('tv-featured-speaker');
+      if (label) label.textContent = state.tvLuckyItemId ? 'SHUFFLED SM AUDIO PICK' : "TODAY'S RECOMMENDED SM AUDIO";
       if (title) title.textContent = featured?.title || 'No SM Audio added yet';
+      if (speaker) speaker.textContent = featured?.speaker ? `Speaker: ${featured.speaker}` : 'Speaker details coming soon';
 
-      renderTVTypeFilterButtons();
+      renderTVCollectionButtons();
       renderTVCategoryButtons();
       const search = document.getElementById('tv-search-input');
       if (search && search.value !== (state.tvSearchQuery || '')) search.value = state.tvSearchQuery || '';
 
       const query = (state.tvSearchQuery || '').toLowerCase();
-      const items = allItems.filter(item => {
-        const matchesCategory = state.tvFilter === 'All' || item.category === state.tvFilter;
-        const matchesType = state.tvTypeFilter === 'All' || item.type === state.tvTypeFilter;
-        const searchable = [item.title,item.speaker,item.audience,item.category].filter(Boolean).join(' ').toLowerCase();
-        return matchesCategory && matchesType && (!query || searchable.includes(query));
+      const items = collectionItems.filter(item => {
+        const topic = state.tvCollectionFilter === 'drberg' ? (item.subcategory || item.category) : item.category;
+        const matchesCategory = state.tvFilter === 'All' || topic === state.tvFilter;
+        const searchable = [item.title,item.speaker,item.audience,item.category,item.subcategory,item.source].filter(Boolean).join(' ').toLowerCase();
+        return matchesCategory && (!query || searchable.includes(query));
       });
       if (!items.length) {
         if (state.tvLoading) {
@@ -4550,6 +4614,8 @@
           el.innerHTML = `<div class="rounded-2xl bg-white border border-amber-200 p-5 text-center"><div class="text-2xl mb-2">📡</div><div class="text-sm font-extrabold text-emerald-950">Library could not load</div><div class="text-[10px] text-slate-500 mt-1">${escapeHtml(state.tvLoadError)}</div><button type="button" onclick="retryTVLibrary()" class="mt-3 rounded-full px-4 py-2 gold-gradient text-xs font-extrabold">Retry loading</button></div>`;
         } else if (!state.tvSeedLoaded && !allItems.length) {
           el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center text-xs text-slate-500">Loading your learning resources…</div>';
+        } else if (state.tvCollectionFilter === 'drberg') {
+          el.innerHTML = '<div class="rounded-2xl border border-emerald-100 bg-white p-5 text-center"><div class="text-3xl mb-2">🩺</div><div class="text-sm font-extrabold text-emerald-950">Dr Berg video library is ready</div><div class="mx-auto mt-1 max-w-[260px] text-[10px] leading-relaxed text-slate-500">The collection is set up. Add the Doctor Berg video links in Admin → TV Library and tag each one with a topic such as Thyroid.</div></div>';
         } else {
           el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">No match found</div><div class="text-[10px] text-slate-500 mt-1">Try another category or search word.</div></div>';
         }
