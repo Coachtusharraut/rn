@@ -63,6 +63,33 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Personal notes are private to the signed-in member and are stored separately
+    // for each learning resource. They are never exposed through the team leaderboard.
+    match /artifacts/{appId}/private_user_meta/{userId}/resource_notes/{resourceId} {
+      allow read: if signedIn()
+        && request.auth.uid == userId
+        && isNotBlocked(appId, userId);
+
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && isNotBlocked(appId, userId)
+        && request.resource.data.keys().hasOnly([
+          'resourceId','resourceTitle','resourceType','content','updatedAt'
+        ])
+        && request.resource.data.resourceId is string
+        && request.resource.data.resourceId.size() <= 500
+        && request.resource.data.resourceTitle is string
+        && request.resource.data.resourceTitle.size() <= 200
+        && request.resource.data.resourceType in ['audio','video']
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 12000
+        && request.resource.data.updatedAt is number;
+
+      allow delete: if signedIn()
+        && request.auth.uid == userId
+        && isNotBlocked(appId, userId);
+    }
+
     // A removed member can read only their own block marker so the app can sign them out.
     match /artifacts/{appId}/public/data/blocked_users/{userId} {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == userId);
