@@ -6,6 +6,8 @@
   <title>RN Champs</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -934,7 +936,56 @@
     #tab-home #mission-grid .mission-name-text { white-space:normal !important; overflow:visible !important; text-overflow:clip !important; overflow-wrap:anywhere !important; }
     #modal-quantity-mission > div { width:min(100%,560px) !important; max-width:560px !important; }
 
-</style>
+    /* RN Champs Book Library: compact, matching the existing learning cards. */
+    #tab-library { gap:8px !important; overflow:hidden !important; }
+    #library-content { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; gap:8px; padding-bottom:8px; }
+    .library-category-strip { display:flex; gap:6px; overflow-x:auto; flex:0 0 auto; white-space:nowrap; padding:1px 0 3px; }
+    .library-category-pill { flex:0 0 auto; border:1px solid #DDEBDD; border-radius:999px; background:#fff; color:#476A52; padding:6px 10px; font-size:9px; font-weight:900; }
+    .library-category-pill.active { background:linear-gradient(110deg,#DDF6DF,#FFE5A2); border-color:#EBC76A; color:#254C32; }
+    .library-book-card { position:relative; width:100%; display:flex; align-items:center; gap:10px; text-align:left; background:#fff; border:1px solid #E1EBDD; border-radius:15px; padding:10px; box-shadow:0 2px 8px rgba(36,75,49,.05); }
+    .library-book-cover { width:44px; height:54px; flex:0 0 44px; display:flex; align-items:center; justify-content:center; border-radius:9px; background:linear-gradient(145deg,#EAF6ED,#FFF2D7); border:1px solid #E3E8D8; font-size:23px; }
+    .library-book-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
+    .library-book-copy b { color:#254B36; font-size:11px; line-height:1.35; font-weight:900; }
+    .library-book-copy small { color:#6A7A6E; font-size:9px; }
+    .library-book-progress { color:#A45A11; font-size:9px; font-weight:800; }
+    .library-book-arrow { color:#B7791F; font-size:22px; }
+    .library-book-pending { position:absolute; right:9px; bottom:5px; color:#A45A11; font-size:7px; font-weight:900; }
+    .library-empty { padding:24px 14px; text-align:center; border:1px solid #DDEBDD; border-radius:16px; background:#fff; color:#65756C; font-size:11px; }
+    .library-empty b { display:block; color:#254B36; font-size:12px; }
+    .library-empty p { margin-top:4px; font-size:10px; }
+    .library-detail-head { background:linear-gradient(120deg,#EAF6ED,#FFF5D9); border:1px solid #E1EBDD; border-radius:15px; padding:12px; }
+    .library-back-button { color:#357B4D; font-size:10px; font-weight:900; margin-bottom:8px; }
+    .library-detail-category { color:#9A681B; font-size:8px; letter-spacing:.1em; font-weight:900; text-transform:uppercase; }
+    .library-detail-head h3 { color:#254B36; font-size:15px; line-height:1.3; font-weight:950; margin-top:3px; }
+    .library-detail-head p { color:#718076; font-size:9px; margin-top:2px; }
+    .library-detail-summary { margin-top:8px; color:#A45A11; font-size:9px; font-weight:900; }
+    .library-chapter-row { width:100%; display:flex; align-items:center; gap:8px; border:1px solid #E1EBDD; border-radius:13px; background:#fff; text-align:left; padding:8px; min-height:54px; }
+    .library-chapter-row.complete { border-color:#8AC99B; background:linear-gradient(100deg,#EFF9F0,#fff); }
+    .library-chapter-number { width:28px; height:30px; flex:0 0 28px; border-radius:8px; background:#EEF6ED; color:#357B4D; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:950; }
+    .library-chapter-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
+    .library-chapter-copy b { color:#254B36; font-size:10px; line-height:1.3; font-weight:900; }
+    .library-chapter-copy small { color:#718076; font-size:8px; }
+    .library-chapter-xp { color:#A45A11; font-size:9px; font-weight:900; white-space:nowrap; }
+    .library-chapter-arrow { color:#A45A11; font-size:17px; }
+    .library-admin-card { flex:0 0 auto; border:1px solid #E9D7A8; border-radius:14px; background:#FFFBF0; padding:10px; color:#5B4B2A; }
+    .library-admin-card summary { cursor:pointer; color:#80530C; font-size:10px; font-weight:950; }
+    .library-admin-card input,.library-admin-card select { width:100%; min-width:0; border:1px solid #E5E7D7; border-radius:9px; padding:8px; background:#fff; color:#294B35; font-size:10px; outline:none; }
+    .library-admin-card button { border-radius:9px; padding:8px 10px; background:#2F8F5B; color:#fff; font-size:9px; font-weight:900; }
+    .library-admin-card button:disabled { opacity:.55; }
+    #modal-book-reader { background:rgba(4,15,9,.88); backdrop-filter:blur(8px); }
+    .book-reader-shell { width:100%; max-width:430px; height:100dvh; height:100vh; display:flex; flex-direction:column; background:#FFFDF8; color:#254B36; }
+    .book-reader-header { flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:calc(10px + env(safe-area-inset-top)) 12px 9px; border-bottom:1px solid #E1EBDD; background:#fff; }
+    .book-reader-header-copy { flex:1; min-width:0; }
+    .book-reader-header-copy b { display:block; font-size:11px; line-height:1.3; color:#254B36; }
+    .book-reader-header-copy small { display:block; font-size:8px; color:#718076; margin-top:2px; }
+    #book-reader-canvas-wrap { flex:1 1 auto; min-height:0; overflow:auto; padding:12px 8px; background:#EDEFE8; display:flex; justify-content:center; align-items:flex-start; }
+    #book-reader-canvas { display:block; max-width:100%; height:auto; background:#fff; box-shadow:0 3px 14px rgba(0,0,0,.14); }
+    .book-reader-footer { flex:0 0 auto; padding:8px 10px calc(9px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #E1EBDD; }
+    .book-reader-footer button { border:1px solid #DDEBDD; background:#F6FAF4; color:#315B3D; border-radius:9px; padding:7px 10px; font-size:9px; font-weight:900; }
+    .book-reader-footer button:disabled { opacity:.4; }
+    .book-reader-footer input { width:48px; border:1px solid #DDEBDD; border-radius:8px; padding:6px; text-align:center; color:#254B36; font-size:10px; }
+    @media (max-height:650px) { .book-reader-footer { padding-top:5px; } .book-reader-header { padding-top:6px; padding-bottom:6px; } }
+  </style>
 </head>
 <body class="flex justify-center">
 
@@ -1224,6 +1275,59 @@
         </div>
       </main>
 
+      <!-- ==================== TAB: BOOK LIBRARY ==================== -->
+      <main id="tab-library" class="hidden flex-1 px-3 py-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-emerald-900">📚 Library</h2>
+            <p class="text-[10px] text-emerald-700">Read · Learn · Grow</p>
+          </div>
+          <span class="rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-800">YOUR READING SPACE</span>
+        </div>
+
+        <section class="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span id="library-today-badge" class="text-[8px] font-black tracking-widest text-amber-800">TODAY'S RECOMMENDED READING</span>
+            <span class="text-[9px] font-bold text-emerald-700">📖 Daily pick</span>
+          </div>
+          <div id="library-today-title" class="text-xs font-extrabold leading-snug text-emerald-950">Finding today's chapter…</div>
+          <div id="library-today-meta" class="mt-1 text-[9px] text-emerald-700">Mindset · Reading</div>
+          <div class="mt-2 flex gap-2">
+            <button id="library-today-open" type="button" onclick="readTodayBook()" class="flex-1 rounded-xl gold-gradient py-2 text-[10px] font-extrabold">📖 Read today's chapter</button>
+            <button type="button" onclick="shuffleBookChapter()" class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-[10px] font-extrabold text-emerald-800">🎲 Shuffle</button>
+          </div>
+        </section>
+
+        <div id="library-category-strip" class="library-category-strip no-scrollbar" aria-label="Filter books by category"></div>
+
+        <details id="library-admin-tools" class="library-admin-card hidden">
+          <summary>⚙️ Admin · Add books and categories</summary>
+          <div class="mt-3 space-y-2">
+            <p class="text-[9px] leading-relaxed">Upload a ZIP containing one PDF per chapter. The first book is already listed below; its chapter PDFs are published to all signed-in members after import.</p>
+            <input id="library-import-title" type="text" maxlength="120" value="How to Win Friends and Influence People" placeholder="Book title" />
+            <select id="library-import-category">
+              <option>Mindset & Leadership</option><option>Personal Development</option><option>Health & Wellness</option><option>Business & Leadership</option>
+            </select>
+            <label class="block rounded-xl border border-dashed border-amber-300 bg-white p-3 text-center">
+              <span class="block text-lg">📦</span>
+              <span class="block text-[10px] font-extrabold text-emerald-900">Choose chapter ZIP</span>
+              <span class="block text-[8px] text-slate-500">ZIP file containing the individual chapter PDFs</span>
+              <input id="library-import-zip" type="file" accept=".zip,application/zip" class="hidden" />
+            </label>
+            <button id="library-import-button" type="button" onclick="importBookZip()" class="w-full">Upload and publish book</button>
+            <div id="library-import-status" class="text-[9px] leading-relaxed text-slate-600">The chapter PDFs will be stored in the RN Champs Library.</div>
+            <div class="flex gap-2 pt-2 border-t border-amber-100">
+              <input id="library-new-category" type="text" maxlength="48" placeholder="New category name" />
+              <button type="button" onclick="addBookCategory()">＋ Add category</button>
+            </div>
+          </div>
+        </details>
+
+        <div id="library-content" class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-3">
+          <div class="library-empty">Loading your books…</div>
+        </div>
+      </main>
+
       <!-- ==================== TAB 3: LEADERBOARD ==================== -->
       <main id="tab-leaderboard" class="hidden flex-1 px-3 py-3 space-y-3">
         <div class="lb-header">
@@ -1356,16 +1460,49 @@
           </div>
         </button>
 
+        <button onclick="switchTab('library')" id="nav-library" class="nav-section-btn flex flex-col items-center gap-0.5 px-1 py-1 text-slate-400 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v17H6.5A2.5 2.5 0 014 17.5z"/><path d="M4 5.5v12M8 7h8M8 11h8M8 15h6"/></svg>
+          <span class="text-[10px] font-bold">Library</span>
+        </button>
+
         <button onclick="switchTab('leaderboard')" id="nav-leaderboard" class="flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400 hover:text-white transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
           <span class="text-[10px] font-bold">Leaderboard</span>
         </button>
 
-        <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400 hover:text-white transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-          <span class="text-[10px] font-bold">Profile</span>
-        </button>
       </nav>
+    </div>
+
+    <!-- ==================== MODAL: BOOK READER ==================== -->
+    <div id="modal-book-reader" class="hidden fixed inset-0 z-[96] flex items-center justify-center" aria-hidden="true">
+      <section class="book-reader-shell" role="dialog" aria-modal="true" aria-labelledby="book-reader-title">
+        <header class="book-reader-header">
+          <button type="button" onclick="closeBookReader()" aria-label="Close reader" class="w-8 h-8 rounded-full border border-emerald-100 bg-emerald-50 text-emerald-900 text-lg">×</button>
+          <div class="book-reader-header-copy">
+            <b id="book-reader-title">Chapter</b>
+            <small id="book-reader-book-title">Book</small>
+          </div>
+          <span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-1 text-[8px] font-black text-amber-800">+1 XP / page</span>
+        </header>
+        <div id="book-reader-canvas-wrap">
+          <canvas id="book-reader-canvas"></canvas>
+        </div>
+        <div id="book-reader-status" class="px-3 py-1 text-center text-[9px] text-slate-500"></div>
+        <footer class="book-reader-footer">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span id="book-reader-page-label" class="text-[10px] font-extrabold text-emerald-900">Page 1 of —</span>
+            <span id="book-reader-xp" class="text-[9px] font-black text-amber-800">0 XP</span>
+          </div>
+          <div class="flex items-center justify-center gap-2">
+            <button id="book-reader-prev" type="button" onclick="bookReaderPrevPage()">← Previous</button>
+            <label class="flex items-center gap-1 text-[9px] font-bold text-slate-500">Page
+              <input id="book-reader-page-input" type="number" min="1" value="1" onchange="bookReaderGoToPage(this.value)" />
+            </label>
+            <button id="book-reader-next" type="button" onclick="bookReaderNextPage()">Next →</button>
+          </div>
+          <div id="book-reader-time" class="mt-2 text-center text-[8px] font-semibold text-emerald-700">Active reading time is tracked on the open page.</div>
+        </footer>
+      </section>
     </div>
 
     <!-- ==================== MODAL: CHAMPION LEVELS ==================== -->
@@ -1722,6 +1859,7 @@
   <!-- ==================== FIREBASE & APP LOGIC ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initBookLibrary } from './book-library.js';
     import {
       getAuth,
       setPersistence,
@@ -2048,6 +2186,24 @@
       progressCalendarMonth: getTodayKey().slice(0,7),
       progressCalendarSelectedDate: getTodayKey()
     };
+
+    const bookLibrary = initBookLibrary({
+      state: state,
+      db: db,
+      appId: appId,
+      doc: doc,
+      setDoc: setDoc,
+      onSnapshot: onSnapshot,
+      uploadAdminResourceFile: uploadAdminResourceFile,
+      saveLocalProfileCache: saveLocalProfileCache,
+      syncUserProfile: syncUserProfile,
+      ensureTodayMissionState: ensureTodayMissionState,
+      getTodayKey: getTodayKey,
+      isAdminUser: isAdminUser,
+      showToast: showToast,
+      renderAll: renderAll,
+      escapeHtml: escapeHtml
+    });
 
     // Account-specific local profile backup: a display/render error or temporary
     // Firestore outage must never send an existing member through onboarding again.
@@ -2797,7 +2953,8 @@
       document.getElementById('today-date-badge').textContent = getTodayShort();
       renderPresets();
       attachFirestoreListeners();
-       refreshDailyMissionActivity();
+      bookLibrary.attach();
+      refreshDailyMissionActivity();
       renderAll();
       ensureSMSeedLibrary();
     }
@@ -4335,7 +4492,7 @@
 
     // ---------- Navigation ----------
     window.switchTab = (tab) => {
-      const allowedTabs = ['home', 'tv', 'leaderboard', 'profile'];
+      const allowedTabs = ['home', 'tv', 'library', 'leaderboard', 'profile'];
       if (!allowedTabs.includes(tab)) tab = 'home';
       if (tab !== 'tv') {
         const searchPanel = document.getElementById('tv-search-panel');
@@ -4349,6 +4506,7 @@
       }
 
       state.activeTab = tab;
+      if (tab === 'library') bookLibrary.onTabOpened();
 
       // Explicitly remove every inactive panel from layout and accessibility tree.
       // The important inline style wins over any Tailwind/flex display utility.
