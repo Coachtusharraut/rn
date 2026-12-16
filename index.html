@@ -836,12 +836,12 @@
           <!-- Compact 3-Stat Strip -->
           <div class="stats-strip glass-card rounded-xl py-1.5 px-2 grid grid-cols-3 divide-x divide-white/10 text-center">
             <div class="flex items-center justify-center gap-1.5">
-              <span class="text-sm">🏁</span>
-              <span id="stat-tasks" class="text-xs font-extrabold text-white">#1</span>
+              <span class="text-sm">📅</span>
+              <span id="stat-tasks" class="text-xs font-extrabold text-white">0/9</span>
             </div>
             <div class="flex items-center justify-center gap-1">
-              <span class="text-sm">🚦</span>
-              <span id="stat-streak" class="text-xs font-extrabold text-white">Walk</span>
+              <span class="text-sm">🔥</span>
+              <span id="stat-streak" class="text-xs font-extrabold text-white">1 Day</span>
             </div>
             <div class="flex items-center justify-center gap-1">
               <span class="text-sm">⚡</span>
@@ -1021,8 +1021,8 @@
               <div id="profile-level-badge" class="text-xs font-extrabold text-gold-300">L1 Eaglet</div>
             </div>
             <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
-              <div class="text-lg">🚀</div>
-              <div id="profile-streak-badge" class="text-xs font-extrabold text-white">🚶 Walk</div>
+              <div class="text-lg">🔥</div>
+              <div id="profile-streak-badge" class="text-xs font-extrabold text-white">1 Day</div>
             </div>
             <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
               <div class="text-lg">🪙</div>
@@ -2671,16 +2671,13 @@
       document.getElementById('level-xp-bar').style.width = `${lvl.pct}%`;
 
       // 3-Stat Strip
-      const raceRanked = getRankedTeam();
-      const myRaceIndex = raceRanked.findIndex(member => member.uid === state.user?.uid);
-      document.getElementById('stat-tasks').textContent = `#${myRaceIndex >= 0 ? myRaceIndex + 1 : 1}`;
+      document.getElementById('stat-tasks').textContent = `${doneCount}/${totalCount}`;
+      document.getElementById('stat-streak').textContent = `${p.streak || 1} Day${Number(p.streak || 1) === 1 ? '' : 's'}`;
       document.getElementById('stat-xp').textContent = `${p.totalXP} XP`;
-      renderRaceMeter();
 
       // Profile Badges
       document.getElementById('profile-level-badge').textContent = `${lvl.current.code} ${lvl.current.name}`;
-      const raceVehicle = getRaceVehicle(p.totalXP);
-      document.getElementById('profile-streak-badge').textContent = `${raceVehicle.emoji} ${raceVehicle.name}`;
+      document.getElementById('profile-streak-badge').textContent = `${p.streak || 1} Day${Number(p.streak || 1) === 1 ? '' : 's'} 🔥`;
       document.getElementById('profile-xp-badge').textContent = `${p.totalXP} XP`;
 
       renderMissionGrid();
@@ -2732,46 +2729,6 @@
     }
 
     // ---------- Leaderboard ----------
-    // Vehicle stages are a playful visual for XP pace, not real-world speed.
-    const RACE_VEHICLES = [
-      { min:0, max:49, name:'Walk', emoji:'🚶', color:'#16A34A', next:50 },
-      { min:50, max:149, name:'Bicycle', emoji:'🚲', color:'#0D9488', next:150 },
-      { min:150, max:299, name:'Motorbike', emoji:'🏍️', color:'#2563EB', next:300 },
-      { min:300, max:499, name:'Ferrari', emoji:'🏎️', color:'#D97706', next:500 },
-      { min:500, max:799, name:'Rocket', emoji:'🚀', color:'#9333EA', next:800 },
-      { min:800, max:Infinity, name:'Spaceship', emoji:'🛸', color:'#DB2777', next:null }
-    ];
-    function getRaceVehicle(xp = 0) {
-      const total = Math.max(0,Number(xp)||0);
-      const stageIndex = RACE_VEHICLES.findIndex(stage => total >= stage.min && total <= stage.max);
-      const stage = RACE_VEHICLES[Math.max(0,stageIndex)];
-      const next = RACE_VEHICLES[stageIndex+1] || null;
-      const progress = next ? Math.max(0,Math.min(100,Math.round((total-stage.min)/(stage.next-stage.min)*100))) : 100;
-      return { ...stage, stageIndex, next, progress, remaining:next ? Math.max(0,stage.next-total) : 0 };
-    }
-    function renderRaceMeter() {
-      const ranked = getRankedTeam();
-      const index = ranked.findIndex(member => member.uid === state.user?.uid);
-      const rank = index >= 0 ? index+1 : '—';
-      const vehicle = getRaceVehicle(state.profile.totalXP);
-      const rankEl = document.getElementById('home-rank-num');
-      const positionEl = document.getElementById('home-race-position');
-      const vehicleEl = document.getElementById('home-race-vehicle');
-      const nextEl = document.getElementById('home-race-next');
-      const meter = document.getElementById('home-race-meter');
-      const marker = document.getElementById('home-race-marker');
-      if(rankEl) rankEl.textContent = `#${rank}`;
-      if(positionEl) positionEl.textContent = `#${rank}`;
-      if(vehicleEl){vehicleEl.textContent=`${vehicle.emoji} ${vehicle.name}`;vehicleEl.style.color=vehicle.color;}
-      if(nextEl) nextEl.textContent = vehicle.next ? `${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}` : 'Top stage reached!';
-      const vehicleStat = document.getElementById('stat-streak');
-      if(vehicleStat) vehicleStat.textContent = vehicle.name;
-      if(meter) meter.style.width = `${vehicle.progress}%`;
-      if(marker){marker.textContent=vehicle.emoji;marker.style.left=`calc(${vehicle.progress}% - 12px)`;}
-      const nav=document.getElementById('nav-leaderboard');
-      if(nav) nav.classList.add('race-nav-highlight');
-    }
-
     function getRankedTeam() {
       const map = new Map();
       // Only real registered team members appear on the live leaderboard.
@@ -2803,11 +2760,8 @@
     function updateHomeRank() {
       const ranked = getRankedTeam();
       const idx = ranked.findIndex(u => state.user && u.uid === state.user.uid);
-      const rank = idx >= 0 ? idx + 1 : '—';
       const oldRank = document.getElementById('home-rank-num');
-      if (oldRank) oldRank.textContent = `#${rank}`;
-      const racePosition = document.getElementById('home-race-position');
-      if (racePosition) racePosition.textContent = `#${rank}`;
+      if (oldRank) oldRank.textContent = idx >= 0 ? `#${idx+1}` : '—';
     }
 
     window.setLeaderboardFilter = (f) => {
