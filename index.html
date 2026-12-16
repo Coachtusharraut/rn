@@ -3347,6 +3347,34 @@
       return `${Math.floor(value/60)}:${String(value%60).padStart(2,'0')}`;
     }
 
+    async function saveTVWatchProgress(completed = false, finished = false) {
+      if (!currentActivity?.isTimeRewarded || !state.user || !db) return;
+      const id = currentActivity.option.id || currentActivity.taskId;
+      const previous = state.profile.tvWatchProgress || {};
+      const old = previous[id] || {};
+      const seconds = Math.max(Number(old.seconds || 0),Number(currentActivity.watchSeconds || 0));
+      state.profile.tvWatchProgress = {
+        ...previous,
+        [id]: {
+          ...old,
+          seconds,
+          xpMinutes:Math.max(Number(old.xpMinutes || 0),Number(currentActivity.xpMinutes || 0)),
+          completed:!!completed || !!old.completed || !!currentActivity.goalReached || !!currentActivity.tvCompleted,
+          finished:!!finished || !!old.finished || !!currentActivity.tvCompleted,
+          updatedAt:Date.now(),
+          title:currentActivity.option.label || currentActivity.option.title || ''
+        }
+      };
+      saveLocalProfileCache();
+      try {
+        await setDoc(doc(db,'artifacts',appId,'public','data','eagle_users',state.user.uid), {
+          tvWatchProgress:state.profile.tvWatchProgress
+        }, { merge:true });
+      } catch (err) {
+        console.warn('TV watch progress could not be saved:',err);
+      }
+    }
+
     function updateTVWatchUI() {
       if (!currentActivity?.isTimeRewarded) return;
       const seconds = Number(currentActivity.watchSeconds || 0);
