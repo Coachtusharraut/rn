@@ -102,7 +102,7 @@ service cloud.firestore {
     // Daily progress snapshots: members can write only their own dated record.
     // Only the administrator can read the collection and view the team dashboard.
     match /artifacts/{appId}/public/data/daily_progress/{recordId} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create, update: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && recordId == request.auth.uid + '_' + request.resource.data.date
