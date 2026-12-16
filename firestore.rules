@@ -27,7 +27,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'uid','name','avatar','todayXP','totalXP','streak',
           'todayDate','completedTasks','dailyNote','newContacts','dtmCount','missionDays',
-          'consistencyDays','consistencyCycleId','tvWatchProgress','weeklyXPByDate'
+          'consistencyDays','consistencyCycleId','dailyMissionCounts','contactsCountedCycleId','tvWatchProgress','weeklyXPByDate'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80
@@ -52,6 +52,9 @@ service cloud.firestore {
         && request.resource.data.consistencyDays.size() <= 365
         && request.resource.data.consistencyCycleId is string
         && request.resource.data.consistencyCycleId.size() <= 64
+        && request.resource.data.dailyMissionCounts is map
+        && request.resource.data.contactsCountedCycleId is string
+        && request.resource.data.contactsCountedCycleId.size() <= 64
         && request.resource.data.tvWatchProgress is map
         && request.resource.data.weeklyXPByDate is map
         && request.resource.data.weeklyXPByDate.keys().size() <= 35
@@ -115,6 +118,7 @@ service cloud.firestore {
         && request.resource.data.date is string
         && request.resource.data.date.size() == 10
         && request.resource.data.completedTasks is map
+        && request.resource.data.dailyMissionCounts is map
         && request.resource.data.completedTaskIds is list
         && request.resource.data.completedCount is number
         && request.resource.data.totalTasks is number
