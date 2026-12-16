@@ -5005,73 +5005,156 @@
     let openMissionEditorIndex = null;
 
     function renderAdminEditor() {
-      document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((task, index) => {
+      const editor = document.getElementById('admin-tasks-editor');
+      if (!editor) return;
+      editor.innerHTML = draftTasks.map((task,index) => {
         const options = Array.isArray(task.options) ? task.options : [];
         const hasConfiguredLinks = options.filter(option => option.url).length;
+        const quantityEnabled = task.quantityEnabled === true;
+        const xpMode = task.xpMode === 'flat' ? 'flat' : 'per_unit';
+        const xpField = quantityEnabled && xpMode === 'per_unit' ? 'xpPerUnit' : 'xp';
+        const xpValue = Number(task[xpField] || 0);
+        const xpLabel = quantityEnabled ? (xpMode === 'per_unit' ? 'XP / unit' : 'Flat XP') : 'XP';
+        const collection = ['all','audio','video','drberg'].includes(task.redirectCollection) ? task.redirectCollection : 'all';
+        const redirectItems = getTVItems().filter(item => collection === 'all' || getTVCollectionKey(item) === collection);
+        const categoryValues = collection === 'drberg' ? [...DR_BERG_SUBCATEGORIES,...redirectItems.map(item => item.subcategory || item.category)] : [...(state.tvCategories || DEFAULT_TV_CATEGORIES),...redirectItems.map(item => item.category)];
+        const categoryOptions = ['All',...new Set(categoryValues.map(value => String(value || '').trim()).filter(Boolean))];
+        const selectedCategory = String(task.redirectCategory || 'All');
+        const subcategoryValues = redirectItems.filter(item => selectedCategory === 'All' || (collection === 'drberg' ? (item.subcategory || item.category) : item.category) === selectedCategory).map(item => item.subcategory);
+        const subcategoryOptions = ['All',...new Set(subcategoryValues.map(value => String(value || '').trim()).filter(Boolean))];
         return `
           <details class="mission-editor-card rounded-xl border border-white/10 bg-slate-900/80 overflow-hidden" ${openMissionEditorIndex === index ? 'open' : ''}>
-            <summary class="list-none cursor-pointer flex items-center gap-2.5 p-3">
-              <span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl bg-gradient-to-br from-cyan-300/20 to-violet-300/20 border border-white/10">${escapeHtml(task.emoji || '⭐')}</span>
+            <summary class="list-none cursor-pointer flex items-center gap-1.5 p-2.5">
+              <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-lg bg-gradient-to-br from-cyan-300/20 to-violet-300/20 border border-white/10">${escapeHtml(task.emoji || '⭐')}</span>
               <span class="flex-1 min-w-0">
-                <span class="block text-xs font-extrabold text-white truncate">${escapeHtml(task.title || 'New mission')}</span>
-                <span class="block text-[9px] text-slate-400">${hasConfiguredLinks} link(s) · ${Number(task.xp || 0)} XP</span>
+                <span class="block text-[11px] font-extrabold text-white truncate">${escapeHtml(task.title || 'New mission')}</span>
+                <span class="block text-[9px] text-slate-400">#${index+1} · ${hasConfiguredLinks} link(s) · ${quantityEnabled ? (xpMode === 'per_unit' ? xpValue + ' XP/' + (task.unitLabel || 'unit') : Number(task.xp || 0) + ' XP total') : Number(task.xp || 0) + ' XP'}</span>
               </span>
-              <span class="px-2 py-1 rounded-lg bg-cyan-300/10 text-cyan-200 text-[10px] font-bold">Edit</span>
-              <span class="text-slate-400">⌄</span>
+              <button type="button" title="Move mission up" ${index===0?'disabled':''} onclick="event.preventDefault();event.stopPropagation();moveDraftTask(${index},-1)" class="w-7 h-7 shrink-0 rounded-lg bg-white/10 text-white text-sm disabled:opacity-25">↑</button>
+              <button type="button" title="Move mission down" ${index===draftTasks.length-1?'disabled':''} onclick="event.preventDefault();event.stopPropagation();moveDraftTask(${index},1)" class="w-7 h-7 shrink-0 rounded-lg bg-white/10 text-white text-sm disabled:opacity-25">↓</button>
+              <span class="px-1.5 py-1 rounded-lg bg-cyan-300/10 text-cyan-200 text-[9px] font-bold">Edit</span>
             </summary>
-            <div class="border-t border-white/10 p-3 space-y-2.5">
-              <div class="grid grid-cols-[48px_minmax(0,1fr)_58px] gap-2">
-                <input value="${escapeHtml(task.emoji || '⭐')}" onchange="updateDraftTask(${index}, 'emoji', this.value)" class="w-full text-center px-1 py-2 rounded-lg bg-slate-950 border border-white/10 text-sm text-white" aria-label="Mission icon" />
-                <input value="${escapeHtml(task.title || '')}" onchange="updateDraftTask(${index}, 'title', this.value)" class="min-w-0 w-full px-2 py-2 rounded-lg bg-slate-950 border border-white/10 text-xs font-bold text-white" placeholder="Mission name" aria-label="Mission name" />
-                <input type="number" min="0" value="${Number(task.xp || 0)}" onchange="updateDraftTask(${index}, 'xp', Math.max(0, Number(this.value)))" class="w-full px-1 py-2 rounded-lg bg-slate-950 border border-white/10 text-center text-xs font-bold text-cyan-200" aria-label="XP" />
+            <div class="border-t border-white/10 p-2.5 space-y-2">
+              <div class="grid grid-cols-[38px_minmax(0,1fr)_76px] gap-1.5">
+                <input value="${escapeHtml(task.emoji || '⭐')}" onchange="updateDraftTask(${index},'emoji',this.value)" class="w-full text-center px-1 py-2 rounded-lg bg-slate-950 border border-white/10 text-sm text-white" aria-label="Mission icon" />
+                <input value="${escapeHtml(task.title || '')}" onchange="updateDraftTask(${index},'title',this.value)" class="min-w-0 w-full px-2 py-2 rounded-lg bg-slate-950 border border-white/10 text-xs font-bold text-white" placeholder="Mission name" aria-label="Mission name" />
+                <input type="number" min="0" value="${xpValue}" onchange="updateDraftTask(${index},'${xpField}',Math.max(0,Number(this.value)))" class="w-full px-1 py-2 rounded-lg bg-slate-950 border border-white/10 text-center text-xs font-bold text-cyan-200" aria-label="${xpLabel}" title="${xpLabel}" />
               </div>
-              <input value="${escapeHtml(task.img || '')}" onchange="updateDraftTask(${index}, 'img', this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-white/10 text-[10px] text-slate-200" placeholder="Image URL (optional)" aria-label="Mission image URL" />
+              <input value="${escapeHtml(task.img || '')}" onchange="updateDraftTask(${index},'img',this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-white/10 text-[10px] text-slate-200" placeholder="Image URL (optional)" aria-label="Mission image URL" />
+              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2">
+                <summary class="cursor-pointer text-[10px] font-extrabold text-cyan-200">COUNT &amp; XP SETTINGS ${quantityEnabled ? '· Quantity enabled' : '· Single completion'}</summary>
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                  <label class="text-[9px] font-bold text-slate-300">Progress tracking
+                    <select onchange="updateDraftTask(${index},'quantityEnabled',this.value==='true')" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white">
+                      <option value="false" ${!quantityEnabled?'selected':''}>Single task completion</option>
+                      <option value="true" ${quantityEnabled?'selected':''}>Enter a daily number</option>
+                    </select>
+                  </label>
+                  ${quantityEnabled ? `
+                    <label class="text-[9px] font-bold text-slate-300">XP calculation
+                      <select onchange="updateDraftTask(${index},'xpMode',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white">
+                        <option value="per_unit" ${xpMode==='per_unit'?'selected':''}>XP per number</option>
+                        <option value="flat" ${xpMode==='flat'?'selected':''}>One total XP award</option>
+                      </select>
+                    </label>
+                    <label class="text-[9px] font-bold text-slate-300">Daily target
+                      <input type="number" min="1" max="100000" value="${Number(task.quantityTarget || 1)}" onchange="updateDraftTask(${index},'quantityTarget',Math.max(1,Math.floor(Number(this.value)||1)))" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white" />
+                    </label>
+                    <label class="text-[9px] font-bold text-slate-300">Unit name (singular)
+                      <input value="${escapeHtml(task.unitLabel || 'unit')}" onchange="updateDraftTask(${index},'unitLabel',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white" placeholder="call" />
+                    </label>
+                    <label class="col-span-2 text-[9px] font-bold text-slate-300">Popup input label
+                      <input value="${escapeHtml(task.entryLabel || ('Total ' + (task.title || 'items') + ' done today'))}" onchange="updateDraftTask(${index},'entryLabel',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white" placeholder="Total calls made today" />
+                    </label>
+                    <p class="col-span-2 text-[9px] text-slate-400">${xpMode==='per_unit' ? 'The XP field above is awarded for every number entered.' : 'The XP field above is awarded once when the daily target is reached.'}</p>
+                  ` : '<p class="col-span-2 text-[9px] text-slate-500">This mission awards its XP once when marked complete.</p>'}
+                </div>
+              </details>
+              <details class="rounded-lg border border-white/10 bg-slate-950/60 p-2">
+                <summary class="cursor-pointer text-[10px] font-extrabold text-emerald-200">REDIRECT DESTINATION ${task.redirectTarget==='tv' ? '· RN TV' : ''}</summary>
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                  <label class="text-[9px] font-bold text-slate-300">On mission tap
+                    <select onchange="updateDraftTask(${index},'redirectTarget',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white">
+                      <option value="none" ${task.redirectTarget!=='tv'?'selected':''}>No redirect</option>
+                      <option value="tv" ${task.redirectTarget==='tv'?'selected':''}>Open RN TV</option>
+                    </select>
+                  </label>
+                  ${task.redirectTarget==='tv' ? `
+                    <label class="text-[9px] font-bold text-slate-300">TV collection
+                      <select onchange="updateDraftTask(${index},'redirectCollection',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white">
+                        <option value="all" ${collection==='all'?'selected':''}>All library</option>
+                        <option value="audio" ${collection==='audio'?'selected':''}>SM Audio</option>
+                        <option value="video" ${collection==='video'?'selected':''}>SM Videos</option>
+                        <option value="drberg" ${collection==='drberg'?'selected':''}>Dr Berg</option>
+                      </select>
+                    </label>
+                    <label class="text-[9px] font-bold text-slate-300">Category
+                      <select onchange="updateDraftTask(${index},'redirectCategory',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white">
+                        ${categoryOptions.map(value=>`<option value="${escapeHtml(value)}" ${selectedCategory===value?'selected':''}>${escapeHtml(value)}</option>`).join('')}
+                      </select>
+                    </label>
+                    <label class="text-[9px] font-bold text-slate-300">Subcategory
+                      <select onchange="updateDraftTask(${index},'redirectSubcategory',this.value)" class="mt-1 w-full rounded-lg bg-slate-900 border border-white/10 px-2 py-2 text-[10px] text-white">
+                        ${subcategoryOptions.map(value=>`<option value="${escapeHtml(value)}" ${(task.redirectSubcategory||'All')===value?'selected':''}>${escapeHtml(value)}</option>`).join('')}
+                      </select>
+                    </label>
+                  ` : '<p class="col-span-2 text-[9px] text-slate-500">Choose RN TV to send this mission to a collection, category and subcategory.</p>'}
+                </div>
+              </details>
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-extrabold text-slate-300">RESOURCES</span>
-                <button onclick="addMissionOption(${index})" class="px-3 py-1.5 rounded-lg bg-cyan-300 text-slate-950 text-[10px] font-extrabold">+ Add link</button>
+                <span class="text-[10px] font-extrabold text-slate-300">RESOURCES / LINKS</span>
+                <button type="button" onclick="addMissionOption(${index})" class="px-2.5 py-1.5 rounded-lg bg-cyan-300 text-slate-950 text-[9px] font-extrabold">+ Add link</button>
               </div>
-              ${options.length ? options.map((option, optionIndex) => `
-                <div class="rounded-xl bg-slate-950/80 border border-white/10 p-2.5 space-y-2">
+              ${options.length ? options.map((option,optionIndex)=>`
+                <div class="rounded-xl bg-slate-950/80 border border-white/10 p-2 space-y-2">
                   <div class="flex items-center gap-2">
-                    <input value="${escapeHtml(option.label || '')}" onchange="updateMissionOption(${index},${optionIndex},'label',this.value)" class="flex-1 min-w-0 px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-white" placeholder="Button name" />
-                    <select onchange="updateMissionOption(${index},${optionIndex},'type',this.value)" class="w-[90px] px-1.5 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white">
+                    <input value="${escapeHtml(option.label || '')}" onchange="updateMissionOption(${index},${optionIndex},'label',this.value)" class="flex-1 min-w-0 px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white" placeholder="Button name" />
+                    <select onchange="updateMissionOption(${index},${optionIndex},'type',this.value)" class="w-[82px] px-1.5 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white">
                       <option value="video" ${option.type==='video'?'selected':''}>Video</option>
                       <option value="audio" ${option.type==='audio'?'selected':''}>Audio</option>
                       <option value="link" ${option.type==='link'?'selected':''}>Reading</option>
                     </select>
-                    <button onclick="removeMissionOption(${index},${optionIndex})" class="w-8 h-8 rounded-lg bg-rose-400/10 text-rose-300 text-sm">×</button>
+                    <button type="button" onclick="removeMissionOption(${index},${optionIndex})" class="w-7 h-7 rounded-lg bg-rose-400/10 text-rose-300 text-sm">×</button>
                   </div>
-                  <input value="${escapeHtml(option.url || '')}" onchange="updateMissionOption(${index},${optionIndex},'url',this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white" placeholder="Paste link here (optional if uploading)" />
+                  <input value="${escapeHtml(option.url || '')}" onchange="updateMissionOption(${index},${optionIndex},'url',this.value)" class="w-full px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white" placeholder="Paste link here (optional if uploading)" />
                   <div class="flex items-center justify-between gap-2">
-                    <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-100 text-emerald-900 text-[10px] font-extrabold cursor-pointer">
+                    <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-900 text-[9px] font-extrabold cursor-pointer">
                       ↑ Upload file
                       <input type="file" accept="video/*,audio/*,image/*,application/pdf,.pdf" class="hidden" onchange="uploadMissionResource(event,${index},${optionIndex})" />
                     </label>
                     <span class="min-w-0 truncate text-[9px] text-slate-400">${escapeHtml(option.fileName || (option.storagePath ? 'Uploaded file' : ''))}</span>
                   </div>
-                  ${task.id === 'meetaudio' ? `
-                    <select onchange="updateMissionOption(${index},${optionIndex},'schedule',this.value)" class="w-full px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-slate-200">
-                      <option value="all" ${(option.schedule||'all')==='all'?'selected':''}>Every day</option>
-                      <option value="association" ${option.schedule==='association'?'selected':''}>Association days</option>
-                      <option value="other" ${option.schedule==='other'?'selected':''}>Other days</option>
-                    </select>
-                  ` : ''}
+                  ${task.id==='meetaudio' ? `<select onchange="updateMissionOption(${index},${optionIndex},'schedule',this.value)" class="w-full px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-slate-200"><option value="all" ${(option.schedule||'all')==='all'?'selected':''}>Every day</option><option value="association" ${option.schedule==='association'?'selected':''}>Association days</option><option value="other" ${option.schedule==='other'?'selected':''}>Other days</option></select>` : ''}
                 </div>
-              `).join('') : '<div class="py-3 text-center text-[10px] text-slate-500">No links yet · This mission can be marked manually.</div>'}
+              `).join('') : '<div class="py-2 text-center text-[9px] text-slate-500">No links added. This mission can be marked manually or use a redirect above.</div>'}
               <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
-                <span class="text-[9px] text-slate-500">Removal applies after you save changes.</span>
-                <button type="button" onclick="removeAdminTaskRow(${index})" class="shrink-0 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-[10px] font-extrabold text-rose-300 active:scale-[.98]">🗑 Delete mission</button>
+                <span class="text-[9px] text-slate-500">Changes apply after Save changes.</span>
+                <button type="button" onclick="removeAdminTaskRow(${index})" class="shrink-0 rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-2 text-[9px] font-extrabold text-rose-300">🗑 Delete mission</button>
               </div>
             </div>
           </details>
         `;
       }).join('');
     }
-
     // Keep mission editor field changes in the draft until Save changes is pressed.
     window.updateDraftTask = (taskIdx, field, value) => {
       if (!isAdminUser() || !draftTasks[taskIdx]) return;
       draftTasks[taskIdx][field] = value;
+      if (['quantityEnabled','xpMode','redirectTarget','redirectCollection','redirectCategory'].includes(field)) {
+        openMissionEditorIndex = taskIdx;
+        renderAdminEditor();
+      }
+    };
+
+    window.moveDraftTask = (taskIdx, direction) => {
+      if (!isAdminUser() || !Number.isInteger(taskIdx) || ![-1,1].includes(Number(direction))) return;
+      const nextIndex = taskIdx + Number(direction);
+      if (nextIndex < 0 || nextIndex >= draftTasks.length) return;
+      const [task] = draftTasks.splice(taskIdx,1);
+      draftTasks.splice(nextIndex,0,task);
+      openMissionEditorIndex = nextIndex;
+      renderAdminEditor();
+      showToast('Mission moved to position ' + (nextIndex + 1),'↕️');
     };
 
     window.removeAdminTaskRow = (taskIdx) => {
