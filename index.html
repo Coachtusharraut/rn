@@ -615,8 +615,8 @@
     #activity-player-wrap video,#activity-player-wrap iframe { width:100%; height:100%; border:0; object-fit:contain; }
     #activity-player-wrap audio { width:100%; }
     #activity-audio-player { width:100%; }
-    nav[aria-label="Main navigation"] > button:not(:nth-child(4)) { flex:1 1 0; min-width:0; padding-left:2px !important; padding-right:2px !important; }
-    nav[aria-label="Main navigation"] > button:nth-child(4) { flex:0 0 50px; width:50px; }
+    nav[aria-label="Main navigation"] > button:not(:nth-child(3)) { flex:1 1 0; min-width:0; padding-left:2px !important; padding-right:2px !important; }
+    nav[aria-label="Main navigation"] > button:nth-child(3) { flex:0 0 58px; width:58px; }
     nav[aria-label="Main navigation"] span { font-size:9px !important; }
     @media (max-width:380px) { nav[aria-label="Main navigation"] span { font-size:8px !important; } }
 
@@ -865,6 +865,46 @@
     .tv-featured-play:active,.tv-shuffle:active { transform:scale(.94); }
     #tv-filter-bar { gap:6px !important; }
 
+    nav[aria-label="Main navigation"] { gap:2px; padding-bottom:max(6px,env(safe-area-inset-bottom)) !important; }
+    nav[aria-label="Main navigation"] > button:nth-child(3) { transform:translateY(-2px); }
+    nav[aria-label="Main navigation"] > button:nth-child(3) svg { width:40px; height:40px; }
+    .missions-heading button { min-height:26px; }
+    #tab-leaderboard #lb-podium { min-height:0 !important; padding:12px 9px 10px !important; background:linear-gradient(145deg,#173D2C 0%,#22583C 58%,#326D49 100%) !important; border:1px solid rgba(220,181,86,.65) !important; border-radius:20px !important; box-shadow:0 9px 24px rgba(25,70,44,.18) !important; overflow:hidden !important; }
+    .lb-podium-stage { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:6px; width:100%; }
+    .lb-podium-slot { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-width:0; gap:4px; }
+    .lb-podium-medal { font-size:16px; line-height:1; }
+    .lb-podium-avatar { width:42px; height:42px; object-fit:cover; border-radius:50%; border:2.5px solid #FFF9E8; box-shadow:0 0 0 2px #D9AA48,0 4px 9px rgba(0,0,0,.2); }
+    .lb-podium-slot.first .lb-podium-avatar { width:54px; height:54px; border-width:3px; }
+    .lb-podium-name { max-width:100%; padding:0 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#FFF9E8; font-size:9px; font-weight:950; text-align:center; }
+    .lb-podium-score { color:#FFE08A; font-size:9px; font-weight:1000; }
+    .lb-podium-block { width:100%; border-radius:11px 11px 4px 4px; display:flex; align-items:center; justify-content:center; color:#4B330D; font-weight:1000; font-size:18px; border:1px solid rgba(255,255,255,.45); box-shadow:inset 0 1px rgba(255,255,255,.45),0 4px 10px rgba(0,0,0,.16); }
+    .lb-podium-slot.first .lb-podium-block { background:linear-gradient(180deg,#FFE891,#EFB33C); }
+    .lb-podium-slot.second .lb-podium-block { background:linear-gradient(180deg,#EDF3F4,#B8C9C9); }
+    .lb-podium-slot.third .lb-podium-block { background:linear-gradient(180deg,#F7D4B7,#C88B57); }
+    .lb-podium-empty { opacity:.45; }
+    .lb-you-progress { border:1px solid #E7D59F; border-radius:14px; padding:9px 11px; background:linear-gradient(105deg,#FFF9E6,#F1F8ED); box-shadow:0 3px 10px rgba(80,90,45,.06); }
+    .lb-you-progress .eyebrow { color:#9C6A17; font-size:7px; font-weight:1000; letter-spacing:.14em; }
+    .lb-you-progress .rank { color:#244C33; font-size:17px; line-height:1.1; font-weight:1000; }
+    .lb-you-progress .detail { color:#65756C; font-size:9px; font-weight:750; }
+    .lb-you-bar { height:6px; border-radius:999px; background:#DDEFE0; overflow:hidden; }
+    .lb-you-bar > div { height:100%; border-radius:999px; background:linear-gradient(90deg,#74C98C,#F3B94F); }
+    .lb-list-heading { padding:2px 2px 0; color:#55715D; font-size:9px; font-weight:950; letter-spacing:.08em; }
+    #tab-leaderboard .leaderboard-row { display:flex !important; align-items:center; gap:9px !important; min-height:54px; border-radius:14px !important; padding:7px 9px !important; }
+    #tab-leaderboard .leaderboard-row img { width:36px !important; height:36px !important; flex:0 0 36px; }
+    #tab-leaderboard .leaderboard-rank { display:flex; align-items:center; justify-content:center; }
+    #tab-leaderboard .leaderboard-row.leaderboard-me { border:1.5px solid #D9AE4D !important; }
+    .progress-day { min-width:0; min-height:38px; border:1px solid #E9EEE4; border-radius:9px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; background:#FAFCF8; color:#53695B; font-size:10px; font-weight:850; }
+    .progress-day.has-activity { background:#EAF7EC; border-color:#B9DFC0; color:#23623B; }
+    .progress-day.selected { outline:2px solid #DDAE3A; outline-offset:1px; background:#FFF4D4; color:#6E4A10; }
+    .progress-day.today:not(.selected) { border-color:#E9B949; }
+    .progress-day .day-dot { width:5px; height:5px; border-radius:50%; background:#2F9B5D; }
+    .progress-day:not(.has-activity) .day-dot { background:transparent; }
+    .progress-day .day-xp { min-height:8px; color:#A06C1D; font-size:7px; line-height:1; }
+    .progress-summary-card { border:1px solid #E2ECDD; border-radius:10px; padding:7px 4px; background:#F6FBF4; text-align:center; }
+    .progress-summary-value { color:#214B32; font-size:14px; line-height:1.1; font-weight:1000; }
+    .progress-summary-label { color:#6B806F; font-size:7px; font-weight:850; }
+    .progress-task-chip { display:flex; align-items:center; gap:6px; border-radius:8px; padding:6px 8px; background:#FFFFFF; border:1px solid #E5EEE3; color:#31563D; font-size:9px; font-weight:750; }
+    @media (max-width:380px) { .lb-podium-avatar { width:36px; height:36px; } .lb-podium-slot.first .lb-podium-avatar { width:48px; height:48px; } .lb-podium-name { font-size:8px; } .progress-day { min-height:34px; } }
 </style>
 </head>
 <body class="flex justify-center">
@@ -1083,13 +1123,16 @@
           <div class="missions-card glass-card rounded-2xl p-2.5 relative overflow-hidden">
             <div class="absolute -top-8 -right-6 w-24 h-24 rounded-full bg-amber-400/5 blur-2xl pointer-events-none"></div>
             <div class="missions-heading flex items-center justify-between mb-2">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
                 <span class="text-base">🎯</span>
                 <h3 class="text-sm font-extrabold text-white tracking-tight">Today's Missions</h3>
               </div>
-              <div class="px-2 py-0.5 rounded-lg bg-navy-950/80 border border-gold-500/30 text-[10px] font-bold text-gold-300 flex items-center gap-1">
-                <span>🗓️</span>
-                <span id="today-date-badge">16 Dec</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openDailyNote()" class="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[9px] font-extrabold text-emerald-800 active:scale-95" aria-label="Take today's note">📝 Note</button>
+                <div class="px-2 py-1 rounded-lg bg-navy-950/80 border border-gold-500/30 text-[10px] font-bold text-gold-300 flex items-center gap-1">
+                  <span>🗓️</span>
+                  <span id="today-date-badge">16 Dec</span>
+                </div>
               </div>
             </div>
 
@@ -1113,29 +1156,6 @@
           </div>
         </div>
 
-      </main>
-
-      <!-- ==================== TAB 2: TASKS & ADMIN ==================== -->
-      <main id="tab-tasks" class="hidden flex-1 px-3 py-3 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-emerald-900 flex items-center gap-1.5"><span>📋</span> Daily Missions</h2>
-          <button id="admin-edit-tasks-btn" onclick="openAdminModal()" class="hidden px-2.5 py-1 rounded-lg bg-gold-500/20 border border-gold-500/40 text-gold-300 text-[11px] font-bold active:scale-95 transition">
-            ⚙️ Admin: Edit Tasks
-          </button>
-        </div>
-
-        <!-- Compact Checklist -->
-        <div id="tasks-list" class="space-y-1.5"></div>
-
-        <!-- Quick 1-line Daily Progress Note -->
-        <div class="glass-card rounded-xl p-2.5">
-          <div class="text-[11px] font-bold text-gold-300 mb-1.5">✍️ Daily Progress Note (Optional)</div>
-          <div class="flex gap-1.5">
-            <input id="daily-note-input" type="text" maxlength="100" placeholder="e.g., Called 5 prospects, read 15 pages..."
-                   class="flex-1 px-3 py-2 rounded-lg bg-navy-950/80 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
-            <button onclick="saveDailyNote()" class="px-3 py-2 rounded-lg gold-gradient text-navy-950 font-extrabold text-xs active:scale-95 transition">Save</button>
-          </div>
-        </div>
       </main>
 
       <!-- ==================== TAB TV: LEARNING LIBRARY ==================== -->
@@ -1190,6 +1210,8 @@
           <!-- Rendered dynamically -->
         </div>
 
+        <div id="lb-your-progress" class="lb-you-progress"></div>
+        <div class="lb-list-heading">TEAM STANDINGS · RANKED BY XP</div>
         <!-- Full Ranked List -->
         <div id="lb-list" class="space-y-1.5">
           <!-- Rendered dynamically -->
@@ -1218,15 +1240,6 @@
             <button onclick="saveProfileName()" class="px-4 py-2 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs active:scale-95 transition">Update</button>
           </div>
 
-          <!-- Personal message link; this only changes this member's shortcut. -->
-          <div class="w-full text-left mb-3 rounded-xl bg-navy-950/65 border border-white/10 p-2.5">
-            <label for="profile-message-link" class="block text-[11px] font-bold text-gold-300 mb-1">💬 My Message / Contact Link</label>
-            <input id="profile-message-link" type="url" placeholder="Paste your personal WhatsApp / message link"
-                   class="w-full px-3 py-2 rounded-lg bg-navy-900 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
-            <button onclick="savePersonalMessageLink()" class="mt-2 w-full py-2 rounded-lg gold-gradient text-navy-950 font-extrabold text-xs">Save My Link</button>
-            <p class="text-[10px] text-slate-400 mt-1">This shortcut is personal to your account.</p>
-          </div>
-
           <!-- Admin-only one-time direct email/password setup -->
           <div id="admin-password-card" class="hidden w-full text-left mb-3 rounded-xl bg-gold-500/10 border border-gold-400/30 p-3">
             <div class="text-xs font-extrabold text-gold-300 mb-1">🔐 Enable direct admin login</div>
@@ -1253,6 +1266,28 @@
           </div>
         </div>
 
+        <div class="glass-card rounded-2xl p-3">
+          <button type="button" onclick="openMyProgressCalendar()" class="w-full flex items-center gap-3 text-left">
+            <span class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xl">📅</span>
+            <span class="flex-1 min-w-0">
+              <span class="block text-xs font-extrabold text-emerald-950">My Progress Calendar</span>
+              <span class="block text-[10px] text-emerald-700">Daily missions · XP · streak · notes</span>
+            </span>
+            <span class="text-lg text-amber-700">›</span>
+          </button>
+        </div>
+
+        <div id="admin-console-card" class="hidden rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">⚙️</span>
+            <span class="flex-1 min-w-0">
+              <span class="block text-xs font-extrabold text-emerald-950">Admin Console</span>
+              <span id="admin-console-status" class="block text-[9px] text-emerald-700">Administrator tools</span>
+            </span>
+            <button id="admin-console-open" type="button" onclick="openAdminModal()" class="rounded-lg gold-gradient px-3 py-2 text-[10px] font-black">Open</button>
+          </div>
+        </div>
+
         <button onclick="handleLogout()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 font-bold text-xs hover:bg-rose-500/25 active:scale-[0.98] transition">
           🚪 Logout
         </button>
@@ -1265,18 +1300,13 @@
           <span class="text-[10px] font-bold">Home</span>
         </button>
 
-        <button onclick="switchTab('tasks')" id="nav-tasks" class="flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400 hover:text-white transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-          <span class="text-[10px] font-bold">Tasks</span>
-        </button>
-
         <button onclick="switchTab('tv')" id="nav-tv" class="nav-section-btn flex flex-col items-center gap-0.5 px-1 py-1 text-slate-400 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 18v3M9 10l2 1.5L9 13M14 10h2v3h-2z"/></svg>
           <span class="text-[10px] font-bold">TV</span>
         </button>
 
         <!-- Center Floating Golden Eagle Altitude Button -->
-        <button onclick="openLevelsModal()" class="-mt-6 w-14 h-14 rounded-full gold-gradient p-0.5 gold-glow flex items-center justify-center active:scale-95 transition">
+        <button id="nav-eagle" type="button" onclick="openLevelsModal()" aria-label="Champion levels" title="Champion levels" class="-mt-6 w-14 h-14 rounded-full gold-gradient p-0.5 gold-glow flex items-center justify-center active:scale-95 transition">
           <div class="w-full h-full rounded-full bg-navy-900 flex items-center justify-center">
             <svg class="w-10 h-10" viewBox="0 0 120 120" role="img" aria-label="Eagle">
               <circle cx="60" cy="60" r="56" fill="#FFFDF5" stroke="#F59E0B" stroke-width="4"/>
@@ -1322,11 +1352,11 @@
               </label>
             </div>
             <div class="rounded-xl bg-white/80 p-2 flex items-center justify-between">
-              <span class="text-[11px] font-semibold text-emerald-900">Days with all missions done</span>
+              <span class="text-[11px] font-semibold text-emerald-900">Current consistency streak</span>
               <strong id="level-days-progress" class="text-sm text-emerald-800">0 / 15</strong>
             </div>
             <button onclick="saveLevelProgress()" class="w-full rounded-xl py-2.5 bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save my progress</button>
-            <p class="text-[9px] text-emerald-700">Contacts and DTMs are self-reported. Full mission days update automatically when you complete a mission.</p>
+            <p class="text-[9px] text-emerald-700">Your first award unlocks at 5 consecutive full-mission days. Later awards add contact and DTM milestones. Mission days update automatically.</p>
             <div id="level-save-status" class="text-[10px] text-emerald-800 text-center"></div>
           </div>
         </div>
@@ -1425,6 +1455,57 @@
           </div>
         </div>
         <p id="media-completion-hint" class="text-[10px] text-slate-400 text-center">Finish the video or audio to complete this mission.</p>
+      </div>
+    </div>
+
+    <!-- Today's note, saved with today's dated progress snapshot. -->
+    <div id="modal-daily-note" class="hidden fixed inset-0 z-[84] bg-black/55 backdrop-blur-sm flex items-center justify-center p-3">
+      <div class="w-full max-w-[410px] rounded-2xl border border-emerald-100 bg-[#FFFDF7] p-4 shadow-2xl">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="text-[9px] font-black tracking-[.14em] text-emerald-700">DAILY JOURNAL</div>
+            <div class="text-base font-black text-emerald-950">📝 Today's Note</div>
+            <div id="daily-note-date" class="text-[10px] text-emerald-700">Your note will appear in your progress calendar.</div>
+          </div>
+          <button type="button" onclick="closeDailyNote()" aria-label="Close daily note" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-900">×</button>
+        </div>
+        <textarea id="daily-note-modal-input" rows="4" maxlength="200" placeholder="What did you learn, complete or improve today?" class="w-full resize-y rounded-xl border border-emerald-200 bg-white px-3 py-3 text-sm leading-relaxed text-emerald-950 placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"></textarea>
+        <div class="mt-2 flex items-center justify-between gap-2">
+          <span id="daily-note-save-status" class="text-[9px] text-emerald-700">Up to 200 characters · saved by date</span>
+          <button type="button" onclick="saveDailyNote()" class="rounded-xl gold-gradient px-4 py-2.5 text-xs font-black">Save note</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Personal date-wise activity calendar. -->
+    <div id="modal-progress-calendar" class="hidden fixed inset-0 z-[85] bg-black/60 backdrop-blur-sm flex items-center justify-center p-2">
+      <div class="w-full max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-2xl border border-emerald-100 bg-[#FFFDF7] shadow-2xl">
+        <div class="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 px-3 py-3">
+          <div>
+            <div class="text-[9px] font-black tracking-[.14em] text-emerald-700">YOUR PERSONAL JOURNEY</div>
+            <div class="text-base font-black text-emerald-950">📅 Progress Calendar</div>
+          </div>
+          <button type="button" onclick="closeMyProgressCalendar()" aria-label="Close calendar" class="w-8 h-8 rounded-full bg-white text-emerald-900 shadow-sm">×</button>
+        </div>
+        <div class="p-3 space-y-3">
+          <div id="progress-calendar-summary" class="grid grid-cols-3 gap-1.5"></div>
+          <div class="rounded-xl border border-emerald-100 bg-white p-2.5">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <button type="button" onclick="changeProgressMonth(-1)" class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-900 font-black">‹</button>
+              <div id="progress-month-title" class="text-sm font-black text-emerald-950">December 2026</div>
+              <button type="button" onclick="changeProgressMonth(1)" class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-900 font-black">›</button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[8px] font-black text-slate-400 mb-1">
+              <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+            </div>
+            <div id="progress-calendar-grid" class="grid grid-cols-7 gap-1"></div>
+            <div class="mt-2 flex items-center justify-center gap-3 text-[8px] text-slate-500">
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-500"></i> Activity recorded</span>
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-400"></i> Today</span>
+            </div>
+          </div>
+          <div id="progress-selected-detail" class="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3"></div>
+        </div>
       </div>
     </div>
 
@@ -1599,6 +1680,8 @@
       getDoc,
       deleteDoc,
       collection,
+      query,
+      where,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import {
@@ -1721,16 +1804,28 @@
 
     // ---------- Admin Identity ----------
     const ADMIN_EMAIL = 'tusharraut2001@gmail.com';
+    function isAdminEmailAccount() {
+      const email = String(state.user?.email || auth?.currentUser?.email || '').trim().toLowerCase();
+      return email === ADMIN_EMAIL.toLowerCase();
+    }
     function isAdminUser() {
-      return !!state.user
-        && String(state.user.email || '').trim().toLowerCase() === ADMIN_EMAIL
-        && state.user.emailVerified === true;
+      const verified = state.user?.emailVerified === true || auth?.currentUser?.emailVerified === true;
+      return isAdminEmailAccount() && verified;
     }
     function refreshAdminControls() {
+      const emailMatch = isAdminEmailAccount();
       const admin = isAdminUser();
-      document.getElementById('admin-menu-btn')?.classList.toggle('hidden', !admin);
-      document.getElementById('admin-edit-tasks-btn')?.classList.toggle('hidden', !admin);
+      document.getElementById('admin-menu-btn')?.classList.toggle('hidden', !emailMatch);
       document.getElementById('tv-admin-edit-btn')?.classList.toggle('hidden', !admin);
+      const card = document.getElementById('admin-console-card');
+      const openButton = document.getElementById('admin-console-open');
+      const status = document.getElementById('admin-console-status');
+      card?.classList.toggle('hidden', !emailMatch);
+      if (openButton) openButton.disabled = !admin;
+      if (openButton) openButton.classList.toggle('opacity-50', !admin);
+      if (status) status.textContent = admin
+        ? 'Verified administrator · full team controls'
+        : 'Verify this Google account to enable admin controls.';
     }
 
     // ---------- Challenge Theme ----------
@@ -1806,7 +1901,9 @@
       unsubDailyProgress: null,
       tvWatchTimer: null,
       tvLastProgressSync: 0,
-      adminProgressDays: 7
+      adminProgressDays: 7,
+      progressCalendarMonth: getTodayKey().slice(0,7),
+      progressCalendarSelectedDate: getTodayKey()
     };
 
     // Account-specific local profile backup: a display/render error or temporary
@@ -1853,6 +1950,7 @@
           todayXP:cached.todayDate === today ? Number(cached.todayXP || 0) : 0,
           completedTasks:cached.todayDate === today ? (cached.completedTasks || {}) : {},
           missionDays:Array.isArray(cached.missionDays) ? cached.missionDays : [],
+          dailyNote:cached.todayDate === today ? String(cached.dailyNote || '') : '',
           tvWatchProgress:cached.tvWatchProgress || {},
           weeklyXPByDate:cached.weeklyXPByDate || {}
         };
@@ -1942,9 +2040,11 @@
     }
 
     const CHAMPION_LEVELS = [
-      { code:'L1', name:'Rising Champion', contacts:10, dtms:50, days:10, badge:'🥉', color:'#E7F5E9' },
-      { code:'L2', name:'Momentum Champion', contacts:25, dtms:100, days:12, badge:'🥈', color:'#E7F2FF' },
-      { code:'L3', name:'Consistency Legend', contacts:50, dtms:150, days:15, badge:'🏆', color:'#FFF1D5' }
+      { code:'L1', name:'First Flight', contacts:0, dtms:0, days:5, badge:'🥉', color:'#E7F5E9' },
+      { code:'L2', name:'Sky Starter', contacts:5, dtms:0, days:10, badge:'🥈', color:'#E7F2FF' },
+      { code:'L3', name:'Momentum Builder', contacts:10, dtms:2, days:15, badge:'🏅', color:'#FFF1D5' },
+      { code:'L4', name:'Consistency Champion', contacts:20, dtms:5, days:21, badge:'🏆', color:'#F2EAFE' },
+      { code:'L5', name:'Golden Eagle', contacts:30, dtms:10, days:30, badge:'👑', color:'#FFF0CE' }
     ];
 
     function getChallengeDayCount(profile = state.profile) {
@@ -1958,7 +2058,7 @@
     function getChampionLevel(profile = state.profile) {
       const contacts = Number(profile.newContacts || 0);
       const dtms = Number(profile.dtmCount || 0);
-      const days = getChallengeDayCount(profile);
+      const days = Number(profile.streak || getCurrentStreak(Array.isArray(profile.missionDays) ? profile.missionDays : [], getTodayKey()));
       let achieved = -1;
       CHAMPION_LEVELS.forEach((level,index) => {
         if (contacts >= level.contacts && dtms >= level.dtms && days >= level.days) achieved = index;
@@ -1969,8 +2069,8 @@
       const next = CHAMPION_LEVELS[achieved + 1] || null;
       const target = next || current;
       const pct = next ? Math.round((
-        Math.min(1,contacts/target.contacts) +
-        Math.min(1,dtms/target.dtms) +
+        (target.contacts > 0 ? Math.min(1,contacts/target.contacts) : 1) +
+        (target.dtms > 0 ? Math.min(1,dtms/target.dtms) : 1) +
         Math.min(1,days/target.days)
       ) / 3 * 100) : 100;
       return { current, next, achieved, contacts, dtms, days, pct };
@@ -1991,7 +2091,7 @@
       if (summary) summary.textContent = progress.next
         ? `${progress.current.name} · Next: ${progress.next.name}`
         : `${progress.current.name} · All milestones cleared!`;
-      if (dayCounter) dayCounter.textContent = `${progress.days} / 15 days`;
+      if (dayCounter) dayCounter.textContent = String(progress.days) + ' consecutive days';
       document.getElementById('level-roadmap-list').innerHTML = CHAMPION_LEVELS.map((level,index) => {
         const achieved = progress.contacts >= level.contacts && progress.dtms >= level.dtms && progress.days >= level.days;
         const isNext = !achieved && (index === progress.achieved + 1);
@@ -2396,6 +2496,7 @@
       }, (err) => console.error('Users listener error:', err));
 
       // Admin-only private member details.
+      const progressCol = collection(db, 'artifacts', appId, 'public', 'data', 'daily_progress');
       if (isAdminUser()) {
         const privateMetaCol = collection(db, 'artifacts', appId, 'private_user_meta');
         state.unsubPrivateMeta = onSnapshot(privateMetaCol, (snap) => {
@@ -2404,12 +2505,19 @@
           renderAdminMembers();
         }, (err) => console.error('Admin member details listener error:', err));
 
-        const progressCol = collection(db, 'artifacts', appId, 'public', 'data', 'daily_progress');
         state.unsubDailyProgress = onSnapshot(progressCol, (snap) => {
           state.dailyProgress = [];
           snap.forEach(d => state.dailyProgress.push(d.data()));
           renderAdminOverview();
+          renderMyProgressCalendar();
         }, (err) => console.error('Admin daily progress listener error:', err));
+      } else {
+        const ownProgressQuery = query(progressCol, where('uid','==',state.user.uid));
+        state.unsubDailyProgress = onSnapshot(ownProgressQuery, (snap) => {
+          state.dailyProgress = [];
+          snap.forEach(d => state.dailyProgress.push(d.data()));
+          renderMyProgressCalendar();
+        }, (err) => console.error('Personal daily progress listener error:', err));
       }
 
       // 2. Live Admin Tasks Listener
@@ -2482,6 +2590,7 @@
 
     function enterMainDashboard() {
       showScreen('main');
+      refreshAdminControls();
       switchTab(state.activeTab || 'home');
       document.getElementById('today-date-badge').textContent = getTodayShort();
       renderPresets();
@@ -3144,10 +3253,32 @@
       await syncUserProfile();
     };
 
+    window.openDailyNote = () => {
+      const input = document.getElementById('daily-note-modal-input');
+      const dateLabel = document.getElementById('daily-note-date');
+      const status = document.getElementById('daily-note-save-status');
+      if (input) input.value = state.profile.dailyNote || '';
+      if (dateLabel) dateLabel.textContent = "Today's note · " + new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+      if (status) status.textContent = 'Up to 200 characters · saved by date';
+      document.getElementById('modal-daily-note')?.classList.remove('hidden');
+    };
+    window.closeDailyNote = () => document.getElementById('modal-daily-note')?.classList.add('hidden');
+
     window.saveDailyNote = async () => {
-      state.profile.dailyNote = document.getElementById('daily-note-input').value.trim();
-      await syncUserProfile();
-      showToast('Progress note saved!', '✍️');
+      const input = document.getElementById('daily-note-modal-input');
+      const status = document.getElementById('daily-note-save-status');
+      state.profile.dailyNote = String(input?.value || '').trim().slice(0,200);
+      if (status) status.textContent = 'Saving to your progress calendar…';
+      const saved = await syncUserProfile();
+      if (saved) {
+        if (status) status.textContent = 'Saved. You can revisit this note in your calendar.';
+        renderMyProgressCalendar();
+        showToast("Today's note saved to your calendar.", '✍️');
+        closeDailyNote();
+      } else {
+        if (status) status.textContent = 'Saved on this device. Cloud sync will retry when connected.';
+        showToast('Note backed up on this device.', '📝');
+      }
     };
 
     window.saveProfileName = async () => {
@@ -3333,6 +3464,66 @@
       }
     };
 
+    function getMyProgressRecords() {
+      const uid = state.user?.uid;
+      const records = (state.dailyProgress || []).filter(row => row && row.uid === uid);
+      const map = new Map(records.map(row => [row.date,row]));
+      const today = getTodayKey();
+      if (state.profile?.todayDate === today) {
+        const ids = Object.keys(state.profile.completedTasks || {}).filter(id => state.profile.completedTasks[id]);
+        map.set(today,{uid:uid,date:today,name:state.profile.name,avatar:state.profile.avatar,completedTasks:{...(state.profile.completedTasks||{})},completedTaskIds:ids,completedCount:ids.length,totalTasks:state.tasks.length,todayXP:Number(state.profile.todayXP||0),totalXP:Number(state.profile.totalXP||0),streak:Number(state.profile.streak||0),dailyNote:state.profile.dailyNote||'',newContacts:Number(state.profile.newContacts||0),dtmCount:Number(state.profile.dtmCount||0)});
+      }
+      return map;
+    }
+    function getProgressRecordActivity(record) {
+      return !!record && (Number(record.completedCount||0)>0 || Number(record.todayXP||0)>0 || Number(record.newContacts||0)>0 || Number(record.dtmCount||0)>0 || !!String(record.dailyNote||'').trim());
+    }
+    window.openMyProgressCalendar = () => {
+      state.progressCalendarMonth=getTodayKey().slice(0,7);
+      state.progressCalendarSelectedDate=getTodayKey();
+      renderMyProgressCalendar();
+      document.getElementById('modal-progress-calendar')?.classList.remove('hidden');
+    };
+    window.closeMyProgressCalendar = () => document.getElementById('modal-progress-calendar')?.classList.add('hidden');
+    window.changeProgressMonth = (amount) => {
+      const parts=String(state.progressCalendarMonth||getTodayKey().slice(0,7)).split('-').map(Number);
+      const date=new Date(parts[0],parts[1]-1+Number(amount||0),1);
+      state.progressCalendarMonth=dateToKey(date).slice(0,7);
+      renderMyProgressCalendar();
+    };
+    window.selectProgressCalendarDate = (dateKey) => { state.progressCalendarSelectedDate=dateKey; renderMyProgressCalendar(); };
+    function renderMyProgressCalendar() {
+      const grid=document.getElementById('progress-calendar-grid'), detail=document.getElementById('progress-selected-detail'), summary=document.getElementById('progress-calendar-summary'), title=document.getElementById('progress-month-title');
+      if(!grid||!detail||!summary||!title) return;
+      const parts=String(state.progressCalendarMonth||getTodayKey().slice(0,7)).split('-').map(Number), year=parts[0], month=parts[1];
+      const first=new Date(year,month-1,1);
+      title.textContent=first.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+      const lastDay=new Date(year,month,0).getDate(), offset=(first.getDay()+6)%7, records=getMyProgressRecords();
+      const monthRows=[...records.entries()].filter(([date,record])=>date.startsWith(state.progressCalendarMonth)&&getProgressRecordActivity(record));
+      const monthXP=monthRows.reduce((sum,row)=>sum+Number(row[1].todayXP||0),0);
+      summary.innerHTML=[{value:monthRows.length,label:'ACTIVE DAYS'},{value:monthXP,label:'XP THIS MONTH'},{value:Number(state.profile.streak||0),label:'CURRENT STREAK'}].map(item=>'<div class="progress-summary-card"><div class="progress-summary-value">'+item.value+'</div><div class="progress-summary-label">'+item.label+'</div></div>').join('');
+      const cells=[];
+      for(let i=0;i<offset;i++) cells.push('<div aria-hidden="true"></div>');
+      for(let day=1;day<=lastDay;day++){
+        const dateKey=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'), record=records.get(dateKey), active=getProgressRecordActivity(record), today=dateKey===getTodayKey(), selected=dateKey===state.progressCalendarSelectedDate, xp=Number(record?.todayXP||0);
+        const classes='progress-day'+(active?' has-activity':'')+(selected?' selected':'')+(today?' today':'');
+        cells.push('<button type="button" onclick="selectProgressCalendarDate(\''+dateKey+'\')" class="'+classes+'" aria-label="'+dateKey+(active?', activity recorded':'')+'"><span>'+day+'</span><span class="day-dot"></span><span class="day-xp">'+(xp>0?xp+' XP':'')+'</span></button>');
+      }
+      grid.innerHTML=cells.join('');
+      const selectedDate=state.progressCalendarSelectedDate||getTodayKey(), dateParts=selectedDate.split('-').map(Number);
+      const dateLabel=new Date(dateParts[0],dateParts[1]-1,dateParts[2]).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}), record=records.get(selectedDate);
+      if(!record||!getProgressRecordActivity(record)){
+        detail.innerHTML='<div class="text-[9px] font-black tracking-[.12em] text-emerald-700">SELECTED DAY</div><div class="mt-1 text-sm font-black text-emerald-950">'+dateLabel+'</div><div class="mt-2 rounded-lg bg-white p-3 text-center text-[10px] text-slate-500">No activity was recorded for this date. Choose another highlighted day to review your progress.</div>';
+        return;
+      }
+      const doneIds=Array.isArray(record.completedTaskIds)?record.completedTaskIds:Object.keys(record.completedTasks||{}).filter(id=>record.completedTasks[id]);
+      const taskRows=doneIds.map(id=>{const task=state.tasks.find(item=>item.id===id), label=task?((task.emoji||'')+' '+task.title):id;return '<div class="progress-task-chip"><span class="text-emerald-600">✓</span><span class="flex-1">'+escapeHtml(label)+'</span></div>';}).join('')||'<div class="text-[9px] text-slate-500">No completed mission recorded.</div>';
+      detail.innerHTML='<div class="flex items-start justify-between gap-2"><div><div class="text-[9px] font-black tracking-[.12em] text-emerald-700">DAILY PROGRESS</div><div class="mt-1 text-sm font-black text-emerald-950">'+dateLabel+'</div></div><div class="rounded-lg bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-900">'+Number(record.todayXP||0)+' XP</div></div>' +
+        '<div class="grid grid-cols-3 gap-1.5 mt-2"><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.completedCount||doneIds.length)+'</div><div class="progress-summary-label">MISSIONS</div></div><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.newContacts||0)+'</div><div class="progress-summary-label">CONTACTS</div></div><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.streak||0)+'</div><div class="progress-summary-label">STREAK</div></div></div>' +
+        '<div class="mt-3 text-[9px] font-black text-emerald-900">MISSIONS COMPLETED</div><div class="mt-1 grid grid-cols-2 gap-1.5">'+taskRows+'</div>' +
+        (record.dailyNote?'<div class="mt-3 rounded-lg border border-amber-100 bg-white p-2.5"><div class="text-[9px] font-black text-amber-800">📝 YOUR NOTE</div><div class="mt-1 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">'+escapeHtml(record.dailyNote)+'</div></div>':'');
+    }
+
     // ---------- Rendering ----------
     function renderAll() {
       const p = state.profile;
@@ -3344,9 +3535,8 @@
       document.getElementById('header-avatar').src = p.avatar;
       document.getElementById('profile-avatar-img').src = p.avatar;
       document.getElementById('profile-name-input').value = p.name || '';
-      document.getElementById('daily-note-input').value = p.dailyNote || '';
-      document.getElementById('profile-message-link').value = p.messageLink || '';
       renderAdminPasswordSetup();
+      refreshAdminControls();
 
       // Level Bar
       const lvl = getChampionLevel(p);
@@ -3366,10 +3556,10 @@
       document.getElementById('profile-xp-badge').textContent = `${p.totalXP} XP`;
 
       renderMissionGrid();
-      renderTasksList();
       renderTVLibrary();
       renderLeaderboard();
       updateHomeRank();
+      renderMyProgressCalendar();
     }
 
     function renderMissionGrid() {
@@ -3556,75 +3746,43 @@
     };
 
     function renderLeaderboard() {
-      const ranked = getRankedTeam();
-      const key = state.lbFilter==='today'?'todayXP':state.lbFilter==='all'?'totalXP':'weeklyXP';
-      const periodNames = {today:"TODAY'S CHAMPION",weekly:'WEEKLY CHAMPION',all:'ALL-TIME CHAMPION'};
-      const periodLabel = document.getElementById('lb-period-label');
-      if (periodLabel) periodLabel.textContent = state.lbFilter==='weekly'
-        ? `This week · ${getWeekRangeLabel()}`
-        : state.lbFilter==='today' ? `Today · ${getTodayShort()}` : 'All-time team standings';
-      const winner = ranked[0];
-      const runners = ranked.slice(1,3);
-      const podium = document.getElementById('lb-podium');
-      if (podium) {
-        if (!winner) {
-          podium.innerHTML = '<div class="rounded-xl border border-white/15 bg-white/10 p-4 text-center text-xs font-bold text-white">Your team podium will appear here as members earn XP.</div>';
-        } else {
-          podium.innerHTML = `
-            <div class="lb-winner-card">
-              <span class="lb-winner-crown">👑</span>
-              <img class="lb-winner-avatar" src="${escapeHtml(winner.avatar || PRESET_AVATARS[0])}" alt="" />
-              <div class="lb-winner-copy">
-                <span class="lb-winner-kicker">${periodNames[state.lbFilter] || 'CHAMPION'}</span>
-                <span class="lb-winner-name">${escapeHtml(winner.name || 'Member')}${state.user && winner.uid===state.user.uid ? ' · YOU' : ''}</span>
-                <span class="lb-winner-score">${Number(winner[key] || 0)} XP</span>
-              </div>
-              <span class="text-xl">🏆</span>
-            </div>
-            ${runners.length ? `
-              <div class="lb-runner-grid">
-                ${runners.map((member,index)=>`
-                  <div class="lb-runner-card">
-                    <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" alt="" />
-                    <div class="lb-runner-copy">
-                      <span class="lb-runner-rank">${index===0?'🥈 2ND PLACE':'🥉 3RD PLACE'}</span>
-                      <span class="lb-runner-name">${escapeHtml(member.name || 'Member')}${state.user && member.uid===state.user.uid ? ' · YOU' : ''}</span>
-                      <span class="lb-runner-score">${Number(member[key] || 0)} XP</span>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>` : ''}
-          `;
+      const ranked=getRankedTeam(), key=state.lbFilter==='today'?'todayXP':state.lbFilter==='all'?'totalXP':'weeklyXP';
+      const periodNames={today:"TODAY'S CHAMPION",weekly:'WEEKLY CHAMPION',all:'ALL-TIME CHAMPION'};
+      const periodLabel=document.getElementById('lb-period-label');
+      if(periodLabel) periodLabel.textContent=state.lbFilter==='weekly'?'This week · '+getWeekRangeLabel():state.lbFilter==='today'?'Today · '+getTodayShort():'All-time team standings';
+      const podium=document.getElementById('lb-podium');
+      if(podium){
+        const steps=[{member:ranked[1],place:2,cls:'second',label:'2ND'},{member:ranked[0],place:1,cls:'first',label:'1ST'},{member:ranked[2],place:3,cls:'third',label:'3RD'}];
+        const stage=steps.map(step=>{
+          const member=step.member;
+          if(!member) return '<div class="lb-podium-slot '+step.cls+' lb-podium-empty"><span class="lb-podium-medal">🏅</span><div class="lb-podium-block" style="height:'+(step.place===1?96:step.place===2?70:56)+'px">'+step.place+'</div></div>';
+          const medal=step.place===1?'👑':step.place===2?'🥈':'🥉';
+          return '<div class="lb-podium-slot '+step.cls+'"><span class="lb-podium-medal">'+medal+'</span><img class="lb-podium-avatar" src="'+escapeHtml(member.avatar||PRESET_AVATARS[0])+'" alt="" /><span class="lb-podium-name">'+escapeHtml(member.name||'Member')+(state.user&&member.uid===state.user.uid?' · YOU':'')+'</span><span class="lb-podium-score">'+Number(member[key]||0)+' XP</span><div class="lb-podium-block" style="height:'+(step.place===1?96:step.place===2?70:56)+'px">'+step.label+'</div></div>';
+        }).join('');
+        podium.innerHTML='<div class="lb-podium-stage">'+stage+'</div><div class="mt-2 text-center text-[8px] font-bold tracking-[.12em] text-emerald-100/75">'+(periodNames[state.lbFilter]||'CHAMPIONS')+'</div>';
+      }
+      const myIndex=state.user?ranked.findIndex(member=>member.uid===state.user.uid):-1, myCard=document.getElementById('lb-your-progress');
+      if(myCard){
+        if(myIndex<0){
+          myCard.innerHTML='<div class="eyebrow">YOUR POSITION</div><div class="rank mt-1">Complete your first mission</div><div class="detail mt-1">Your ranking will appear here as soon as you earn XP.</div>';
+        }else{
+          const me=ranked[myIndex], myScore=Number(me[key]||0), above=myIndex>0?ranked[myIndex-1]:null;
+          const gap=above?Math.max(1,Number(above[key]||0)-myScore+1):0, ceiling=above?Math.max(1,Number(above[key]||0)):Math.max(1,myScore);
+          const progress=above?Math.min(100,Math.round(myScore/ceiling*100)):100, detail=above?gap+' XP to overtake #'+myIndex:'You are leading this period';
+          myCard.innerHTML='<div class="flex items-center justify-between gap-2"><div><div class="eyebrow">YOUR POSITION</div><div class="rank mt-0.5">#'+(myIndex+1)+' <span class="text-[10px] font-bold text-emerald-700">· '+escapeHtml(me.name||'You')+'</span></div></div><div class="text-right"><div class="text-sm font-black text-amber-800">'+myScore+' XP</div><div class="detail">'+detail+'</div></div></div><div class="lb-you-bar mt-2"><div style="width:'+progress+'%"></div></div>';
         }
       }
-      const maxXP = Math.max(1,Number(ranked[0]?.[key] || 1));
-      const list = document.getElementById('lb-list');
-      if (!list) return;
-      list.innerHTML = ranked.map((member,index) => {
-        const isMe = state.user && member.uid === state.user.uid;
-        const value = Number(member[key] || 0);
-        const barW = value>0?Math.max(3,Math.round(value/maxXP*100)):0;
-        return `
-          <div class="leaderboard-row ${isMe ? 'leaderboard-me' : ''}">
-            <div class="leaderboard-rank">${index===0?'👑':index+1}</div>
-            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-10 h-10 rounded-full object-cover border-2 border-amber-100 shadow-sm" alt="" />
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-black text-emerald-950 truncate">${escapeHtml(member.name || 'Member')} ${isMe ? '<small>(You)</small>' : ''}</span>
-                <span class="text-[10px] font-black text-amber-800">${value} XP</span>
-              </div>
-              <div class="mt-1 h-2.5 rounded-full bg-emerald-100 overflow-hidden border border-emerald-100">
-                <div class="h-full rounded-full" style="width:${barW}%;background:linear-gradient(90deg,#8DD9A0,#F8C65D,#F28C28)"></div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('') || '<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">No team members yet. Invite your team to start the leaderboard.</div>';
+      const maxXP=Math.max(1,Number(ranked[0]?.[key]||1)), list=document.getElementById('lb-list');
+      if(!list) return;
+      list.innerHTML=ranked.map((member,index)=>{
+        const isMe=state.user&&member.uid===state.user.uid, value=Number(member[key]||0), barW=value>0?Math.max(3,Math.round(value/maxXP*100)):0;
+        return '<div class="leaderboard-row '+(isMe?'leaderboard-me':'')+'"><div class="leaderboard-rank">'+(index===0?'👑':index+1)+'</div><img src="'+escapeHtml(member.avatar||PRESET_AVATARS[0])+'" class="rounded-full object-cover border-2 border-amber-100 shadow-sm" alt="" /><div class="flex-1 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-emerald-950 truncate">'+escapeHtml(member.name||'Member')+(isMe?' <small>(You)</small>':'')+'</span><span class="text-[10px] font-black text-amber-800 shrink-0">'+value+' XP</span></div><div class="mt-1 h-2 rounded-full bg-emerald-100 overflow-hidden border border-emerald-100"><div class="h-full rounded-full" style="width:'+barW+'%;background:linear-gradient(90deg,#8DD9A0,#F8C65D,#F28C28)"></div></div></div></div>';
+      }).join('')||'<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">No team members yet. Invite your team to start the leaderboard.</div>';
     }
 
     // ---------- Navigation ----------
     window.switchTab = (tab) => {
-      const allowedTabs = ['home', 'tasks', 'tv', 'leaderboard', 'profile'];
+      const allowedTabs = ['home', 'tv', 'leaderboard', 'profile'];
       if (!allowedTabs.includes(tab)) tab = 'home';
       state.activeTab = tab;
 
@@ -4767,7 +4925,7 @@
               weeklyXPByDate: data.weeklyXPByDate || {},
               todayDate: today,
               completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
-              dailyNote: data.dailyNote || '',
+              dailyNote: data.todayDate === today ? (data.dailyNote || '') : '',
               messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : '',
               newContacts: Number(data.newContacts || 0),
               dtmCount: Number(data.dtmCount || 0),
