@@ -246,8 +246,10 @@
             </div>
             <div>
               <label class="text-[11px] font-semibold text-amber-200/80 uppercase tracking-wider">Password</label>
-              <input id="auth-password" type="password" required placeholder="Enter password"
+              <input id="auth-password" type="password" required placeholder="At least 6 characters"
+                     autocomplete="new-password"
                      class="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-navy-950/80 border border-amber-500/25 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+              <p class="mt-1 text-[10px] text-slate-400">For account security, use at least 6 characters.</p>
             </div>
             <div id="auth-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></div>
             <button id="auth-submit-btn" type="submit" class="w-full py-3 rounded-xl gold-gradient text-navy-950 font-extrabold text-sm tracking-wide gold-glow active:scale-[0.98] transition">
