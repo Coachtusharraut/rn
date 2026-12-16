@@ -328,6 +328,19 @@
       #screen-auth > div:first-child { height:220px !important; }
     }
 
+
+    /* Final sign-in layout overrides: emblem only, no cropped brand title. */
+    #screen-auth > div:first-child { height:clamp(165px,24dvh,205px) !important; flex:0 0 auto; }
+    #screen-auth > div:first-child > div:nth-child(2) { justify-content:flex-start !important; padding-top:14px !important; }
+    #screen-auth .brand-eagle-mark { width:104px !important; height:104px !important; margin-bottom:0 !important; }
+    #screen-auth > div:nth-child(2) { margin-top:-2px !important; }
+    #screen-auth #auth-password { min-width:0; }
+    #screen-auth #auth-password::placeholder { color:#91A096 !important; }
+    @media (max-height:760px) {
+      #screen-auth > div:first-child { height:160px !important; }
+      #screen-auth .brand-eagle-mark { width:86px !important; height:86px !important; }
+    }
+
   </style>
 </head>
 <body class="flex justify-center">
