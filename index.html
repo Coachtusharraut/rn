@@ -3292,6 +3292,12 @@
       }).join('');
     }
 
+    // Keep mission editor field changes in the draft until Save changes is pressed.
+    window.updateDraftTask = (taskIdx, field, value) => {
+      if (!isAdminUser() || !draftTasks[taskIdx]) return;
+      draftTasks[taskIdx][field] = value;
+    };
+
     window.addMissionOption = (taskIdx) => {
       if (!isAdminUser()) return;
       const task = draftTasks[taskIdx];
