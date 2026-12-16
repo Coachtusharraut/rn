@@ -2467,12 +2467,39 @@
 
       const cacheKey = getResourceNoteCacheKey(activity);
       let cached = '';
-      try { cached = cacheKey ? (localStorage.getItem(cacheKey) || '') : ''; } catch (_) {}
+      let cachedPending = false;
+      try {
+        const rawCache = cacheKey ? (localStorage.getItem(cacheKey) || '') : '';
+        if (rawCache) {
+          try {
+            const parsedCache = JSON.parse(rawCache);
+            if (parsedCache && typeof parsedCache === 'object' && typeof parsedCache.content === 'string') {
+              cached = parsedCache.content;
+              cachedPending = parsedCache.pending === true;
+            } else {
+              cached = rawCache;
+            }
+          } catch (_) {
+            cached = rawCache; // Backward compatibility with earlier plain-text drafts.
+          }
+        }
+      } catch (_) {}
       if (cached) input.value = cached;
 
       const noteRef = getResourceNoteRef(activity);
       if (!noteRef) {
         setResourceNotesStatus('Saved on this device. Sign in to sync notes across devices.');
+        return;
+      }
+
+      // A draft typed just before refresh/close is newer than the last cloud save.
+      // Push that pending local draft first rather than overwriting it with old cloud text.
+      if (cachedPending) {
+        setResourceNotesStatus('Restoring your latest note…');
+        const restored = await saveResourceNotesForActivity(activity, cached, 0, true);
+        if (currentActivity === activity && token === resourceNotesLoadToken && !restored) {
+          setResourceNotesStatus('Your latest text is backed up on this device. Tap Save notes to retry cloud sync.', true);
+        }
         return;
       }
 
@@ -2507,7 +2534,11 @@
       resourceNotesDirty = true;
       resourceNotesEditVersion++;
       const cacheKey = getResourceNoteCacheKey(currentActivity);
-      try { if (cacheKey) localStorage.setItem(cacheKey, content); } catch (_) {}
+      try {
+        if (cacheKey) localStorage.setItem(cacheKey, JSON.stringify({
+          content, pending:true, updatedAt:Date.now()
+        }));
+      } catch (_) {}
       setResourceNotesStatus('Auto-saving in a moment…');
       if (resourceNotesTimer) clearTimeout(resourceNotesTimer);
       const activity = currentActivity;
@@ -2522,7 +2553,11 @@
       if (!activity || !supportsResourceNotes(activity)) return false;
       const text = String(content || '').slice(0, 12000);
       const cacheKey = getResourceNoteCacheKey(activity);
-      try { if (cacheKey) localStorage.setItem(cacheKey, text); } catch (_) {}
+      try {
+        if (cacheKey) localStorage.setItem(cacheKey, JSON.stringify({
+          content:text, pending:true, updatedAt:Date.now()
+        }));
+      } catch (_) {}
 
       const noteRef = getResourceNoteRef(activity);
       if (!noteRef) {
@@ -2546,6 +2581,7 @@
           content:text,
           updatedAt:Date.now()
         }, { merge:true });
+        try { if (cacheKey) localStorage.setItem(cacheKey, text); } catch (_) {}
         if (currentActivity === activity && resourceNotesEditVersion === editVersion) {
           resourceNotesDirty = false;
           setResourceNotesStatus(text.trim()
@@ -2555,6 +2591,11 @@
         return true;
       } catch (err) {
         console.error('Personal resource notes could not be saved:', err);
+        try {
+          if (cacheKey) localStorage.setItem(cacheKey, JSON.stringify({
+            content:text, pending:true, updatedAt:Date.now()
+          }));
+        } catch (_) {}
         if (currentActivity === activity) setResourceNotesStatus('Cloud save failed. Your text is backed up on this device; tap Save notes to retry.', true);
         return false;
       }
