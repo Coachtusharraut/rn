@@ -2590,6 +2590,8 @@
       if(positionEl) positionEl.textContent = `#${rank}`;
       if(vehicleEl){vehicleEl.textContent=`${vehicle.emoji} ${vehicle.name}`;vehicleEl.style.color=vehicle.color;}
       if(nextEl) nextEl.textContent = vehicle.next ? `${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}` : 'Top stage reached!';
+      const vehicleStat = document.getElementById('stat-streak');
+      if(vehicleStat) vehicleStat.textContent = vehicle.name;
       if(meter) meter.style.width = `${vehicle.progress}%`;
       if(marker){marker.textContent=vehicle.emoji;marker.style.left=`calc(${vehicle.progress}% - 12px)`;}
       const nav=document.getElementById('nav-leaderboard');
