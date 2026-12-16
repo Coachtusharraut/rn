@@ -246,9 +246,16 @@
             </div>
             <div>
               <label class="text-[11px] font-semibold text-amber-200/80 uppercase tracking-wider">Password</label>
-              <input id="auth-password" type="password" required placeholder="At least 6 characters"
-                     autocomplete="new-password"
-                     class="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-navy-950/80 border border-amber-500/25 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+              <div class="mt-1 flex items-center gap-2">
+                <input id="auth-password" type="password" required placeholder="At least 6 characters"
+                       autocomplete="current-password"
+                       class="min-w-0 flex-1 px-3.5 py-2.5 rounded-xl bg-navy-950/80 border border-amber-500/25 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+                <button id="toggle-password-visibility" type="button" onclick="togglePasswordVisibility()"
+                        aria-label="Show password" aria-pressed="false"
+                        class="shrink-0 px-3 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-gold-300">
+                  SHOW
+                </button>
+              </div>
               <p class="mt-1 text-[10px] text-slate-400">For account security, use at least 6 characters.</p>
             </div>
             <div id="auth-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></div>
@@ -917,6 +924,17 @@
         loginTab.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
         btn.textContent = 'CREATE ACCOUNT →';
       }
+    };
+
+    window.togglePasswordVisibility = () => {
+      const input = document.getElementById('auth-password');
+      const button = document.getElementById('toggle-password-visibility');
+      if (!input || !button) return;
+      const shouldShow = input.type === 'password';
+      input.type = shouldShow ? 'text' : 'password';
+      button.textContent = shouldShow ? 'HIDE' : 'SHOW';
+      button.setAttribute('aria-label', shouldShow ? 'Hide password' : 'Show password');
+      button.setAttribute('aria-pressed', String(shouldShow));
     };
 
     window.handleAuthSubmit = async (e) => {
