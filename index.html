@@ -538,7 +538,7 @@
 
     /* Tab isolation + natural mobile scrolling. Inactive screens must never stack. */
     #screen-main > main.hidden { display:none !important; }
-    #screen-main > main:not(.hidden) { display:flex !important; }
+    /* Active tabs use the base flex layout; hidden tabs are explicitly display:none. */
     #screen-main > main:not(#tab-home) {
       min-height:0 !important; height:0 !important; flex:1 1 auto !important;
       overflow-y:auto !important; overflow-x:hidden !important;
