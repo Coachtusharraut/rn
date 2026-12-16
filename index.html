@@ -1569,13 +1569,14 @@
           <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
         </div>
 
-        <div class="grid grid-cols-3 gap-1.5 mb-3">
+        <div class="grid grid-cols-4 gap-1.5 mb-3">
           <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="admin-tab-btn active">📊 Overview</button>
           <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="admin-tab-btn">🎯 Missions</button>
           <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="admin-tab-btn">🎧 Audio</button>
           <button id="admin-tab-theme" onclick="switchAdminSection('theme')" class="admin-tab-btn">🖼️ Theme</button>
           <button id="admin-tab-tv" onclick="switchAdminSection('tv')" class="admin-tab-btn">📺 TV</button>
           <button id="admin-tab-notifications" onclick="switchAdminSection('notifications')" class="admin-tab-btn">🔔 Notices</button>
+          <button id="admin-tab-access" onclick="switchAdminSection('access')" class="admin-tab-btn">🔒 Access</button>
         </div>
         <div id="admin-overview-panel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
           <div class="flex items-center justify-between gap-2">
@@ -1698,6 +1699,17 @@
           </div>
         </div>
 
+        <div id="admin-access-panel" class="hidden flex-1 min-h-0 overflow-y-auto space-y-3 no-scrollbar">
+          <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+            <div><div class="text-sm font-black text-emerald-950">🔒 Block an email address</div><div class="text-[10px] leading-relaxed text-emerald-800">Blocked emails cannot enter RN Champions, including if they try to create a new app account with the same email.</div></div>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Email address<input id="admin-block-email-input" type="email" maxlength="254" autocomplete="off" placeholder="person@example.com" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-emerald-950" /></label>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Reason (optional)<input id="admin-block-reason-input" type="text" maxlength="140" placeholder="Reason for blocking" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-emerald-950" /></label>
+            <button type="button" onclick="blockEmailAccess()" class="w-full rounded-xl bg-rose-600 py-2.5 text-xs font-black text-white">Block this email</button>
+            <div id="admin-access-status" class="text-center text-[10px] text-emerald-900" aria-live="polite"></div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-slate-900/75 p-3"><div class="mb-2 flex items-center justify-between"><span class="text-xs font-extrabold text-white">Blocked email addresses</span><span id="admin-blocked-email-count" class="text-[9px] text-slate-400">0</span></div><div id="admin-blocked-emails" class="space-y-2"></div></div>
+          <div class="rounded-xl border border-white/10 bg-slate-900/75 p-3"><div class="mb-2 flex items-center justify-between"><span class="text-xs font-extrabold text-white">Account-level blocks</span><span id="admin-blocked-user-count" class="text-[9px] text-slate-400">0</span></div><div id="admin-blocked-users" class="space-y-2"></div></div>
+        </div>
         <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
           <button onclick="addAdminTaskRow()" class="flex-1 py-2 rounded-xl bg-white/10 text-white text-xs font-bold">+ Mission</button>
           <button onclick="saveAdminTasks()" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-xs font-extrabold">Save changes</button>
@@ -2014,6 +2026,11 @@
       teamUsers: [],
       teamPrivateMeta: [],
       unsubPrivateMeta: null,
+      blockedEmails: [],
+      blockedUsers: [],
+      unsubBlockedEmails: null,
+      unsubBlockedUsers: null,
+      unsubEmailBlock: null,
       notifications: [],
       unsubNotifications: null,
       lbFilter: 'weekly',
@@ -2179,8 +2196,8 @@
     }
 
     const CHAMPION_LEVELS = [
-      { code:'L1', name:'Consistency Starter', contacts:5, messages:25, days:5, badge:'🌱', color:'#E7F5E9' },
-      { code:'L2', name:'Consistency Builder', contacts:10, messages:75, days:7, badge:'🔥', color:'#FFF1D5' },
+      { code:'L1', name:'Consistency Starter', contacts:5, messages:25, days:2, badge:'🌱', color:'#E7F5E9' },
+      { code:'L2', name:'Consistency Builder', contacts:10, messages:75, days:5, badge:'🔥', color:'#FFF1D5' },
       { code:'L3', name:'Consistency Pro', contacts:15, messages:150, days:9, badge:'💪', color:'#E7F2FF' },
       { code:'L4', name:'Consistency Rockstar', contacts:20, messages:300, days:12, badge:'⭐', color:'#F2EAFE' },
       { code:'L5', name:'Consistency Legend', contacts:30, messages:500, days:15, badge:'👑', color:'#FFF0CE' }
@@ -4411,6 +4428,7 @@
       renderAdminEditor();
       renderTVAdminEditor();
       renderAdminOverview();
+      renderAdminAccess();
       switchAdminSection('overview');
       document.getElementById('modal-admin').classList.remove('hidden');
     };
@@ -4424,14 +4442,16 @@
       const theme = section === 'theme';
       const tv = section === 'tv';
       const notifications = section === 'notifications';
+      const access = section === 'access';
       document.getElementById('admin-overview-panel').classList.toggle('hidden', !overview);
       document.getElementById('admin-tasks-panel').classList.toggle('hidden', !tasks);
       document.getElementById('admin-audio-panel').classList.toggle('hidden', !audio);
       document.getElementById('admin-theme-panel').classList.toggle('hidden', !theme);
       document.getElementById('admin-tv-panel').classList.toggle('hidden', !tv);
       document.getElementById('admin-notifications-panel').classList.toggle('hidden', !notifications);
+      document.getElementById('admin-access-panel').classList.toggle('hidden', !access);
       document.getElementById('admin-task-actions').classList.toggle('hidden', !tasks);
-      ['overview','tasks','audio','theme','tv','notifications'].forEach(key => {
+      ['overview','tasks','audio','theme','tv','notifications','access'].forEach(key => {
         const btn = document.getElementById('admin-tab-' + key);
         if (btn) btn.classList.toggle('active',key === section);
       });
@@ -4440,6 +4460,7 @@
       if (theme) renderChallengeAdminEditor();
       if (tv) renderTVAdminEditor();
       if (notifications) renderAdminNotifications();
+      if (access) renderAdminAccess();
     };
 
     window.setAdminProgressDays = (days) => {
