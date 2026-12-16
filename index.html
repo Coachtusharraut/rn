@@ -2024,7 +2024,11 @@
 
       const tvLibraryDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tv_library');
       state.unsubTvLibrary = onSnapshot(tvLibraryDoc, (snap) => {
-        state.tvLibrary = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+        const remoteItems = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+        const combined = [...(state.tvSeedItems || []), ...remoteItems];
+        const unique = new Map();
+        combined.forEach(item => { if (item.url) unique.set(item.url,{ ...(unique.get(item.url)||{}), ...item }); });
+        state.tvLibrary = [...unique.values()];
         renderTVLibrary();
       }, (err) => console.error('TV library listener error:', err));
     }
@@ -2216,12 +2220,12 @@
     }
 
     function startTVWatchClock() {
-      if (!currentActivity?.isTV) return;
+      if (!currentActivity?.isTV || currentActivity.tvCompleted) return;
       currentActivity.isPlaying = true;
       currentActivity.lastTickAt = Date.now();
       if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
       state.tvWatchTimer = setInterval(async () => {
-        if (!currentActivity?.isTV || !currentActivity.isPlaying) return;
+        if (!currentActivity?.isTV || currentActivity.tvCompleted || !currentActivity.isPlaying) return;
         const now = Date.now();
         const elapsed = Math.min(6,Math.max(0,(now-(currentActivity.lastTickAt || now))/1000));
         currentActivity.lastTickAt = now;
@@ -2257,14 +2261,18 @@
       const vehicle = getRaceVehicle(state.profile.totalXP || 0);
       const gapText = vehicle.next ? `${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}` : 'Top ride unlocked!';
       const title = currentActivity.option.label || 'this resource';
+      const ranked = getRankedTeam();
+      const position = ranked.findIndex(member => member.uid === state.user?.uid);
+      const leaderGap = position > 0 ? Math.max(0,Number(ranked[0]?.totalXP||0)-Number(state.profile.totalXP||0)) : 0;
       const message = reason === 'video ended'
-        ? `Completed: ${title}. Keep learning! ${gapText}`
-        : `10-minute watch done! ${count} resources completed. ${gapText}`;
+        ? `Finished ${title}! ${count} resources learned. ${gapText}`
+        : `10-minute learning win! ${count} resources completed. ${gapText}`;
+      const competitive = position > 0 ? ` ${leaderGap} XP to the leader.` : ' Keep leading the race!';
       const hint = document.getElementById('media-completion-hint');
       if (hint) hint.textContent = '✅ Watched! Your learning progress has been saved.';
       updateTVWatchUI();
       renderTVLibrary();
-      showToast(message,'🏆');
+      showToast(message + competitive,'🏆');
     }
 
     window.openActivityMedia = async (taskId, optionId, suppliedOption = null) => {
@@ -3419,8 +3427,13 @@
     function renderTVAdminEditor() {
       const el = document.getElementById('admin-tv-editor');
       if (!el) return;
-      el.innerHTML = draftTvLibrary.map((item,index) => `
-        <div class="rounded-xl border border-emerald-100 bg-white p-3 space-y-2">
+      const existingSearch = document.getElementById('tv-admin-search');
+      const searchValue = existingSearch?.value || '';
+      el.innerHTML = `
+        <input id="tv-admin-search" oninput="filterTVAdminResources(this.value)" value="${escapeHtml(searchValue)}" placeholder="Search the 147 talks…" class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-800" />
+        <div id="tv-admin-count" class="text-[9px] text-slate-500">${draftTvLibrary.length} resources</div>
+        <div id="tv-admin-cards" class="space-y-2">${draftTvLibrary.map((item,index) => `
+        <div data-tv-admin-item data-title="${escapeHtml((item.title||'').toLowerCase())}" data-category="${escapeHtml(item.category||'')}" class="rounded-xl border border-emerald-100 bg-white p-3 space-y-2">
           <div class="flex items-center gap-2">
             <input value="${escapeHtml(item.title || '')}" onchange="updateTVResource(${index},'title',this.value)" class="flex-1 min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-xs font-bold text-slate-800" placeholder="Resource title" />
             <button onclick="removeTVResource(${index})" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 font-bold">×</button>
@@ -3428,10 +3441,12 @@
           <div class="grid grid-cols-2 gap-2">
             <select onchange="updateTVResource(${index},'category',this.value)" class="rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800">
               <option value="SM Audio" ${item.category==='SM Audio'?'selected':''}>SM Audio</option>
-              <option value="Videos" ${item.category==='Videos'?'selected':''}>Videos</option>
-              <option value="Reading" ${item.category==='Reading'?'selected':''}>Reading</option>
-              <option value="Meetings" ${item.category==='Meetings'?'selected':''}>Meetings</option>
-              <option value="Other" ${item.category==='Other'?'selected':''}>Other</option>
+              <option value="Prospecting & Stories" ${item.category==='Prospecting & Stories'?'selected':''}>Prospecting & Stories</option>
+              <option value="Partner Building" ${item.category==='Partner Building'?'selected':''}>Partner Building</option>
+              <option value="Personal Growth" ${item.category==='Personal Growth'?'selected':''}>Personal Growth</option>
+              <option value="PV & Productivity" ${item.category==='PV & Productivity'?'selected':''}>PV & Productivity</option>
+              <option value="Product & Retail" ${item.category==='Product & Retail'?'selected':''}>Product & Retail</option>
+              <option value="Business & Leadership" ${item.category==='Business & Leadership'?'selected':''}>Business & Leadership</option>
             </select>
             <select onchange="updateTVResource(${index},'type',this.value)" class="rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800">
               <option value="audio" ${item.type==='audio'?'selected':''}>Audio</option>
@@ -3439,6 +3454,12 @@
               <option value="link" ${item.type==='link'?'selected':''}>Reading / Link</option>
             </select>
           </div>
+          <input value="${escapeHtml(item.speaker || '')}" onchange="updateTVResource(${index},'speaker',this.value)" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800" placeholder="Speaker / presenter (optional)" />
+          <select onchange="updateTVResource(${index},'audience',this.value)" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800">
+            <option value="All" ${!item.audience || item.audience==='All'?'selected':''}>For everyone</option>
+            <option value="Prospects" ${item.audience==='Prospects'?'selected':''}>For prospects</option>
+            <option value="IBOs" ${item.audience==='IBOs'?'selected':''}>For IBOs</option>
+          </select>
           <input value="${escapeHtml(item.url || '')}" onchange="updateTVResource(${index},'url',this.value)" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-[10px] text-slate-800" placeholder="Paste link (optional if uploading)" />
           <div class="flex items-center justify-between gap-2">
             <label class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 text-emerald-900 px-3 py-2 text-[10px] font-extrabold cursor-pointer">
@@ -3449,12 +3470,26 @@
           </div>
           <div class="text-[9px] text-slate-400">Add a title and either a link or an uploaded file.</div>
         </div>
-      `).join('') || '<div class="rounded-xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">No resources yet. Tap + Add resource.</div>';
+      `).join('') || '<div class="rounded-xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">No resources yet. Tap + Add resource.</div></div>`;
+      filterTVAdminResources(searchValue);
     }
+
+    window.filterTVAdminResources = (query) => {
+      const q = String(query||'').toLowerCase().trim();
+      const cards = [...document.querySelectorAll('#tv-admin-cards [data-tv-admin-item]')];
+      let visible = 0;
+      cards.forEach(card => {
+        const show = !q || card.dataset.title.includes(q) || card.dataset.category.toLowerCase().includes(q);
+        card.classList.toggle('hidden',!show);
+        if (show) visible++;
+      });
+      const count = document.getElementById('tv-admin-count');
+      if (count) count.textContent = q ? `${visible} of ${draftTvLibrary.length} resources` : `${draftTvLibrary.length} resources`;
+    };
 
     window.addTVResource = () => {
       if (!isAdminUser()) return;
-      draftTvLibrary.push({ id:'tv_' + Date.now(), title:'New resource', category:'SM Audio', type:'audio', url:'', fileName:'', storagePath:'' });
+      draftTvLibrary.push({ id:'tv_' + Date.now(), title:'New resource', speaker:'', audience:'All', category:'Personal Growth', type:'video', url:'', fileName:'', storagePath:'', minWatchSeconds:600 });
       renderTVAdminEditor();
     };
     window.updateTVResource = (index, field, value) => {
@@ -3602,11 +3637,14 @@
         `Healthy competition, better habits. Your next milestone is within reach. 🏁`
       ];
       const nudge = words[new Date().getDate()%words.length];
-      const raceText = mine > 0
-        ? ` You're #${mine+1}; ${gap} XP behind the leader.`
-        : ' Keep your lead moving.';
+      const ahead = mine > 0 ? Number(state.teamUsers.find(member => member.uid === ranked[mine-1]?.uid)?.totalXP || ranked[mine-1]?.totalXP || 0) : 0;
+      const catchUp = mine > 0 ? ` ${Math.max(0,ahead-myXP)} XP to catch the rider ahead.` : ' You are leading the race!';
       const nextText = vehicle.next ? ` ${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}.` : ' Top vehicle stage reached!';
-      el.textContent = nudge + raceText + nextText;
+      const level = getChampionLevel(state.profile);
+      const levelText = level.next
+        ? ` Next level: ${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days.`
+        : ' All Champion levels unlocked!';
+      el.textContent = nudge + catchUp + nextText + levelText;
     }
     function renderTVCategoryButtons() {
       const bar = document.getElementById('tv-filter-bar');
