@@ -6,27 +6,22 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
+      return signedIn()
+        && request.auth.token.email == 'tusharraut@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
-    // Team profiles: all signed-in members can view the leaderboard,
-    // but each member can create/update only their own profile.
+    // Shared leaderboard profiles: all signed-in members can view the leaderboard.
+    // Members can only modify their own profile; the administrator can manage all.
     match /artifacts/{appId}/public/data/eagle_users/{userId} {
       allow read: if signedIn();
-
-      allow create, update: if signedIn()
+      allow create, update: if isAdmin() || (
+        signedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly([
-          'uid',
-          'name',
-          'avatar',
-          'todayXP',
-          'totalXP',
-          'streak',
-          'todayDate',
-          'completedTasks',
-          'dailyNote'
+          'uid','name','avatar','todayXP','totalXP','streak',
+          'todayDate','completedTasks','dailyNote'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80
@@ -40,14 +35,25 @@ service cloud.firestore {
         && request.resource.data.todayDate is string
         && request.resource.data.completedTasks is map
         && request.resource.data.dailyNote is string
-        && request.resource.data.dailyNote.size() <= 200;
-
-      allow delete: if false;
+        && request.resource.data.dailyNote.size() <= 200
+      );
+      allow delete: if isAdmin();
     }
 
-    // Mission configuration can be viewed by the team.
-    // Only an account with the Firebase custom claim { admin: true }
-    // can publish changes to the shared task list.
+    // Private email metadata: readable by the account owner and administrator only.
+    match /artifacts/{appId}/private_user_meta/{userId} {
+      allow read, write: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // A removed member can read only their own block marker so the app can sign them out.
+    match /artifacts/{appId}/public/data/blocked_users/{userId} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == userId);
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Shared mission configuration is editable only by the administrator email.
     match /artifacts/{appId}/public/data/eagle_config/{configId} {
       allow read: if signedIn();
       allow write: if isAdmin();
