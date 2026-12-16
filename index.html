@@ -1993,6 +1993,7 @@
       { id: 'message', title: 'Messages', xp: 10, countLabel: '10', emoji: '💬', img: 'https://images.unsplash.com/photo-1577563908411-5077b6dc7624?auto=format&fit=crop&w=400&q=75', options: [
         { id:'message_default', label:'Open Message Link', type:'link', url:'', schedule:'all' }
       ] },
+      { id:'calls', title:'Calls', xp:0, countLabel:'', emoji:'📞', img:'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=400&q=75', quantityEnabled:true, quantityTarget:1, xpMode:'per_unit', xpPerUnit:10, unitLabel:'call', unitLabelPlural:'calls', entryLabel:'Total calls made today', options:[] },
       { id: 'sm_audio_1', title: 'SM Audio', xp: 0, countLabel: '', emoji: '🎧', img: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=400&q=75', options: [] }
     ];
 
@@ -2170,6 +2171,7 @@
       tvFilter: 'All',
       tvTypeFilter: 'All',
       tvCollectionFilter: 'all',
+      tvSubcategoryFilter: 'All',
       tvRecommendedId: null,
       tvLuckyItemId: null,
       unsubTvLibrary: null,
@@ -2991,34 +2993,47 @@
       posting:   { title:'Posting', countLabel:'4', xp:4 },
       reading:   { title:'Reading', countLabel:'5 min', xp:5 },
       drberg:    { title:'Dr Berg', countLabel:'', xp:0 },
-      contacts:  { title:'Add Contacts', countLabel:'2', xp:20, quantityTarget:2, xpPerUnit:10, entryLabel:'New contacts added today' },
-      message:   { title:'Messages', countLabel:'10', xp:10, quantityTarget:10, xpPerUnit:1, entryLabel:'New messages sent today' },
+      contacts:  { title:'Add Contacts', countLabel:'2', xp:20, quantityEnabled:true, quantityTarget:2, xpMode:'per_unit', xpPerUnit:10, unitLabel:'contact', unitLabelPlural:'contacts', entryLabel:'New contacts added today' },
+      message:   { title:'Messages', countLabel:'10', xp:10, quantityEnabled:true, quantityTarget:10, xpMode:'per_unit', xpPerUnit:1, unitLabel:'message', unitLabelPlural:'messages', entryLabel:'New messages sent today' },
       sm_audio_1:{ title:'SM Audio', countLabel:'', xp:0 }
     };
 
     function applyMissionDisplaySettings(items) {
       return (items || []).map(task => {
-        const fixed = MISSION_DISPLAY_SETTINGS[task.id];
-        return fixed ? { ...task, ...fixed } : task;
+        const fallback = MISSION_DISPLAY_SETTINGS[task.id];
+        return fallback ? { ...fallback, ...task } : task;
       });
     }
 
-    function getQuantityMissionProgress(taskId, profile = state.profile) {
-      const settings = MISSION_DISPLAY_SETTINGS[taskId];
-      if (!settings?.quantityTarget || !settings?.xpPerUnit) return null;
-      const count = Math.max(0, Math.floor(Number(profile?.dailyMissionCounts?.[taskId] || 0)));
-      const target = Number(settings.quantityTarget);
-      return {
-        count,
-        target,
-        earnedXP: count * Number(settings.xpPerUnit),
-        targetXP: target * Number(settings.xpPerUnit),
-        complete: count >= target,
-        settings
-      };
+    function getQuantityMissionSettings(taskId) {
+      const task = (state.tasks || []).find(item => item.id === taskId);
+      const fallback = MISSION_DISPLAY_SETTINGS[taskId] || {};
+      if (!task && !fallback.quantityTarget) return null;
+      const enabled = task ? (task.quantityEnabled === true || (task.quantityEnabled == null && Number(task.quantityTarget || fallback.quantityTarget || 0) > 0)) : Number(fallback.quantityTarget || 0) > 0;
+      if (!enabled) return null;
+      const quantityTarget = Math.max(1,Math.floor(Number(task?.quantityTarget ?? fallback.quantityTarget ?? 1) || 1));
+      const xpMode = (task?.xpMode || fallback.xpMode || 'per_unit') === 'flat' ? 'flat' : 'per_unit';
+      const xpPerUnit = Math.max(0,Number(task?.xpPerUnit ?? fallback.xpPerUnit ?? 0));
+      const flatXP = Math.max(0,Number(task?.xp ?? fallback.xp ?? 0));
+      const unitLabel = String(task?.unitLabel || fallback.unitLabel || 'unit').trim();
+      return { ...fallback, ...task, title:task?.title || fallback.title || 'Mission', quantityTarget, xpMode, xpPerUnit, xp:flatXP, unitLabel, unitLabelPlural:String(task?.unitLabelPlural || fallback.unitLabelPlural || unitLabel + 's').trim(), entryLabel:String(task?.entryLabel || fallback.entryLabel || ('Total ' + (task?.title || 'items') + ' completed today')) };
     }
 
-    function ensureTodayMissionState() {
+    function getQuantityEarnedXP(count, settings) {
+      const amount = Math.max(0,Math.floor(Number(count || 0)));
+      if (!settings) return 0;
+      return settings.xpMode === 'flat' ? (amount >= settings.quantityTarget ? Number(settings.xp || 0) : 0) : amount * Number(settings.xpPerUnit || 0);
+    }
+
+    function getQuantityMissionProgress(taskId, profile = state.profile) {
+      const settings = getQuantityMissionSettings(taskId);
+      if (!settings) return null;
+      const count = Math.max(0,Math.floor(Number(profile?.dailyMissionCounts?.[taskId] || 0)));
+      const target = Number(settings.quantityTarget);
+      return { count, target, earnedXP:getQuantityEarnedXP(count,settings), targetXP:getQuantityEarnedXP(target,settings), complete:count >= target, settings };
+    }
+
+        function ensureTodayMissionState() {
       const today = getTodayKey();
       if (state.profile.todayDate !== today) {
         state.profile.todayDate = today;
@@ -3063,6 +3078,7 @@
     function getMissionTileXPLabel(task) {
       if (task.id === 'sm_audio_1' || task.id === 'drberg') return '1 XP / min';
       const progress = getQuantityMissionProgress(task.id);
+      if (progress?.settings?.xpMode === 'per_unit' && !['contacts','message'].includes(task.id)) return Number(progress.settings.xpPerUnit || 0) + ' XP / ' + progress.settings.unitLabel;
       return progress ? '+' + progress.earnedXP + ' XP' : '+' + Number(task.xp || 0) + ' XP';
     }
 
@@ -3073,7 +3089,7 @@
 
     function getMissionDisplayTitle(task) {
       if (task.id === 'meetaudio') return isAssociationDay() ? 'Association Meeting' : 'Meeting';
-      return MISSION_DISPLAY_SETTINGS[task.id]?.title || task.title;
+      return task.title || MISSION_DISPLAY_SETTINGS[task.id]?.title || 'Mission';
     }
 
     function getTaskOptions(task) {
@@ -3362,7 +3378,7 @@
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
 
-      if (MISSION_DISPLAY_SETTINGS[taskId]?.quantityTarget) {
+      if (getQuantityMissionProgress(taskId)) {
         window.openQuantityMissionModal(taskId);
         return;
       }
@@ -3385,6 +3401,19 @@
         const search = document.getElementById('tv-search-input');
         if (search) search.value = '';
         renderTVLibrary();
+        window.switchTab('tv');
+        return;
+      }
+
+      if (task.redirectTarget === 'tv') {
+        state.tvCollectionFilter = ['all','audio','video','drberg'].includes(task.redirectCollection) ? task.redirectCollection : 'all';
+        state.tvFilter = String(task.redirectCategory || 'All');
+        state.tvSubcategoryFilter = String(task.redirectSubcategory || 'All');
+        state.tvSearchQuery = '';
+        const searchInput = document.getElementById('tv-search-input');
+        if (searchInput) searchInput.value = '';
+        renderTVLibrary();
+        document.getElementById('modal-task-options')?.classList.add('hidden');
         window.switchTab('tv');
         return;
       }
@@ -3412,16 +3441,16 @@
     let activeQuantityMissionId = null;
 
     window.openQuantityMissionModal = (taskId) => {
-      const settings = MISSION_DISPLAY_SETTINGS[taskId];
-      if (!settings?.quantityTarget) return;
+      const settings = getQuantityMissionSettings(taskId);
+      if (!settings) return;
       ensureTodayMissionState();
       activeQuantityMissionId = taskId;
       const progress = getQuantityMissionProgress(taskId);
       document.getElementById('quantity-mission-title').textContent = settings.title;
-      document.getElementById('quantity-mission-subtitle').textContent = 'Goal: ' + settings.quantityTarget + ' · Earn ' + settings.xpPerUnit + ' XP for every ' + (taskId === 'contacts' ? 'new contact added' : 'new message sent') + '.';
+      document.getElementById('quantity-mission-subtitle').textContent = 'Goal: ' + settings.quantityTarget + ' ' + settings.unitLabelPlural + (settings.xpMode === 'per_unit' ? ' · Earn ' + settings.xpPerUnit + ' XP per ' + settings.unitLabel + '.' : ' · Earn ' + settings.xp + ' XP total when you reach the goal.');
       document.getElementById('quantity-mission-input-label').textContent = settings.entryLabel;
       document.getElementById('quantity-mission-input').value = String(progress.count);
-      document.getElementById('quantity-mission-help').textContent = 'Enter today’s total (not an extra amount). You earn ' + settings.xpPerUnit + ' XP for every ' + (taskId === 'contacts' ? 'new contact' : 'new message') + ', even above the goal. You can edit the total later; XP adjusts automatically.';
+      document.getElementById('quantity-mission-help').textContent = settings.xpMode === 'per_unit' ? 'Enter today’s total ' + settings.unitLabelPlural + ' (not an extra amount). You earn ' + settings.xpPerUnit + ' XP for every ' + settings.unitLabel + ', even above the goal. You can edit the total later; XP adjusts automatically.' : 'Enter today’s total ' + settings.unitLabelPlural + '. You earn ' + settings.xp + ' XP once when you reach ' + settings.quantityTarget + ' ' + settings.unitLabelPlural + '. You can edit the total later; XP adjusts automatically.';
       previewQuantityMissionCount();
       document.getElementById('modal-quantity-mission').classList.remove('hidden');
       document.getElementById('quantity-mission-input').focus();
@@ -3434,89 +3463,68 @@
 
     window.previewQuantityMissionCount = () => {
       const taskId = activeQuantityMissionId;
-      const settings = MISSION_DISPLAY_SETTINGS[taskId];
+      const settings = getQuantityMissionSettings(taskId);
       const input = document.getElementById('quantity-mission-input');
       const reward = document.getElementById('quantity-mission-reward');
       if (!settings || !input || !reward) return;
-      const count = Math.max(0, Math.floor(Number(input.value || 0)));
-      const earned = count * settings.xpPerUnit;
-      reward.textContent = '+' + earned + ' XP earned · ' + count + '/' + settings.quantityTarget + ' target';
+      const count = Math.max(0,Math.floor(Number(input.value || 0)));
+      const earned = getQuantityEarnedXP(count,settings);
+      reward.textContent = '+' + earned + ' XP earned · ' + count + '/' + settings.quantityTarget + ' ' + settings.unitLabelPlural;
     };
 
     window.saveQuantityMissionCount = async () => {
       const taskId = activeQuantityMissionId;
-      const settings = MISSION_DISPLAY_SETTINGS[taskId];
+      const settings = getQuantityMissionSettings(taskId);
       const input = document.getElementById('quantity-mission-input');
       if (!settings || !input) return;
       const raw = String(input.value ?? '').trim();
       const count = Number(raw);
-      if (!raw || !Number.isInteger(count) || count < 0 || count > 100000) {
-        showToast('Enter a valid whole number (0 or more).', '⚠️');
-        input.focus();
-        return;
-      }
-
+      if (!raw || !Number.isInteger(count) || count < 0 || count > 100000) { showToast('Enter a valid whole number (0 or more).','⚠️'); input.focus(); return; }
       ensureTodayMissionState();
       const previousBadge = getChampionLevel().achieved;
-      const previousCount = Math.max(0, Math.floor(Number(state.profile.dailyMissionCounts?.[taskId] || 0)));
-      const previousXP = previousCount * settings.xpPerUnit;
-      const nextXP = count * settings.xpPerUnit;
+      const previousCount = Math.max(0,Math.floor(Number(state.profile.dailyMissionCounts?.[taskId] || 0)));
+      const previousXP = getQuantityEarnedXP(previousCount,settings);
+      const nextXP = getQuantityEarnedXP(count,settings);
       const xpDelta = nextXP - previousXP;
-
       state.profile.dailyMissionCounts = state.profile.dailyMissionCounts || {};
       state.profile.dailyMissionCounts[taskId] = count;
-      state.profile.todayXP = Math.max(0, Number(state.profile.todayXP || 0) + xpDelta);
-      state.profile.totalXP = Math.max(0, Number(state.profile.totalXP || 0) + xpDelta);
-
-      // The contact count also contributes to the 15-day challenge's contacts total.
+      state.profile.todayXP = Math.max(0,Number(state.profile.todayXP || 0) + xpDelta);
+      state.profile.totalXP = Math.max(0,Number(state.profile.totalXP || 0) + xpDelta);
       if (taskId === 'contacts') {
         const cycleId = getConsistencyCycleId();
         const startDate = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
         const endDate = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
         const today = getTodayKey();
-        // Only contacts added during the active challenge count toward its badge.
         if (today >= startDate && today <= endDate) {
           const alreadyCountedThisCycle = state.profile.contactsCountedCycleId === cycleId;
           const contactDelta = alreadyCountedThisCycle ? count - previousCount : count;
-          state.profile.newContacts = Math.max(0, Number(state.profile.newContacts || 0) + contactDelta);
+          state.profile.newContacts = Math.max(0,Number(state.profile.newContacts || 0) + contactDelta);
           state.profile.contactsCountedCycleId = cycleId;
         }
       }
-       if (taskId === 'message') {
-         const cycleId = getConsistencyCycleId();
-         const startDate = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
-         const endDate = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
-         const today = getTodayKey();
-         if (today >= startDate && today <= endDate) {
-           const alreadyCountedThisCycle = state.profile.messagesCountedCycleId === cycleId;
-           const messageDelta = alreadyCountedThisCycle ? count - previousCount : count;
-           state.profile.challengeMessages = Math.max(0,Number(state.profile.challengeMessages || 0) + messageDelta);
-           state.profile.messagesCountedCycleId = cycleId;
-         }
-       }
-
+      if (taskId === 'message') {
+        const cycleId = getConsistencyCycleId();
+        const startDate = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
+        const endDate = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
+        const today = getTodayKey();
+        if (today >= startDate && today <= endDate) {
+          const alreadyCountedThisCycle = state.profile.messagesCountedCycleId === cycleId;
+          const messageDelta = alreadyCountedThisCycle ? count - previousCount : count;
+          state.profile.challengeMessages = Math.max(0,Number(state.profile.challengeMessages || 0) + messageDelta);
+          state.profile.messagesCountedCycleId = cycleId;
+        }
+      }
       state.profile.completedTasks = state.profile.completedTasks || {};
-      if (count >= settings.quantityTarget) state.profile.completedTasks[taskId] = true;
-      else delete state.profile.completedTasks[taskId];
-
-      refreshDailyMissionActivity();
-      saveLocalProfileCache();
-      renderAll();
-      closeQuantityMissionModal();
+      if (count >= settings.quantityTarget) state.profile.completedTasks[taskId] = true; else delete state.profile.completedTasks[taskId];
+      refreshDailyMissionActivity(); saveLocalProfileCache(); renderAll(); closeQuantityMissionModal();
       const saved = await syncUserProfile();
-      const xpToast = xpDelta > 0
-        ? '+' + xpDelta + ' XP added'
-        : xpDelta < 0
-          ? Math.abs(xpDelta) + ' XP adjusted'
-          : 'No XP change';
-      if (!saved) showToast('Count saved on this device. Cloud sync will retry.', '☁️');
-      else showToast('Progress saved · ' + xpToast, '✅');
-
+      const xpToast = xpDelta > 0 ? '+' + xpDelta + ' XP added' : xpDelta < 0 ? Math.abs(xpDelta) + ' XP adjusted' : 'No XP change';
+      if (!saved) showToast('Count saved on this device. Cloud sync will retry.','☁️'); else showToast('Progress saved · ' + xpToast,'✅');
       const newBadge = getChampionLevel().achieved;
-      if (newBadge > previousBadge) showToast(CHAMPION_LEVELS[newBadge].name + ' unlocked!', '🏆');
+      if (newBadge > previousBadge) showToast(CHAMPION_LEVELS[newBadge].name + ' unlocked!','🏆');
     };
 
-    window.openTaskOptions = (taskId) => {
+        window.openTaskOptions = (taskId) => {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
       selectedTaskId = taskId;
@@ -3917,7 +3925,7 @@
     window.toggleTask = async (taskId, ev) => {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
-      if (MISSION_DISPLAY_SETTINGS[taskId]?.quantityTarget) {
+      if (getQuantityMissionProgress(taskId)) {
         window.openQuantityMissionModal(taskId);
         return;
       }
@@ -5607,6 +5615,7 @@
     window.setTVCollection = (collection) => {
       state.tvCollectionFilter = ['all','audio','video','drberg'].includes(collection) ? collection : 'all';
       state.tvFilter = 'All';
+      state.tvSubcategoryFilter = 'All';
       state.tvSearchQuery = '';
       const search = document.getElementById('tv-search-input');
       if (search) search.value = '';
@@ -5633,6 +5642,7 @@
 
     window.setTVFilter = (category) => {
       state.tvFilter = category;
+      state.tvSubcategoryFilter = 'All';
       renderTVLibrary();
     };
     window.toggleTVSearch = () => {
@@ -5730,8 +5740,9 @@
       const items = collectionItems.filter(item => {
         const topic = state.tvCollectionFilter === 'drberg' ? (item.subcategory || item.category) : item.category;
         const matchesCategory = state.tvFilter === 'All' || topic === state.tvFilter;
+        const matchesSubcategory = !state.tvSubcategoryFilter || state.tvSubcategoryFilter === 'All' || String(item.subcategory || '') === state.tvSubcategoryFilter;
         const searchable = [item.title,item.speaker,item.audience,item.category,item.subcategory,item.source].filter(Boolean).join(' ').toLowerCase();
-        return matchesCategory && (!query || searchable.includes(query));
+        return matchesCategory && matchesSubcategory && (!query || searchable.includes(query));
       });
       if (!items.length) {
         if (state.tvLoading) {
