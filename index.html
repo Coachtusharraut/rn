@@ -1508,26 +1508,17 @@
       const grid = document.getElementById('mission-grid');
       grid.innerHTML = state.tasks.map(t => {
         const done = !!state.profile.completedTasks[t.id];
+        const hasLinks = getTaskOptions(t).some(option => option.url);
+        const title = getMissionDisplayTitle(t);
         return `
-          <div onclick="toggleTask('${t.id}', event)"
-               class="relative h-[106px] rounded-2xl overflow-hidden cursor-pointer border ${done ? 'border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.45)] task-pop' : 'border-gold-500/25'} active:scale-95 transition select-none">
-            <img src="${t.img}" onerror="this.src='https://placehold.co/200x200/0F1A30/F5A623?text=${encodeURIComponent(t.title)}'"
-                 alt="${t.title}" class="w-full h-full object-cover ${done ? 'brightness-90' : 'brightness-75'}" />
+          <div onclick="handleMissionTap('${t.id}', event)" class="relative h-[106px] rounded-2xl overflow-hidden cursor-pointer border ${done ? 'border-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.45)] task-pop' : 'border-gold-500/25'} active:scale-95 transition select-none">
+            <img src="${escapeHtml(t.img || '')}" onerror="this.src='https://placehold.co/200x200/0F1A30/F5A623?text=Mission'" alt="${escapeHtml(title)}" class="w-full h-full object-cover ${done ? 'brightness-90' : 'brightness-75'}" />
             <div class="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/35 to-transparent"></div>
-
-            <!-- Top-Right Checkbox -->
-            <div class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center ${done ? 'bg-emerald-500 text-white shadow' : 'bg-navy-950/60 border border-white/60'}">
-              ${done ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
-            </div>
-
-            <!-- Bottom Label & XP Pill -->
+            <div class="absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center ${done ? 'bg-emerald-500 text-white shadow' : 'bg-navy-950/60 border border-white/60'}">${done ? '✓' : ''}</div>
             <div class="absolute bottom-1 left-1 right-1 flex flex-col items-center">
-              <div class="text-[10px] font-bold text-white leading-tight truncate w-full text-center drop-shadow">
-                <span>${t.emoji}</span> ${t.title}
-              </div>
-              <div class="mt-0.5 px-2 py-[1px] rounded-full gold-gradient text-navy-950 text-[10px] font-black leading-tight shadow">
-                +${t.xp}
-              </div>
+              <div class="text-[10px] font-bold text-white leading-tight truncate w-full text-center drop-shadow"><span>${escapeHtml(t.emoji || '')}</span> ${escapeHtml(title)}</div>
+              ${hasLinks ? '<div class="text-[8px] font-semibold text-amber-100/95">Tap for options ↗</div>' : ''}
+              <div class="mt-0.5 px-2 py-[1px] rounded-full gold-gradient text-navy-950 text-[10px] font-black leading-tight shadow">+${Number(t.xp || 0)} XP</div>
             </div>
           </div>
         `;
@@ -1539,15 +1530,13 @@
       el.innerHTML = state.tasks.map(t => {
         const done = !!state.profile.completedTasks[t.id];
         return `
-          <div onclick="toggleTask('${t.id}', event)" class="glass-card rounded-xl p-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
-            <img src="${t.img}" onerror="this.src='https://placehold.co/80x80/0F1A30/F5A623?text=🦅'" class="w-10 h-10 rounded-lg object-cover border border-white/10" alt="" />
+          <div onclick="handleMissionTap('${t.id}', event)" class="glass-card rounded-xl p-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
+            <img src="${escapeHtml(t.img || '')}" onerror="this.src='https://placehold.co/80x80/0F1A30/F5A623?text=Mission'" class="w-10 h-10 rounded-lg object-cover border border-white/10" alt="" />
             <div class="flex-1 min-w-0">
-              <div class="text-xs font-extrabold text-white truncate">${t.emoji} ${t.title}</div>
-              <div class="text-[10px] font-bold text-gold-300">+${t.xp} XP</div>
+              <div class="text-xs font-extrabold text-white truncate">${escapeHtml(t.emoji || '')} ${escapeHtml(getMissionDisplayTitle(t))}</div>
+              <div class="text-[10px] font-bold text-gold-300">+${Number(t.xp || 0)} XP ${getTaskOptions(t).some(option => option.url) ? '· Open resources' : ''}</div>
             </div>
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center ${done ? 'bg-emerald-500 text-white' : 'bg-navy-950 border border-white/30'}">
-              ${done ? '✓' : ''}
-            </div>
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center ${done ? 'bg-emerald-500 text-white' : 'bg-navy-950 border border-white/30'}">${done ? '✓' : '›'}</div>
           </div>
         `;
       }).join('');
@@ -1712,16 +1701,19 @@
     window.switchAdminSection = (section) => {
       if (!isAdminUser()) return;
       const tasks = section === 'tasks';
+      const members = section === 'members';
       document.getElementById('admin-tasks-panel').classList.toggle('hidden', !tasks);
-      document.getElementById('admin-members-panel').classList.toggle('hidden', tasks);
+      document.getElementById('admin-members-panel').classList.toggle('hidden', !members);
+      document.getElementById('admin-audio-panel').classList.toggle('hidden', section !== 'audio');
       document.getElementById('admin-task-actions').classList.toggle('hidden', !tasks);
-      document.getElementById('admin-tab-tasks').className = tasks
-        ? 'py-2 rounded-lg gold-gradient text-navy-950 text-xs font-extrabold'
-        : 'py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-bold';
-      document.getElementById('admin-tab-members').className = !tasks
-        ? 'py-2 rounded-lg gold-gradient text-navy-950 text-xs font-extrabold'
-        : 'py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-bold';
-      if (!tasks) renderAdminMembers();
+      ['tasks','members','audio'].forEach(key => {
+        const btn = document.getElementById('admin-tab-' + key);
+        btn.className = key === section
+          ? 'py-2 px-1 rounded-lg gold-gradient text-navy-950 text-[10px] font-extrabold'
+          : 'py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold';
+      });
+      if (members) renderAdminMembers();
+      if (section === 'audio') renderSMAudioPreview();
     };
 
     function renderAdminMembers() {
@@ -1788,21 +1780,61 @@
     };
 
     function renderAdminEditor() {
-      document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((t, i) => `
-        <div class="bg-navy-950/80 border border-white/10 rounded-xl p-2 space-y-1.5">
-          <div class="flex items-center gap-1.5">
-            <input value="${t.emoji}" onchange="updateDraftTask(${i}, 'emoji', this.value)" class="w-9 text-center py-1 rounded-lg bg-navy-900 border border-white/10 text-xs text-white" aria-label="Mission emoji" />
-            <input value="${t.title}" onchange="updateDraftTask(${i}, 'title', this.value)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-navy-900 border border-white/10 text-xs font-bold text-white" placeholder="Task name" aria-label="Mission title" />
-            <input type="number" min="0" value="${t.xp}" onchange="updateDraftTask(${i}, 'xp', Math.max(0, Number(this.value)))" class="w-12 text-center py-1 rounded-lg bg-navy-900 border border-gold-500/30 text-xs font-bold text-gold-300" aria-label="XP points" />
-            <button onclick="removeDraftTask(${i})" class="w-7 h-7 shrink-0 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold" aria-label="Remove mission">✕</button>
-          </div>
-          <input value="${t.img || ''}" onchange="updateDraftTask(${i}, 'img', this.value)" class="w-full px-2 py-1.5 rounded-lg bg-navy-900 border border-white/10 text-[10px] text-slate-200" placeholder="Mission image URL" aria-label="Mission image URL" />
-        </div>
-      `).join('');
+      document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((t, i) => {
+        const options = Array.isArray(t.options) ? t.options : [];
+        return `
+          <div class="bg-navy-950/80 border border-white/10 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center gap-1.5">
+              <input value="${escapeHtml(t.emoji || '⭐')}" onchange="updateDraftTask(${i}, 'emoji', this.value)" class="w-9 text-center py-1 rounded-lg bg-navy-900 border border-white/10 text-xs text-white" aria-label="Mission emoji" />
+              <input value="${escapeHtml(t.title || '')}" onchange="updateDraftTask(${i}, 'title', this.value)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-navy-900 border border-white/10 text-xs font-bold text-white" placeholder="Task name" aria-label="Mission title" />
+              <input type="number" min="0" value="${Number(t.xp || 0)}" onchange="updateDraftTask(${i}, 'xp', Math.max(0, Number(this.value)))" class="w-12 text-center py-1 rounded-lg bg-navy-900 border border-gold-500/30 text-xs font-bold text-gold-300" aria-label="XP points" />
+              <button onclick="removeDraftTask(${i})" class="w-7 h-7 shrink-0 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold" aria-label="Remove mission">✕</button>
+            </div>
+            <input value="${escapeHtml(t.img || '')}" onchange="updateDraftTask(${i}, 'img', this.value)" class="w-full px-2 py-1.5 rounded-lg bg-navy-900 border border-white/10 text-[10px] text-slate-200" placeholder="Mission image URL" aria-label="Mission image URL" />
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold text-gold-300">ACTIVITY LINKS · ${options.length}</span>
+              <button onclick="addMissionOption(${i})" class="px-2 py-1 rounded-lg bg-gold-500/15 border border-gold-400/30 text-gold-300 text-[10px] font-bold">+ Add option</button>
+            </div>
+            ${options.map((o, oi) => `
+              <div class="rounded-lg bg-navy-900/80 border border-white/10 p-2 space-y-1.5">
+                <div class="flex gap-1.5">
+                  <input value="${escapeHtml(o.label || '')}" onchange="updateMissionOption(${i},${oi},'label',this.value)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-white" placeholder="Button label (Cardio / Yoga / Book)" />
+                  <select onchange="updateMissionOption(${i},${oi},'type',this.value)" class="w-[84px] px-1 py-1 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-white">
+                    <option value="video" ${o.type==='video'?'selected':''}>Video</option>
+                    <option value="audio" ${o.type==='audio'?'selected':''}>Audio</option>
+                    <option value="link" ${o.type==='link'?'selected':''}>Read / Link</option>
+                  </select>
+                  <button onclick="removeMissionOption(${i},${oi})" class="w-7 rounded-lg bg-rose-500/15 text-rose-300 text-xs">✕</button>
+                </div>
+                <input value="${escapeHtml(o.url || '')}" onchange="updateMissionOption(${i},${oi},'url',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-white" placeholder="Paste video / audio / book URL (https://…)" />
+                <select onchange="updateMissionOption(${i},${oi},'schedule',this.value)" class="w-full px-2 py-1 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-slate-200">
+                  <option value="all" ${(o.schedule||'all')==='all'?'selected':''}>Show every day</option>
+                  <option value="association" ${o.schedule==='association'?'selected':''}>Association days (Mon, Tue, Thu, Sun)</option>
+                  <option value="other" ${o.schedule==='other'?'selected':''}>Other days</option>
+                </select>
+              </div>
+            `).join('')}
+          </div>`;
+      }).join('');
     }
 
-    window.updateDraftTask = (idx, field, val) => { if (isAdminUser()) draftTasks[idx][field] = val; };
-    window.removeDraftTask = (idx) => { if (!isAdminUser()) return; draftTasks.splice(idx, 1); renderAdminEditor(); };
+    window.addMissionOption = (taskIdx) => {
+      if (!isAdminUser()) return;
+      const task = draftTasks[taskIdx];
+      task.options = Array.isArray(task.options) ? task.options : [];
+      task.options.push({ id:'option_' + Date.now(), label:'New option', type:'video', url:'', schedule:'all' });
+      renderAdminEditor();
+    };
+    window.updateMissionOption = (taskIdx, optionIdx, field, value) => {
+      if (!isAdminUser() || !draftTasks[taskIdx]?.options?.[optionIdx]) return;
+      draftTasks[taskIdx].options[optionIdx][field] = value;
+    };
+    window.removeMissionOption = (taskIdx, optionIdx) => {
+      if (!isAdminUser()) return;
+      draftTasks[taskIdx]?.options?.splice(optionIdx,1);
+      renderAdminEditor();
+    };
+
     window.addAdminTaskRow = () => {
       if (!isAdminUser()) return;
       draftTasks.push({
@@ -1810,9 +1842,113 @@
         title: 'New Task',
         xp: 5,
         emoji: '⭐',
-        img: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=400&q=75'
+        img: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=400&q=75',
+        options: []
       });
       renderAdminEditor();
+    };
+
+    function normalizeSheetDate(value) {
+      const raw = String(value || '').trim();
+      if (!raw) return getTodayKey();
+      let match = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if (match) return `${match[1]}-${match[2].padStart(2,'0')}-${match[3].padStart(2,'0')}`;
+      match = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+      if (match) return `${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}`;
+      const parsed = new Date(raw);
+      if (!isNaN(parsed)) return `${parsed.getFullYear()}-${String(parsed.getMonth()+1).padStart(2,'0')}-${String(parsed.getDate()).padStart(2,'0')}`;
+      return '';
+    }
+
+    window.downloadSMAudioTemplate = () => {
+      const today = getTodayKey();
+      const csv = 'Date,Title,URL\n' + today + ',SM Audio 1,https://example.com/audio-1.mp3\n' + today + ',SM Audio 2,https://example.com/audio-2.mp3\n' + today + ',SM Audio 3,https://example.com/audio-3.mp3\n';
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'reshapenation-sm-audio-template.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    };
+
+    window.importSMAudioSheet = async (event) => {
+      if (!isAdminUser()) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const status = document.getElementById('sm-audio-import-status');
+      status.textContent = 'Reading spreadsheet…';
+      try {
+        if (!window.XLSX) throw new Error('Spreadsheet reader did not load. Please use CSV format.');
+        const book = window.XLSX.read(await file.arrayBuffer(), {type:'array', cellDates:true});
+        const worksheet = book.Sheets[book.SheetNames[0]];
+        const rows = window.XLSX.utils.sheet_to_json(worksheet, {defval:'', raw:false});
+        const byDate = {};
+        rows.forEach(row => {
+          const normalized = {};
+          Object.keys(row).forEach(key => normalized[String(key).trim().toLowerCase().replace(/[^a-z]/g,'')] = row[key]);
+          const date = normalizeSheetDate(normalized.date || normalized.day || '');
+          const title = String(normalized.title || normalized.name || '').trim();
+          const url = String(normalized.url || normalized.link || normalized.audiolink || '').trim();
+          if (!date || !url || !/^https?:\/\//i.test(url)) return;
+          byDate[date] = byDate[date] || [];
+          if (byDate[date].length < 3) byDate[date].push({
+            id:'sm_' + date.replace(/-/g,'') + '_' + (byDate[date].length + 1),
+            title:title || `SM Audio ${byDate[date].length + 1}`,
+            type:'audio',
+            url
+          });
+        });
+        const dayCount = Object.keys(byDate).length;
+        const rowCount = Object.values(byDate).reduce((sum, items) => sum + items.length, 0);
+        if (!rowCount) throw new Error('No valid rows. Use Date, Title and URL columns with https:// links.');
+        state.pendingSMAudioSchedule = byDate;
+        renderSMAudioPreview();
+        status.textContent = `Read ${rowCount} audio link(s) for ${dayCount} date(s). Tap Save Schedule below.`;
+        document.getElementById('sm-audio-save-btn').classList.remove('hidden');
+      } catch (err) {
+        console.error('SM Audio import error:', err);
+        status.textContent = err.message || 'Could not read this sheet.';
+      } finally {
+        event.target.value = '';
+      }
+    };
+
+    function renderSMAudioPreview() {
+      const preview = document.getElementById('sm-audio-preview');
+      if (!preview) return;
+      const data = state.pendingSMAudioSchedule || state.smAudioSchedule || {};
+      const dates = Object.keys(data).sort();
+      if (!dates.length) {
+        preview.innerHTML = '<div class="text-[10px] text-slate-400">No audio schedule uploaded yet.</div>';
+        return;
+      }
+      preview.innerHTML = dates.slice(0,8).map(date => `
+        <div class="rounded-lg bg-navy-950/70 border border-white/10 p-2">
+          <div class="text-[10px] font-extrabold text-gold-300 mb-1">${date}</div>
+          <div class="space-y-0.5">${(data[date] || []).map((item,index) => `<div class="text-[10px] text-slate-300 truncate">${index+1}. ${escapeHtml(item.title || 'SM Audio')} · ${escapeHtml(item.url)}</div>`).join('')}</div>
+        </div>
+      `).join('');
+    }
+
+    window.saveSMAudioSchedule = async () => {
+      if (!isAdminUser() || !state.pendingSMAudioSchedule || !db) return;
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'sm_audio_schedule'), {
+          itemsByDate: state.pendingSMAudioSchedule,
+          updatedAt: Date.now(),
+          updatedBy: ADMIN_EMAIL
+        });
+        state.smAudioSchedule = state.pendingSMAudioSchedule;
+        state.pendingSMAudioSchedule = null;
+        document.getElementById('sm-audio-import-status').textContent = 'Daily audio schedule saved successfully.';
+        document.getElementById('sm-audio-save-btn').classList.add('hidden');
+        renderSMAudioPreview();
+        renderAll();
+        showToast('SM Audio schedule saved', '🎧');
+      } catch (err) {
+        console.error('SM Audio save error:', err);
+        document.getElementById('sm-audio-import-status').textContent = 'Could not save schedule. Check admin permissions.';
+      }
     };
 
     window.saveAdminTasks = async () => {
