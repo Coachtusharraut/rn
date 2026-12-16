@@ -555,6 +555,15 @@
             <p class="text-[10px] text-slate-400 mt-1">This shortcut is personal to your account.</p>
           </div>
 
+          <!-- Admin-only one-time direct email/password setup -->
+          <div id="admin-password-card" class="hidden w-full text-left mb-3 rounded-xl bg-gold-500/10 border border-gold-400/30 p-3">
+            <div class="text-xs font-extrabold text-gold-300 mb-1">🔐 Enable direct admin login</div>
+            <p id="admin-password-status" class="text-[10px] text-slate-300 mb-2">Sign in with Google once, then set your email/password login here. Your Google login will continue to work.</p>
+            <input id="admin-direct-password" type="password" autocomplete="new-password" minlength="6" placeholder="Choose password (6+ characters)"
+                   class="w-full px-3 py-2 rounded-lg bg-navy-950 border border-gold-400/25 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
+            <button onclick="setAdminDirectPassword()" class="mt-2 w-full py-2 rounded-lg gold-gradient text-navy-950 font-extrabold text-xs">Enable Email + Password Login</button>
+          </div>
+
           <!-- Badges Row -->
           <div class="grid grid-cols-3 gap-2 w-full">
             <div class="bg-navy-950/70 border border-white/10 rounded-xl p-2">
@@ -727,6 +736,8 @@
       signInWithPopup,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
+      EmailAuthProvider,
+      linkWithCredential,
       signInWithCustomToken,
       signInAnonymously,
       signOut
@@ -1511,6 +1522,55 @@
       showToast(value ? 'Your personal message link is saved' : 'Personal link cleared', '💬');
     };
 
+    function renderAdminPasswordSetup() {
+      const card = document.getElementById('admin-password-card');
+      const status = document.getElementById('admin-password-status');
+      if (!card || !status) return;
+      const admin = isAdminUser();
+      const hasPasswordProvider = !!state.user?.providerData?.some(provider => provider.providerId === 'password');
+      card.classList.toggle('hidden', !admin || hasPasswordProvider);
+      if (admin && hasPasswordProvider) {
+        status.textContent = 'Email/password sign-in is already enabled for this administrator account.';
+      }
+    }
+
+    window.setAdminDirectPassword = async () => {
+      const user = auth?.currentUser;
+      const email = String(user?.email || '').trim().toLowerCase();
+      const password = document.getElementById('admin-direct-password')?.value || '';
+      const status = document.getElementById('admin-password-status');
+      if (!user || email !== ADMIN_EMAIL || !user.emailVerified) {
+        if (status) status.textContent = 'Only the verified administrator Google account can enable direct login.';
+        return;
+      }
+      if (user.providerData?.some(provider => provider.providerId === 'password')) {
+        if (status) status.textContent = 'Email/password sign-in is already enabled.';
+        renderAdminPasswordSetup();
+        return;
+      }
+      if (password.length < 6) {
+        if (status) status.textContent = 'Firebase requires a password of at least 6 characters.';
+        return;
+      }
+      try {
+        const credential = EmailAuthProvider.credential(ADMIN_EMAIL, password);
+        const result = await linkWithCredential(user, credential);
+        state.user = result.user;
+        document.getElementById('admin-direct-password').value = '';
+        renderAdminPasswordSetup();
+        showToast('Direct email/password login enabled. Google login still works.', '✅');
+      } catch (err) {
+        console.error('Admin password linking failed:', err);
+        const messages = {
+          'auth/credential-already-in-use': 'This email/password is already linked to another Firebase account. Stop here; do not create a duplicate account.',
+          'auth/email-already-in-use': 'A separate account already uses this email. The accounts need careful linking before direct login can be enabled.',
+          'auth/provider-already-linked': 'Email/password login is already linked to this account.',
+          'auth/weak-password': 'Please choose a password with at least 6 characters.'
+        };
+        if (status) status.textContent = messages[err.code] || (err.message || 'Could not enable direct login. Please try again.');
+      }
+    };
+
     // ---------- Rendering ----------
     function renderAll() {
       const p = state.profile;
@@ -1525,6 +1585,7 @@
       document.getElementById('profile-name-input').value = p.name || '';
       document.getElementById('daily-note-input').value = p.dailyNote || '';
       document.getElementById('profile-message-link').value = p.messageLink || '';
+      renderAdminPasswordSetup();
 
       // Dynamic Eagle Altitude Position (rises from bottom 8% to 52%, right 6% to 22%)
       document.getElementById('home-altitude-pct').textContent = `${pct}%`;
