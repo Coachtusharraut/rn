@@ -704,6 +704,8 @@
       padding:0 10px; border-radius:12px; background:#FFFFFF;
       border:1px solid #DDEBDD; color:#52745C;
     }
+    #tv-search-panel.hidden { display:none !important; }
+    #tv-search-toggle { flex:0 0 36px; }
     .tv-search-wrap input { flex:1; min-width:0; height:35px; outline:none; border:0; background:transparent; color:#254B36; font-size:11px; }
     .tv-search-wrap input::placeholder { color:#98A79C; }
     #tv-search-clear { width:22px; height:22px; border-radius:50%; background:#F1F6EF; color:#55705A; font-size:15px; line-height:1; }
@@ -716,6 +718,13 @@
     }
     .tv-resource-row:active { transform:scale(.995); }
     .tv-resource-row.tv-resource-watched { border-color:#8AC99B; background:linear-gradient(100deg,#F1FAF1,#FFFFFF); }
+    .tv-resource-row.tv-resource-complete { border-color:#86C99A; background:linear-gradient(100deg,#EAF8EE,#FFFFFF); }
+    .tv-resource-row.tv-resource-in-progress { border-color:#E9CF76; background:linear-gradient(100deg,#FFF8E4,#FFFFFF); }
+    .tv-resource-row.tv-resource-not-started { border-color:#E7C9C2; background:linear-gradient(100deg,#FFF3F0,#FFFFFF); }
+    .tv-resource-status-dot { width:9px; height:9px; flex:0 0 9px; border-radius:50%; display:inline-block; box-shadow:0 0 0 2px rgba(255,255,255,.85); }
+    .tv-resource-status-dot.complete { background:#36A765; }
+    .tv-resource-status-dot.in-progress { background:#E8B93E; }
+    .tv-resource-status-dot.not-started { background:#D98F83; }
     .tv-resource-kind {
       width:28px; height:28px; flex:0 0 28px; display:flex; align-items:center; justify-content:center;
       border-radius:9px; background:#F1F7EB; color:#357B4D; font-size:13px;
@@ -1185,8 +1194,19 @@
             <h2 class="text-base font-extrabold text-emerald-900">📺 RN TV</h2>
             <p class="text-[10px] text-emerald-700">Listen · Watch · Learn</p>
           </div>
-          <button id="tv-admin-edit-btn" onclick="openAdminModal();switchAdminSection('tv')" class="hidden rounded-xl px-3 py-2 bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">＋ Add</button>
+          <div class="flex items-center gap-2">
+            <button id="tv-search-toggle" type="button" onclick="toggleTVSearch()" aria-label="Open TV search" aria-expanded="false" title="Search audios and videos" class="w-9 h-9 rounded-xl border border-emerald-200 bg-white text-emerald-800 flex items-center justify-center shadow-sm active:scale-95">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+            </button>
+            <button id="tv-admin-edit-btn" onclick="openAdminModal();switchAdminSection('tv')" class="hidden rounded-xl px-3 py-2 bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">＋ Add</button>
+          </div>
         </div>
+        <div id="tv-search-panel" class="tv-search-wrap hidden">
+          <span class="text-base">⌕</span>
+          <input id="tv-search-input" type="search" oninput="setTVSearch(this.value)" placeholder="Search all audios & videos…" autocomplete="off" />
+          <button id="tv-search-clear" onclick="clearTVSearch()" aria-label="Clear search">×</button>
+        </div>
+
         <div id="tv-featured" class="tv-quickbar tv-recommended-card">
           <button id="tv-featured-play" onclick="playFeaturedTV()" class="tv-quick-icon tv-featured-play" aria-label="Play recommended SM Audio">▶</button>
           <button onclick="playFeaturedTV()" class="tv-quick-copy" aria-label="Play the recommended audio">
@@ -1195,11 +1215,6 @@
             <span id="tv-featured-speaker" class="tv-quick-speaker">Finding speaker…</span>
           </button>
           <button id="tv-featured-shuffle" onclick="shuffleLuckyTV()" class="tv-quick-icon tv-dice tv-shuffle" aria-label="Choose another recommended SM Audio">🎲</button>
-        </div>
-        <div class="tv-search-wrap">
-          <span class="text-base">⌕</span>
-          <input id="tv-search-input" type="search" oninput="setTVSearch(this.value)" placeholder="Search all audios & videos…" autocomplete="off" />
-          <button id="tv-search-clear" onclick="clearTVSearch()" aria-label="Clear search">×</button>
         </div>
         <div id="tv-collection-filter-bar" class="tv-type-filter-bar no-scrollbar" aria-label="Choose a learning collection"></div>
         <div class="tv-category-heading"><span id="tv-category-heading">CATEGORIES</span><span id="tv-category-hint">Choose a topic</span></div>
@@ -1233,7 +1248,7 @@
         <div id="lb-your-progress" class="lb-you-progress"></div>
         <div class="lb-list-heading">TEAM STANDINGS · RANKED BY LEVEL, THEN XP</div>
         <!-- Full Ranked List -->
-        id="lb-list"
+        <div id="lb-list" class="space-y-2">
           <!-- Rendered dynamically -->
         </div>
       </main>
@@ -4055,7 +4070,7 @@
       const grid = document.getElementById('mission-grid');
       grid.innerHTML = getOrderedMissionTasks().map(task => {
         const quantityProgress = getQuantityMissionProgress(task.id);
-        const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[task.id];
+        const done = task.id === 'drberg' ? false : (quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[task.id]);
         const hasLinks = getTaskOptions(task).some(option => option.url);
         const title = getMissionDisplayTitle(task);
         const countLabel = quantityProgress ? quantityProgress.count + '/' + quantityProgress.target : task.countLabel || '';
@@ -4068,7 +4083,7 @@
               onerror="this.src='https://placehold.co/200x200/2F6B47/FFFFFF?text=Mission'"
               alt="" class="mission-img" />
             <span class="mission-shade"></span>
-            ${done ? '<span class="mission-check">✓</span>' : (!quantityProgress && hasLinks ? '<span class="mission-check">↗</span>' : '')}
+            ${task.id === 'drberg' ? '<span class="mission-check">↗</span>' : (done ? '<span class="mission-check">✓</span>' : (!quantityProgress && hasLinks ? '<span class="mission-check">↗</span>' : ''))}
             <span class="mission-content">
               <span class="mission-name">
                 <span class="mission-name-text">${escapeHtml(task.emoji || '')} ${escapeHtml(title)}</span>
@@ -4085,7 +4100,7 @@
       const el = document.getElementById('tasks-list');
       el.innerHTML = getOrderedMissionTasks().map(t => {
         const quantityProgress = getQuantityMissionProgress(t.id);
-        const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[t.id];
+        const done = t.id === 'drberg' ? false : (quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[t.id]);
         const countLabel = quantityProgress ? quantityProgress.count + '/' + quantityProgress.target : t.countLabel || '';
         const xpLabel = getMissionTileXPLabel(t);
         return `
@@ -4296,6 +4311,17 @@
     window.switchTab = (tab) => {
       const allowedTabs = ['home', 'tv', 'leaderboard', 'profile'];
       if (!allowedTabs.includes(tab)) tab = 'home';
+      if (tab !== 'tv') {
+        const searchPanel = document.getElementById('tv-search-panel');
+        const searchButton = document.getElementById('tv-search-toggle');
+        const searchInput = document.getElementById('tv-search-input');
+        searchPanel?.classList.add('hidden');
+        searchButton?.setAttribute('aria-expanded','false');
+        searchButton?.setAttribute('aria-label','Open TV search');
+        state.tvSearchQuery = '';
+        if (searchInput) searchInput.value = '';
+      }
+
       state.activeTab = tab;
 
       // Explicitly remove every inactive panel from layout and accessibility tree.
@@ -5275,6 +5301,27 @@
       state.tvFilter = category;
       renderTVLibrary();
     };
+    window.toggleTVSearch = () => {
+      const panel = document.getElementById('tv-search-panel');
+      const button = document.getElementById('tv-search-toggle');
+      const input = document.getElementById('tv-search-input');
+      if (!panel || !button) return;
+      const opening = panel.classList.contains('hidden');
+      if (opening) {
+        panel.classList.remove('hidden');
+        button.setAttribute('aria-expanded','true');
+        button.setAttribute('aria-label','Close TV search');
+        input?.focus();
+      } else {
+        panel.classList.add('hidden');
+        button.setAttribute('aria-expanded','false');
+        button.setAttribute('aria-label','Open TV search');
+        state.tvSearchQuery = '';
+        if (input) input.value = '';
+        renderTVLibrary();
+      }
+    };
+
     window.setTVSearch = (query) => {
       state.tvSearchQuery = String(query || '').trim();
       renderTVLibrary();
@@ -5357,18 +5404,24 @@
         return;
       }
       el.innerHTML = items.map(item => {
-        const watched = !!state.profile.tvWatchProgress?.[item.id]?.completed;
+        const progress = state.profile.tvWatchProgress?.[item.id] || {};
+        const fullyWatched = !!progress.finished;
+        const partiallyWatched = !fullyWatched && (Number(progress.seconds || 0) > 0 || Number(progress.xpMinutes || 0) > 0);
+        const status = fullyWatched ? 'complete' : partiallyWatched ? 'in-progress' : 'not-started';
+        const statusLabel = fullyWatched ? 'Fully watched' : partiallyWatched ? 'In progress' : 'Not started';
         const icon = item.type === 'audio' ? '🎧' : '▶';
         return `
-          <button onclick="openTVResource('${item.id}')" class="tv-resource-row ${watched?'tv-resource-watched':''}">
+          <button onclick="openTVResource('${item.id}')" class="tv-resource-row tv-resource-${status}">
             <span class="tv-resource-kind" aria-label="${item.type==='audio'?'Audio':'Video'}">${icon}</span>
             <span class="tv-resource-text">
               <span class="tv-resource-title">${escapeHtml(item.title || 'Resource')}</span>
               <span class="tv-resource-meta">${escapeHtml(item.speaker || item.audience || '')}</span>
             </span>
-            <span class="tv-resource-open">${watched?'✓':'›'}</span>
+            <span class="tv-resource-status-dot ${status}" title="${statusLabel}" aria-label="${statusLabel}"></span>
+            <span class="tv-resource-open">›</span>
           </button>
         `;
+      }).join('');
       }).join('');
     }
 
