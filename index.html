@@ -798,6 +798,36 @@
       #media-notes-panel textarea { min-height:60px; }
     }
 
+    .lb-header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:0 0 auto; }
+    .lb-eyebrow { color:#B07B21; font-size:7px; font-weight:1000; letter-spacing:.16em; margin-bottom:2px; }
+    .lb-filter-pills { display:flex; flex:0 0 auto; gap:2px; padding:3px; border:1px solid #E5E8DB; border-radius:12px; background:#F0F5EC; }
+    .lb-filter-btn { padding:7px 8px; border-radius:9px; color:#59715E; font-size:9px; line-height:1; font-weight:900; white-space:nowrap; }
+    .lb-filter-btn.active { color:#4A3007; background:linear-gradient(110deg,#FFE27A,#F7B744); box-shadow:0 2px 6px rgba(173,116,16,.16); }
+    .lb-period-label { color:#67816B; font-size:9px; font-weight:850; line-height:1; padding-left:2px; }
+    #tab-leaderboard { overflow-y:auto !important; overflow-x:hidden !important; -webkit-overflow-scrolling:touch; }
+    #tab-leaderboard #lb-podium { display:flex !important; flex-direction:column; gap:8px; flex:0 0 auto !important; min-height:0 !important; height:auto !important; max-height:none !important; overflow:hidden !important; padding:10px !important; border-radius:20px !important; background:linear-gradient(145deg,#173D2C,#22583C 60%,#326D49) !important; border:1px solid rgba(220,181,86,.55) !important; box-shadow:0 8px 22px rgba(25,70,44,.18) !important; }
+    .lb-winner-card { position:relative; display:flex; align-items:center; gap:12px; min-width:0; padding:10px 12px; border-radius:15px; background:linear-gradient(105deg,#FFF4C8,#FFE08A 55%,#F8C45A); border:1px solid rgba(255,255,255,.72); box-shadow:0 4px 12px rgba(8,35,20,.18); }
+    .lb-winner-crown { position:absolute; top:5px; right:8px; font-size:17px; }
+    .lb-winner-avatar { width:58px; height:58px; flex:0 0 58px; object-fit:cover; border-radius:50%; border:3px solid #FFFDF5; box-shadow:0 0 0 2px #DAA938,0 5px 12px rgba(89,59,9,.18); }
+    .lb-winner-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
+    .lb-winner-kicker { color:#956114; font-size:7px; font-weight:1000; letter-spacing:.13em; }
+    .lb-winner-name { color:#21452F; font-size:15px; line-height:1.1; font-weight:1000; overflow-wrap:anywhere; }
+    .lb-winner-score { color:#8A4F0A; font-size:18px; line-height:1.1; font-weight:1000; }
+    .lb-runner-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .lb-runner-card { display:flex; align-items:center; gap:7px; min-width:0; padding:7px 8px; border-radius:12px; background:#FFFFFF; border:1px solid rgba(255,255,255,.7); }
+    .lb-runner-card img { width:32px; height:32px; flex:0 0 32px; object-fit:cover; border-radius:50%; border:2px solid #E9C76E; }
+    .lb-runner-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+    .lb-runner-rank { color:#A16D1D; font-size:8px; font-weight:1000; }
+    .lb-runner-name { color:#244B33; font-size:9px; font-weight:950; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .lb-runner-score { color:#9A5A12; font-size:9px; font-weight:1000; }
+    #tab-leaderboard #lb-list { display:flex; flex:1 1 auto !important; flex-direction:column; gap:7px !important; min-height:0 !important; overflow:visible !important; padding-bottom:8px; }
+    #tab-leaderboard .leaderboard-row { padding:8px 10px !important; border-radius:15px !important; border:1px solid #E2EBDD; background:linear-gradient(105deg,#FFFFFF,#F5FAF3); box-shadow:0 3px 9px rgba(36,75,49,.06); }
+    #tab-leaderboard .leaderboard-row.leaderboard-me { border:1.5px solid #DDB449 !important; background:linear-gradient(105deg,#FFF8DF,#F5FAEF) !important; box-shadow:0 4px 12px rgba(196,148,44,.12); }
+    #tab-leaderboard .leaderboard-rank { width:28px !important; height:28px !important; flex:0 0 28px !important; border-radius:10px !important; background:#E8F4E8; color:#286140; font-size:11px !important; }
+    .admin-tab-btn { min-width:0; padding:8px 3px; border-radius:9px; background:rgba(255,255,255,.08); color:#E2E8E5; font-size:9px; font-weight:850; }
+    .admin-tab-btn.active { color:#143A29; background:linear-gradient(110deg,#C9F27C,#FFCF61); box-shadow:0 2px 7px rgba(8,35,20,.16); }
+    @media (max-width:380px) { .lb-filter-btn { padding:7px 6px; font-size:8px; } .lb-winner-avatar { width:52px; height:52px; flex-basis:52px; } .lb-winner-name { font-size:13px; } }
+
 </style>
 </head>
 <body class="flex justify-center">
@@ -945,9 +975,9 @@
 
         <!-- Right Controls -->
         <div class="flex items-center gap-2">
-          <button onclick="showToast('🔥 Keep soaring! Complete all 8 missions today.')" class="relative p-1.5 text-slate-200 hover:text-gold-400 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500"></span>
+          <button id="notification-bell" onclick="openNotifications()" aria-label="Notifications" class="relative p-1.5 text-emerald-950 hover:text-amber-700 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span id="notification-badge" class="hidden absolute top-0.5 right-0.5 min-w-[8px] h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
           </button>
           <button onclick="switchTab('profile')" class="w-8 h-8 rounded-full p-0.5 gold-gradient shadow">
             <img id="header-avatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80" class="w-full h-full rounded-full object-cover bg-navy-900" alt="Profile" />
@@ -1102,14 +1132,19 @@
 
       <!-- ==================== TAB 3: LEADERBOARD ==================== -->
       <main id="tab-leaderboard" class="hidden flex-1 px-3 py-3 space-y-3">
-        <!-- Header & Filter Pills -->
-        <div class="flex items-center justify-between">
-          <div><h2 class="text-base font-extrabold text-emerald-900 flex items-center gap-1.5"><span>🏆</span> Team Leaderboard</h2><p class="text-[9px] text-emerald-700 font-bold">Celebrate progress. Grow together.</p></div>
-          <div class="flex bg-navy-950/80 p-0.5 rounded-lg border border-white/10">
-            <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950">Today</button>
-            <button id="lb-filter-all" onclick="setLeaderboardFilter('all')" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300">All Time</button>
+        <div class="lb-header">
+          <div class="min-w-0">
+            <div class="lb-eyebrow">RN CHAMPIONS ARENA</div>
+            <h2 class="text-base font-extrabold text-emerald-950 flex items-center gap-1.5"><span>🏆</span> Team Leaderboard</h2>
+            <p class="text-[9px] text-emerald-700 font-bold">Celebrate progress. Grow together.</p>
+          </div>
+          <div class="lb-filter-pills" role="group" aria-label="Leaderboard period">
+            <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="lb-filter-btn">Today</button>
+            <button id="lb-filter-weekly" onclick="setLeaderboardFilter('weekly')" class="lb-filter-btn active">Weekly</button>
+            <button id="lb-filter-all" onclick="setLeaderboardFilter('all')" class="lb-filter-btn">All Time</button>
           </div>
         </div>
+        <div id="lb-period-label" class="lb-period-label">This week's champions</div>
 
         <!-- Top 3 Visual Podium -->
         <div id="lb-podium" class="glass-card rounded-2xl p-3 pt-4 grid grid-cols-3 items-end gap-2 text-center relative overflow-hidden">
@@ -1299,6 +1334,17 @@
       </div>
     </div>
 
+    <!-- Team announcements inbox -->
+    <div id="modal-notifications" class="hidden fixed inset-0 z-[96] bg-black/55 backdrop-blur-sm flex items-center justify-center p-3">
+      <div class="w-full max-w-[430px] max-h-[82dvh] overflow-hidden rounded-2xl border border-emerald-100 bg-[#FFFEF7] shadow-2xl flex flex-col">
+        <div class="flex items-center justify-between gap-3 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 px-4 py-3">
+          <div><div class="text-[9px] font-black tracking-[.14em] text-emerald-700">RN CHAMPIONS</div><div class="text-base font-black text-emerald-950">🔔 Team Notifications</div><div class="text-[10px] text-emerald-700">Updates shared by your admin</div></div>
+          <button type="button" onclick="closeNotifications()" aria-label="Close notifications" class="h-9 w-9 rounded-full bg-white text-emerald-950 shadow-sm text-lg">×</button>
+        </div>
+        <div id="notifications-list" class="min-h-0 flex-1 overflow-y-auto space-y-2 p-3"><div class="rounded-xl border border-emerald-100 bg-white p-4 text-center text-xs text-slate-500">No team updates yet.</div></div>
+      </div>
+    </div>
+
     <!-- In-app video / audio / reading viewer -->
     <div id="modal-media" class="hidden fixed inset-0 z-[90] bg-black/90 backdrop-blur-md flex items-center justify-center p-2">
       <div class="glass-card w-full max-w-[520px] max-h-[94dvh] rounded-2xl p-3 flex flex-col shadow-2xl gap-2">
@@ -1350,12 +1396,13 @@
           <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
         </div>
 
-        <div class="grid grid-cols-5 gap-1 mb-3">
-          <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="py-2 px-0.5 rounded-lg bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-[8px] font-extrabold">📊 Overview</button>
-          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">🎯 Missions</button>
-          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">🎧 Audio</button>
-          <button id="admin-tab-theme" onclick="switchAdminSection('theme')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">🖼️ Theme</button>
-          <button id="admin-tab-tv" onclick="switchAdminSection('tv')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[8px] font-bold">📺 TV</button>
+        <div class="grid grid-cols-3 gap-1.5 mb-3">
+          <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="admin-tab-btn active">📊 Overview</button>
+          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="admin-tab-btn">🎯 Missions</button>
+          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="admin-tab-btn">🎧 Audio</button>
+          <button id="admin-tab-theme" onclick="switchAdminSection('theme')" class="admin-tab-btn">🖼️ Theme</button>
+          <button id="admin-tab-tv" onclick="switchAdminSection('tv')" class="admin-tab-btn">📺 TV</button>
+          <button id="admin-tab-notifications" onclick="switchAdminSection('notifications')" class="admin-tab-btn">🔔 Notices</button>
         </div>
         <div id="admin-overview-panel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
           <div class="flex items-center justify-between gap-2">
@@ -1455,6 +1502,27 @@
           <div id="admin-tv-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 no-scrollbar"></div>
           <button onclick="saveTVLibrary()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save TV Library</button>
           <div id="admin-tv-status" class="text-[10px] text-center text-emerald-700"></div>
+        </div>
+
+        <div id="admin-notifications-panel" class="hidden flex-1 min-h-0 overflow-y-auto space-y-3 no-scrollbar">
+          <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2.5">
+            <div>
+              <div class="text-sm font-black text-emerald-950">📣 Send a team announcement</div>
+              <div class="mt-0.5 text-[10px] leading-relaxed text-emerald-800">Everyone signed in to RN Champions will receive this update in their notification bell.</div>
+            </div>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Announcement title
+              <input id="admin-notice-title" type="text" maxlength="70" placeholder="e.g. Important team meeting" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-emerald-950" />
+            </label>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Message
+              <textarea id="admin-notice-body" rows="4" maxlength="600" placeholder="Write the update you want every member to see…" class="mt-1 w-full resize-y rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs leading-relaxed text-emerald-950"></textarea>
+            </label>
+            <button type="button" onclick="publishAdminNotification()" class="w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-400 py-3 text-xs font-black text-amber-950 shadow-sm">📣 Send notification to everyone</button>
+            <div id="admin-notice-status" class="text-center text-[10px] text-emerald-800" aria-live="polite">No notification will be shown until you publish one.</div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-slate-900/70 p-3">
+            <div class="mb-2 flex items-center justify-between"><span class="text-[11px] font-extrabold text-white">Recently published</span><span class="text-[9px] text-slate-400">Latest 6</span></div>
+            <div id="admin-notice-history" class="space-y-2"></div>
+          </div>
         </div>
 
         <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
@@ -1660,7 +1728,8 @@
         newContacts: 0,
         dtmCount: 0,
         missionDays: [],
-        tvWatchProgress: {}
+        tvWatchProgress: {},
+        weeklyXPByDate: {}
       },
       tasks: [...DEFAULT_TASKS],
       smAudioSchedule: {},
@@ -1683,7 +1752,9 @@
       teamUsers: [],
       teamPrivateMeta: [],
       unsubPrivateMeta: null,
-      lbFilter: 'today',
+      notifications: [],
+      unsubNotifications: null,
+      lbFilter: 'weekly',
       activeTab: 'home',
       unsubUsers: null,
       unsubTasks: null,
@@ -1716,7 +1787,8 @@
           messageLink:p.messageLink || '', newContacts:Number(p.newContacts || 0),
           dtmCount:Number(p.dtmCount || 0),
           missionDays:Array.isArray(p.missionDays) ? p.missionDays.slice(-365) : [],
-          tvWatchProgress:p.tvWatchProgress || {}
+          tvWatchProgress:p.tvWatchProgress || {},
+          weeklyXPByDate:p.weeklyXPByDate || {}
         }));
         return true;
       } catch (err) {
@@ -1740,7 +1812,8 @@
           todayXP:cached.todayDate === today ? Number(cached.todayXP || 0) : 0,
           completedTasks:cached.todayDate === today ? (cached.completedTasks || {}) : {},
           missionDays:Array.isArray(cached.missionDays) ? cached.missionDays : [],
-          tvWatchProgress:cached.tvWatchProgress || {}
+          tvWatchProgress:cached.tvWatchProgress || {},
+          weeklyXPByDate:cached.weeklyXPByDate || {}
         };
         state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
         saveLocalProfileCache(uid);
@@ -1759,6 +1832,43 @@
     function getTodayShort() {
       const d = new Date();
       return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    }
+
+    function dateToKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    }
+    function getWeekStartKey(todayKey = getTodayKey()) {
+      const [year,month,day] = todayKey.split('-').map(Number);
+      const date = new Date(year,month-1,day);
+      date.setDate(date.getDate()-((date.getDay()+6)%7));
+      return dateToKey(date);
+    }
+    function getWeekRangeLabel(todayKey = getTodayKey()) {
+      const [year,month,day] = todayKey.split('-').map(Number);
+      const start = new Date(year,month-1,day);
+      start.setDate(start.getDate()-((start.getDay()+6)%7));
+      const end = new Date(start); end.setDate(end.getDate()+6);
+      const fmt = date => date.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+      return `${fmt(start)} – ${fmt(end)}`;
+    }
+    function getWeeklyXPValue(member,todayKey = getTodayKey()) {
+      const start = getWeekStartKey(todayKey);
+      const history = member?.weeklyXPByDate || {};
+      let total = Object.entries(history).reduce((sum,[date,value]) =>
+        date>=start && date<=todayKey ? sum+Math.max(0,Number(value)||0) : sum,0);
+      if (member?.todayDate === todayKey && history[todayKey] === undefined) total += Math.max(0,Number(member.todayXP)||0);
+      return total;
+    }
+    function updateWeeklyXPForToday() {
+      const today = getTodayKey();
+      const history = {...(state.profile.weeklyXPByDate || {})};
+      history[today] = Math.max(0,Number(state.profile.todayXP || 0));
+      const cutoffDate = new Date(); cutoffDate.setDate(cutoffDate.getDate()-34);
+      const cutoff = dateToKey(cutoffDate);
+      Object.keys(history).forEach(date => {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date<cutoff) delete history[date];
+      });
+      state.profile.weeklyXPByDate = history;
     }
 
     // A streak counts consecutive days on which every daily mission was completed.
@@ -2187,7 +2297,8 @@
           newContacts: Number(state.profile.newContacts || 0),
           dtmCount: Number(state.profile.dtmCount || 0),
           missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
-          tvWatchProgress: state.profile.tvWatchProgress || {}
+          tvWatchProgress: state.profile.tvWatchProgress || {},
+          weeklyXPByDate: state.profile.weeklyXPByDate || {}
         }, { merge: true });
 
         // Personal message shortcuts are private to their owner and the admin.
@@ -2299,6 +2410,19 @@
           renderChallengeAdminEditor();
         }
       }, (err) => console.error('Challenge theme listener error:', err));
+
+      const notificationsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'notifications');
+      state.unsubNotifications = onSnapshot(notificationsDoc, (snap) => {
+        const items = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+        state.notifications = items.filter(item => item && (item.id || item.title)).slice(0,50);
+        updateNotificationBell();
+        renderNotifications();
+        if (isAdminUser() && !document.getElementById('admin-notifications-panel')?.classList.contains('hidden')) renderAdminNotifications();
+      }, (err) => {
+        console.error('Notifications listener error:',err);
+        state.notifications = [];
+        updateNotificationBell();
+      });
 
       const tvLibraryDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tv_library');
       state.unsubTvLibrary = onSnapshot(tvLibraryDoc, (snap) => {
@@ -2968,6 +3092,7 @@
       if (fullDayDone && !state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
       if (!fullDayDone) state.profile.missionDays = state.profile.missionDays.filter(day => day !== today);
       state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
+      updateWeeklyXPForToday();
 
       renderAll();
       await syncUserProfile();
@@ -3242,82 +3367,200 @@
       }).join('');
     }
 
-    // ---------- Leaderboard ----------
-    function getRankedTeam() {
-      const map = new Map();
-      // Only real registered team members appear on the live leaderboard.
-      // Merge live Firestore users
-      state.teamUsers.forEach(u => {
-        if (u && u.uid && u.name) map.set(u.uid, u);
-      });
-      // Ensure current user is always up-to-date in list
-      if (state.user && state.profile.name) {
-        map.set(state.user.uid, {
-          uid: state.user.uid,
-          name: state.profile.name,
-          avatar: state.profile.avatar,
-          todayXP: state.profile.todayXP,
-          totalXP: state.profile.totalXP,
-          streak: state.profile.streak,
-          newContacts: state.profile.newContacts || 0,
-          dtmCount: state.profile.dtmCount || 0,
-          missionDays: state.profile.missionDays || []
-        });
+    // ---------- Team notifications ----------
+    function notificationReadKey(uid = state.user?.uid) {
+      return uid ? `rnchamps_read_notifications_${uid}` : '';
+    }
+    function getReadNotificationIds() {
+      try {
+        const ids = JSON.parse(localStorage.getItem(notificationReadKey()) || '[]');
+        return new Set(Array.isArray(ids) ? ids.map(String) : []);
+      } catch (_) { return new Set(); }
+    }
+    function getNotificationId(item) {
+      return String(item?.id || `${item?.createdAt || 0}_${item?.title || 'notice'}`);
+    }
+    function getUnreadNotifications() {
+      const read = getReadNotificationIds();
+      return (state.notifications || []).filter(item => !read.has(getNotificationId(item)));
+    }
+    function updateNotificationBell() {
+      const badge = document.getElementById('notification-badge');
+      const bell = document.getElementById('notification-bell');
+      if (!badge || !bell) return;
+      const unread = getUnreadNotifications().length;
+      badge.classList.toggle('hidden',unread===0);
+      bell.setAttribute('aria-label',unread ? `${unread} unread team notification${unread===1?'':'s'}` : 'Notifications');
+    }
+    function renderNotifications() {
+      const list = document.getElementById('notifications-list');
+      if (!list) return;
+      const items = [...(state.notifications || [])].sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
+      if (!items.length) {
+        list.innerHTML = '<div class="rounded-xl border border-emerald-100 bg-white p-5 text-center"><div class="text-3xl mb-2">🔔</div><div class="text-sm font-extrabold text-emerald-950">No updates yet</div><div class="mt-1 text-[10px] text-slate-500">When your admin shares a team announcement, it will appear here.</div></div>';
+        return;
       }
+      const read = getReadNotificationIds();
+      list.innerHTML = items.map(item => {
+        const id = getNotificationId(item);
+        const unread = !read.has(id);
+        const date = Number(item.createdAt||0) ? new Date(Number(item.createdAt)).toLocaleString() : 'Team update';
+        return `
+          <article class="rounded-xl border ${unread?'border-amber-300 bg-amber-50':'border-emerald-100 bg-white'} p-3 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-xs font-black text-emerald-950">${escapeHtml(item.title || 'Team announcement')}</h3>
+              ${unread?'<span class="shrink-0 rounded-full bg-rose-500 px-2 py-0.5 text-[8px] font-black text-white">NEW</span>':''}
+            </div>
+            <p class="mt-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-700">${escapeHtml(item.body || '')}</p>
+            <div class="mt-2 text-[9px] font-semibold text-slate-400">${escapeHtml(date)}</div>
+          </article>`;
+      }).join('');
+    }
+    window.openNotifications = () => {
+      renderNotifications();
+      document.getElementById('modal-notifications')?.classList.remove('hidden');
+      const ids = (state.notifications || []).map(getNotificationId);
+      try {
+        const merged = new Set([...getReadNotificationIds(),...ids]);
+        localStorage.setItem(notificationReadKey(),JSON.stringify([...merged].slice(-200)));
+      } catch (_) {}
+      updateNotificationBell();
+      renderNotifications();
+    };
+    window.closeNotifications = () => document.getElementById('modal-notifications')?.classList.add('hidden');
+    function renderAdminNotifications() {
+      const list = document.getElementById('admin-notice-history');
+      if (!list) return;
+      const items = [...(state.notifications || [])].sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0)).slice(0,6);
+      list.innerHTML = items.map(item => `
+        <div class="rounded-lg border border-white/10 bg-white/5 p-2">
+          <div class="text-[10px] font-extrabold text-white">${escapeHtml(item.title || 'Announcement')}</div>
+          <div class="mt-0.5 text-[9px] text-slate-300 whitespace-pre-wrap">${escapeHtml(item.body || '')}</div>
+          <div class="mt-1 text-[8px] text-slate-500">${Number(item.createdAt||0)?new Date(Number(item.createdAt)).toLocaleString():'Published'}</div>
+        </div>
+      `).join('') || '<div class="text-center text-[10px] text-slate-400 py-3">No announcements published yet.</div>';
+    }
+    window.publishAdminNotification = async () => {
+      if (!isAdminUser() || !db || !state.user) {
+        showToast('Only the verified admin can publish team notifications.', '🔒');
+        return;
+      }
+      const title = String(document.getElementById('admin-notice-title')?.value || '').trim();
+      const body = String(document.getElementById('admin-notice-body')?.value || '').trim();
+      const status = document.getElementById('admin-notice-status');
+      if (!title || !body) {
+        if (status) status.textContent = 'Enter both a title and a message before sending.';
+        return;
+      }
+      if (status) status.textContent = 'Publishing to the team…';
+      const item = {
+        id:`notice_${Date.now()}_${state.user.uid.slice(0,8)}`,
+        title:title.slice(0,70), body:body.slice(0,600),
+        createdAt:Date.now(), createdBy:state.user.email || 'Admin'
+      };
+      try {
+        const ref = doc(db,'artifacts',appId,'public','data','eagle_config','notifications');
+        await setDoc(ref,{items:[item,...(state.notifications || [])].slice(0,50),updatedAt:Date.now(),updatedBy:ADMIN_EMAIL});
+        document.getElementById('admin-notice-title').value = '';
+        document.getElementById('admin-notice-body').value = '';
+        if (status) status.textContent = 'Published. The notification bell will light up for team members.';
+        showToast('Team notification published.', '🔔');
+      } catch (err) {
+        console.error('Notification publish failed:',err);
+        if (status) status.textContent = 'Could not publish. Check admin permissions and try again.';
+      }
+    };
 
+    // ---------- Leaderboard ----------
+    function getRankedTeam(period = state.lbFilter) {
+      const map = new Map();
+      state.teamUsers.forEach(member => {
+        if (member && member.uid && member.name) map.set(member.uid,{...member,weeklyXP:getWeeklyXPValue(member)});
+      });
+      if (state.user && state.profile.name) {
+        const current = {
+          uid:state.user.uid,name:state.profile.name,avatar:state.profile.avatar,
+          todayXP:state.profile.todayXP,totalXP:state.profile.totalXP,
+          todayDate:state.profile.todayDate,weeklyXPByDate:state.profile.weeklyXPByDate || {},
+          streak:state.profile.streak,newContacts:state.profile.newContacts || 0,
+          dtmCount:state.profile.dtmCount || 0,missionDays:state.profile.missionDays || []
+        };
+        map.set(state.user.uid,{...current,weeklyXP:getWeeklyXPValue(current)});
+      }
       const arr = Array.from(map.values());
-      const key = state.lbFilter === 'today' ? 'todayXP' : 'totalXP';
-      arr.sort((a, b) => (b[key] || 0) - (a[key] || 0));
+      const key = period==='today'?'todayXP':period==='all'?'totalXP':'weeklyXP';
+      arr.sort((a,b)=>(Number(b[key])||0)-(Number(a[key])||0)||String(a.name||'').localeCompare(String(b.name||'')));
       return arr;
     }
 
     function updateHomeRank() {
-      const ranked = getRankedTeam();
+      const ranked = getRankedTeam('today');
       const idx = ranked.findIndex(u => state.user && u.uid === state.user.uid);
       const oldRank = document.getElementById('home-rank-num');
       if (oldRank) oldRank.textContent = idx >= 0 ? `#${idx+1}` : '—';
     }
 
-    window.setLeaderboardFilter = (f) => {
-      state.lbFilter = f;
-      const bToday = document.getElementById('lb-filter-today');
-      const bAll = document.getElementById('lb-filter-all');
-      if (f === 'today') {
-        bToday.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950';
-        bAll.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300';
-      } else {
-        bAll.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950';
-        bToday.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300';
-      }
+    window.setLeaderboardFilter = (period) => {
+      state.lbFilter = ['today','weekly','all'].includes(period)?period:'weekly';
+      ['today','weekly','all'].forEach(key => {
+        const button = document.getElementById(`lb-filter-${key}`);
+        if (button) button.classList.toggle('active',state.lbFilter===key);
+      });
       renderLeaderboard();
     };
 
     function renderLeaderboard() {
       const ranked = getRankedTeam();
-      const key = state.lbFilter === 'today' ? 'todayXP' : 'totalXP';
-      const maxXP = Math.max(1,ranked[0]?.[key] || 1);
-      const podiumOrder = [ranked[1],ranked[0],ranked[2]];
-      const podiumLabels = ['🥈 2nd','👑 1st','🥉 3rd'];
-      const podiumColors = ['#EEF2F6','#FFF0C2','#F5DDC8'];
-      document.getElementById('lb-podium').innerHTML = podiumOrder.map((member,index) => {
-        if(!member) return '<div></div>';
-        return `
-          <div class="flex flex-col items-center gap-1 rounded-xl border border-amber-100 p-2" style="background:${podiumColors[index]}">
-            <span class="text-[10px] font-black text-emerald-900">${podiumLabels[index]}</span>
-            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-11 h-11 rounded-full object-cover border-2 border-amber-300 shadow-sm" alt="" />
-            <span class="text-[10px] font-extrabold text-emerald-950 truncate max-w-full">${escapeHtml(member.name || 'Member')}</span>
-            <span class="text-[10px] font-black text-amber-800">${member[key] || 0} XP</span>
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('lb-list').innerHTML = ranked.map((member,index) => {
+      const key = state.lbFilter==='today'?'todayXP':state.lbFilter==='all'?'totalXP':'weeklyXP';
+      const periodNames = {today:"TODAY'S CHAMPION",weekly:'WEEKLY CHAMPION',all:'ALL-TIME CHAMPION'};
+      const periodLabel = document.getElementById('lb-period-label');
+      if (periodLabel) periodLabel.textContent = state.lbFilter==='weekly'
+        ? `This week · ${getWeekRangeLabel()}`
+        : state.lbFilter==='today' ? `Today · ${getTodayShort()}` : 'All-time team standings';
+      const winner = ranked[0];
+      const runners = ranked.slice(1,3);
+      const podium = document.getElementById('lb-podium');
+      if (podium) {
+        if (!winner) {
+          podium.innerHTML = '<div class="rounded-xl border border-white/15 bg-white/10 p-4 text-center text-xs font-bold text-white">Your team podium will appear here as members earn XP.</div>';
+        } else {
+          podium.innerHTML = `
+            <div class="lb-winner-card">
+              <span class="lb-winner-crown">👑</span>
+              <img class="lb-winner-avatar" src="${escapeHtml(winner.avatar || PRESET_AVATARS[0])}" alt="" />
+              <div class="lb-winner-copy">
+                <span class="lb-winner-kicker">${periodNames[state.lbFilter] || 'CHAMPION'}</span>
+                <span class="lb-winner-name">${escapeHtml(winner.name || 'Member')}${state.user && winner.uid===state.user.uid ? ' · YOU' : ''}</span>
+                <span class="lb-winner-score">${Number(winner[key] || 0)} XP</span>
+              </div>
+              <span class="text-xl">🏆</span>
+            </div>
+            ${runners.length ? `
+              <div class="lb-runner-grid">
+                ${runners.map((member,index)=>`
+                  <div class="lb-runner-card">
+                    <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" alt="" />
+                    <div class="lb-runner-copy">
+                      <span class="lb-runner-rank">${index===0?'🥈 2ND PLACE':'🥉 3RD PLACE'}</span>
+                      <span class="lb-runner-name">${escapeHtml(member.name || 'Member')}${state.user && member.uid===state.user.uid ? ' · YOU' : ''}</span>
+                      <span class="lb-runner-score">${Number(member[key] || 0)} XP</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>` : ''}
+          `;
+        }
+      }
+      const maxXP = Math.max(1,Number(ranked[0]?.[key] || 1));
+      const list = document.getElementById('lb-list');
+      if (!list) return;
+      list.innerHTML = ranked.map((member,index) => {
         const isMe = state.user && member.uid === state.user.uid;
         const value = Number(member[key] || 0);
-        const barW = Math.max(3,Math.round(value/maxXP*100));
+        const barW = value>0?Math.max(3,Math.round(value/maxXP*100)):0;
         return `
           <div class="leaderboard-row ${isMe ? 'leaderboard-me' : ''}">
-            <div class="leaderboard-rank">${index+1}</div>
+            <div class="leaderboard-rank">${index===0?'👑':index+1}</div>
             <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-10 h-10 rounded-full object-cover border-2 border-amber-100 shadow-sm" alt="" />
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-2">
@@ -3423,23 +3666,23 @@
       const audio = section === 'audio';
       const theme = section === 'theme';
       const tv = section === 'tv';
+      const notifications = section === 'notifications';
       document.getElementById('admin-overview-panel').classList.toggle('hidden', !overview);
       document.getElementById('admin-tasks-panel').classList.toggle('hidden', !tasks);
       document.getElementById('admin-audio-panel').classList.toggle('hidden', !audio);
       document.getElementById('admin-theme-panel').classList.toggle('hidden', !theme);
       document.getElementById('admin-tv-panel').classList.toggle('hidden', !tv);
+      document.getElementById('admin-notifications-panel').classList.toggle('hidden', !notifications);
       document.getElementById('admin-task-actions').classList.toggle('hidden', !tasks);
-      ['overview','tasks','audio','theme','tv'].forEach(key => {
+      ['overview','tasks','audio','theme','tv','notifications'].forEach(key => {
         const btn = document.getElementById('admin-tab-' + key);
-        const selected = key === section;
-        btn.className = selected
-          ? 'py-2 px-0.5 rounded-lg bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-[9px] font-extrabold'
-          : 'py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[9px] font-bold';
+        if (btn) btn.classList.toggle('active',key === section);
       });
       if (overview) renderAdminOverview();
       if (audio) renderSMAudioPreview();
       if (theme) renderChallengeAdminEditor();
       if (tv) renderTVAdminEditor();
+      if (notifications) renderAdminNotifications();
     };
 
     window.setAdminProgressDays = (days) => {
@@ -4367,7 +4610,8 @@
             'unsubAudioSchedule',
             'unsubChallenge',
             'unsubTvLibrary',
-            'unsubDailyProgress'
+            'unsubDailyProgress',
+            'unsubNotifications'
           ].forEach(key => {
             if (typeof state[key] === 'function') state[key]();
             state[key] = null;
@@ -4375,6 +4619,8 @@
           state.dailyProgress = [];
           state.teamPrivateMeta = [];
           state.teamUsers = [];
+          state.notifications = [];
+          updateNotificationBell();
           showScreen('auth');
           return;
         }
@@ -4424,6 +4670,7 @@
               todayXP: data.todayDate === today ? (data.todayXP || 0) : 0,
               totalXP: data.totalXP || 0,
               streak: getCurrentStreak(Array.isArray(data.missionDays) ? data.missionDays : [], today),
+              weeklyXPByDate: data.weeklyXPByDate || {},
               todayDate: today,
               completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
               dailyNote: data.dailyNote || '',
