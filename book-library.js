@@ -554,40 +554,206 @@ export function initBookLibrary(ctx) {
     }, 1000);
   }
 
-  async function renderReaderPage() {
+  function getPreferredReaderMode() {
+    try {
+      return localStorage.getItem('rn-book-reader-mode') === 'scroll' ? 'scroll' : 'page';
+    } catch (_) {
+      return 'page';
+    }
+  }
+
+  function updateReaderModeControls() {
+    const pageButton = document.getElementById('book-reader-mode-page');
+    const scrollButton = document.getElementById('book-reader-mode-scroll');
+    const pageMode = !!reader && reader.mode !== 'scroll';
+    if (pageButton) {
+      pageButton.classList.toggle('is-active', pageMode);
+      pageButton.setAttribute('aria-pressed', pageMode ? 'true' : 'false');
+    }
+    if (scrollButton) {
+      scrollButton.classList.toggle('is-active', !!reader && reader.mode === 'scroll');
+      scrollButton.setAttribute('aria-pressed', reader && reader.mode === 'scroll' ? 'true' : 'false');
+    }
+  }
+
+  function cancelReaderRenderTasks() {
+    if (!reader) return;
+    try { if (reader.renderTask && reader.renderTask.cancel) reader.renderTask.cancel(); } catch (_) {}
+    if (reader.renderTasks && reader.renderTasks.forEach) {
+      reader.renderTasks.forEach(function(task) {
+        try { if (task && task.cancel) task.cancel(); } catch (_) {}
+      });
+      reader.renderTasks.clear();
+    }
+    reader.renderTask = null;
+  }
+
+  async function renderPdfPageToCanvas(pageNumber, canvas, sizingElement, mode) {
+    const activeReader = reader;
+    if (!activeReader || !activeReader.pdf || !canvas) return;
+    const page = await activeReader.pdf.getPage(pageNumber);
+    if (reader !== activeReader) return;
+    const baseViewport = page.getViewport({ scale: 1 });
+    const available = Math.max(260, (sizingElement.clientWidth || sizingElement.parentElement.clientWidth || 320) - 28);
+    const fitScale = Math.min(2.1, available / baseViewport.width);
+    const scale = fitScale * Math.max(0.65, Math.min(2.6, Number(activeReader.zoom || 1)));
+    const viewport = page.getViewport({ scale: scale });
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.ceil(viewport.width * ratio);
+    canvas.height = Math.ceil(viewport.height * ratio);
+    canvas.style.width = Math.ceil(viewport.width) + 'px';
+    canvas.style.height = Math.ceil(viewport.height) + 'px';
+    const context = canvas.getContext('2d', { alpha: false });
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const task = page.render({ canvasContext: context, viewport: viewport });
+    if (mode === 'scroll') activeReader.renderTasks.set(pageNumber, task);
+    else activeReader.renderTask = task;
+    await task.promise;
+    if (mode === 'scroll') activeReader.renderTasks.delete(pageNumber);
+    if (reader === activeReader) renderReaderProgress();
+  }
+
+  function activateReaderPage(pageNumber) {
+    if (!reader || !Number.isFinite(Number(pageNumber))) return;
+    const nextPage = Math.min(reader.pageCount, Math.max(1, Number(pageNumber)));
+    if (reader.page === nextPage) return;
+    reader.page = nextPage;
+    reader.pageSeconds = Number(reader.readSecondsByPage[String(nextPage)] || 0);
+    renderReaderProgress();
+  }
+
+  async function renderReaderScrollPages() {
     if (!reader || !reader.pdf) return;
-    const canvas = document.getElementById('book-reader-canvas');
+    const activeReader = reader;
     const wrap = document.getElementById('book-reader-canvas-wrap');
     const status = document.getElementById('book-reader-status');
-    if (!canvas || !wrap) return;
-    try {
-      if (reader.renderTask && reader.renderTask.cancel) {
-        try { reader.renderTask.cancel(); } catch (_) {}
+    if (!wrap) return;
+    if (activeReader.pageObserver) {
+      activeReader.pageObserver.disconnect();
+      activeReader.pageObserver = null;
+    }
+    cancelReaderRenderTasks();
+    if (status) status.textContent = 'Preparing continuous reading…';
+    wrap.classList.add('reader-scroll-mode');
+    const pages = Array.from({ length: activeReader.pageCount }, function(_, index) {
+      const pageNumber = index + 1;
+      return '<section class="book-reader-page" id="book-reader-page-' + pageNumber + '" data-reader-page="' + pageNumber + '" aria-label="Page ' + pageNumber + '">' +
+        '<div class="book-reader-page-label">PAGE ' + pageNumber + '</div></section>';
+    }).join('');
+    wrap.innerHTML = '<div id="book-reader-pages">' + pages + '</div>';
+    activeReader.renderedPages = new Set();
+    activeReader.renderTasks = new Map();
+    const pageNodes = Array.from(wrap.querySelectorAll('[data-reader-page]'));
+    const ratios = new Map();
+
+    const renderVisiblePage = function(node) {
+      if (!reader || reader !== activeReader || activeReader.renderedPages.has(Number(node.dataset.readerPage))) return;
+      const pageNumber = Number(node.dataset.readerPage);
+      activeReader.renderedPages.add(pageNumber);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'book-reader-page-canvas';
+      node.appendChild(canvas);
+      renderPdfPageToCanvas(pageNumber, canvas, node, 'scroll').catch(function(error) {
+        if (error && error.name === 'RenderingCancelledException') return;
+        console.error('Could not render book page ' + pageNumber + ':', error);
+        const message = document.createElement('div');
+        message.className = 'book-reader-page-error';
+        message.textContent = 'This page could not be displayed.';
+        node.appendChild(message);
+      });
+    };
+
+    if ('IntersectionObserver' in window) {
+      activeReader.pageObserver = new IntersectionObserver(function(entries) {
+        if (!reader || reader !== activeReader || activeReader.mode !== 'scroll') return;
+        entries.forEach(function(entry) {
+          const pageNumber = Number(entry.target.dataset.readerPage);
+          ratios.set(pageNumber, entry.isIntersecting ? entry.intersectionRatio : 0);
+          if (entry.isIntersecting) renderVisiblePage(entry.target);
+        });
+        const visible = Array.from(ratios.entries()).filter(function(item) { return item[1] > 0; })
+          .sort(function(a, b) { return b[1] - a[1]; });
+        if (visible.length) activateReaderPage(visible[0][0]);
+      }, { root: wrap, rootMargin: '280px 0px', threshold: [0.12, 0.3, 0.5, 0.7, 0.9] });
+      pageNodes.forEach(function(node) { activeReader.pageObserver.observe(node); });
+    } else {
+      pageNodes.forEach(renderVisiblePage);
+    }
+
+    if (status) status.textContent = '';
+    requestAnimationFrame(function() {
+      if (!reader || reader !== activeReader) return;
+      const target = document.getElementById('book-reader-page-' + activeReader.page);
+      if (target) {
+        wrap.scrollTop = Math.max(0, target.offsetTop - wrap.offsetTop);
+        renderVisiblePage(target);
       }
-      if (status) status.textContent = 'Rendering page…';
-      const page = await reader.pdf.getPage(reader.page);
-      const baseViewport = page.getViewport({ scale: 1 });
-      const available = Math.max(260, wrap.clientWidth - 28);
-      const fitScale = Math.min(2.1, available / baseViewport.width);
-      const scale = fitScale * Math.max(0.65, Math.min(2.6, Number(reader.zoom || 1)));
-      const viewport = page.getViewport({ scale: scale });
-      const ratio = window.devicePixelRatio || 1;
-      canvas.width = Math.ceil(viewport.width * ratio);
-      canvas.height = Math.ceil(viewport.height * ratio);
-      canvas.style.width = Math.ceil(viewport.width) + 'px';
-      canvas.style.height = Math.ceil(viewport.height) + 'px';
-      const context = canvas.getContext('2d', { alpha: false });
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      reader.renderTask = page.render({ canvasContext: context, viewport: viewport });
-      await reader.renderTask.promise;
+    });
+    updateReaderModeControls();
+    renderReaderProgress();
+  }
+
+  async function renderReaderPage() {
+    if (!reader || !reader.pdf) return;
+    if (reader.mode === 'scroll') {
+      await renderReaderScrollPages();
+      return;
+    }
+    const wrap = document.getElementById('book-reader-canvas-wrap');
+    const status = document.getElementById('book-reader-status');
+    if (!wrap) return;
+    if (reader.pageObserver) {
+      reader.pageObserver.disconnect();
+      reader.pageObserver = null;
+    }
+    cancelReaderRenderTasks();
+    if (status) status.textContent = 'Rendering page…';
+    wrap.classList.remove('reader-scroll-mode');
+    wrap.innerHTML = '<canvas id="book-reader-canvas"></canvas>';
+    const canvas = document.getElementById('book-reader-canvas');
+    try {
+      await renderPdfPageToCanvas(reader.page, canvas, wrap, 'page');
       if (status) status.textContent = '';
       wrap.scrollTop = 0;
       wrap.scrollLeft = 0;
+      updateReaderModeControls();
       renderReaderProgress();
     } catch (error) {
       if (error && error.name === 'RenderingCancelledException') return;
       console.error('Could not render book page:', error);
       if (status) status.textContent = 'This page could not be rendered. Close the reader and try again.';
+    }
+  }
+
+  function ensureReaderGestureHandlers() {
+    const wrap = document.getElementById('book-reader-canvas-wrap');
+    const modal = document.getElementById('modal-book-reader');
+    if (wrap && !wrap.dataset.gesturesReady) {
+      let startX = 0;
+      let startY = 0;
+      wrap.addEventListener('touchstart', function(event) {
+        if (!event.touches || !event.touches.length) return;
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+      }, { passive: true });
+      wrap.addEventListener('touchend', function(event) {
+        if (!reader || reader.mode === 'scroll' || !event.changedTouches || !event.changedTouches.length) return;
+        const dx = event.changedTouches[0].clientX - startX;
+        const dy = event.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+        if (dx < 0) window.bookReaderNextPage();
+        else window.bookReaderPrevPage();
+      }, { passive: true });
+      wrap.dataset.gesturesReady = 'true';
+    }
+    if (modal && !modal.dataset.keyboardReady) {
+      modal.addEventListener('keydown', function(event) {
+        if (!reader || modal.classList.contains('hidden')) return;
+        if (event.target && /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+        if (event.key === 'ArrowRight') { event.preventDefault(); window.bookReaderNextPage(); }
+        if (event.key === 'ArrowLeft') { event.preventDefault(); window.bookReaderPrevPage(); }
+      });
+      modal.dataset.keyboardReady = 'true';
     }
   }
 
@@ -624,15 +790,21 @@ export function initBookLibrary(ctx) {
       readSecondsByPage: saved.readSecondsByPage,
       totalSeconds: saved.totalSeconds,
       zoom: 1,
+      mode: getPreferredReaderMode(),
       creditedPages: saved.creditedPages,
       awardingPages: new Set(),
       timer: null,
-      renderTask: null
+      renderTask: null,
+      renderTasks: new Map(),
+      renderedPages: new Set(),
+      pageObserver: null
     };
     document.getElementById('book-reader-title').textContent = chapter.title;
     document.getElementById('book-reader-book-title').textContent = book.title;
     if (status) status.textContent = 'Opening chapter…';
-    document.getElementById('book-reader-canvas').width = 1;
+    const initialCanvas = document.getElementById('book-reader-canvas');
+    if (initialCanvas) initialCanvas.width = 1;
+    ensureReaderGestureHandlers();
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
     try {
@@ -650,6 +822,16 @@ export function initBookLibrary(ctx) {
       const status = document.getElementById('book-reader-status');
       if (status) status.textContent = 'Could not open this PDF. Check the connection and try again.';
     }
+  }
+
+  async function setReaderMode(mode) {
+    if (!reader || !reader.pdf) return;
+    const nextMode = mode === 'scroll' ? 'scroll' : 'page';
+    if (reader.mode === nextMode) return;
+    reader.mode = nextMode;
+    try { localStorage.setItem('rn-book-reader-mode', nextMode); } catch (_) {}
+    await renderReaderPage();
+    updateReaderModeControls();
   }
 
   async function setReaderZoom(value) {
@@ -697,7 +879,13 @@ export function initBookLibrary(ctx) {
     await persistReaderProgress(true);
     reader.page = Math.min(reader.pageCount, Math.max(1, Number(page) || 1));
     reader.pageSeconds = Number(reader.readSecondsByPage[String(reader.page)] || 0);
-    await renderReaderPage();
+    if (reader.mode === 'scroll') {
+      const target = document.getElementById('book-reader-page-' + reader.page);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      renderReaderProgress();
+    } else {
+      await renderReaderPage();
+    }
     await persistReaderProgress(false);
   }
 
@@ -705,7 +893,10 @@ export function initBookLibrary(ctx) {
     if (!reader) return;
     if (reader.timer) clearInterval(reader.timer);
     await persistReaderProgress(true);
-    try { if (reader.renderTask && reader.renderTask.cancel) reader.renderTask.cancel(); } catch (_) {}
+    if (reader.pageObserver) {
+      try { reader.pageObserver.disconnect(); } catch (_) {}
+    }
+    cancelReaderRenderTasks();
     try { if (reader.pdf) reader.pdf.destroy(); } catch (_) {}
     reader = null;
     const shell = document.querySelector('#modal-book-reader .book-reader-shell');
@@ -733,6 +924,7 @@ export function initBookLibrary(ctx) {
   window.bookReaderPrevPage = function() { if (reader) setReaderPage(reader.page - 1); };
   window.bookReaderNextPage = function() { if (reader) setReaderPage(reader.page + 1); };
   window.bookReaderGoToPage = function(value) { if (reader) setReaderPage(value); };
+  window.bookReaderSetMode = function(mode) { if (reader) setReaderMode(mode); };
   window.bookReaderZoomIn = function() { changeReaderZoom(0.2); };
   window.bookReaderZoomOut = function() { changeReaderZoom(-0.2); };
   window.bookReaderZoomFit = function() { setReaderZoom(1); };
