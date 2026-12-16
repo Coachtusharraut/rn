@@ -535,6 +535,59 @@
       #mission-grid .mission-name { font-size:10px; }
     }
 
+
+    /* Tab isolation + natural mobile scrolling. Inactive screens must never stack. */
+    #screen-main > main.hidden { display:none !important; }
+    #screen-main > main:not(.hidden) { display:flex !important; }
+    #screen-main > main:not(#tab-home) {
+      min-height:0 !important; height:0 !important; flex:1 1 auto !important;
+      overflow-y:auto !important; overflow-x:hidden !important;
+      overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+      touch-action:pan-y; padding-bottom:14px !important;
+    }
+    #tab-tasks {
+      display:flex; flex-direction:column; align-items:stretch;
+      gap:10px !important;
+    }
+    #tab-tasks > div:first-child { flex:0 0 auto; min-height:36px; }
+    #tab-tasks #tasks-list {
+      flex:0 0 auto !important; min-height:auto !important;
+      overflow:visible !important; align-content:start;
+      grid-auto-rows:minmax(64px,auto); gap:8px !important;
+      padding-bottom:2px;
+    }
+    #tab-tasks #tasks-list > div {
+      min-height:64px; padding:9px !important; gap:8px !important;
+      border-radius:15px;
+    }
+    #tab-tasks #tasks-list > div img { width:42px !important; height:42px !important; }
+    #tab-tasks > .glass-card:last-child {
+      flex:0 0 auto; margin-top:2px;
+    }
+    #tab-leaderboard { display:flex; flex-direction:column; gap:10px !important; }
+    #tab-leaderboard > div:first-child { flex:0 0 auto; min-height:38px; }
+    #tab-leaderboard #lb-podium {
+      flex:0 0 auto !important; min-height:205px; max-height:none !important;
+      overflow:visible; padding:14px 12px 0 !important;
+    }
+    #tab-leaderboard #lb-list {
+      flex:0 0 auto !important; min-height:auto !important;
+      overflow:visible !important; padding-bottom:8px;
+    }
+    #tab-profile {
+      display:flex; flex-direction:column; gap:10px !important;
+      overflow-y:auto !important; overflow-x:hidden !important;
+      -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+      padding-bottom:18px !important;
+    }
+    #tab-profile > .glass-card { flex:0 0 auto; overflow:visible; }
+    #tab-profile #profile-presets { flex-wrap:wrap; justify-content:center; }
+    @media (max-height:760px) {
+      #tab-tasks #tasks-list { grid-auto-rows:minmax(58px,auto); gap:6px !important; }
+      #tab-tasks #tasks-list > div { min-height:58px; }
+      #tab-leaderboard #lb-podium { min-height:185px; }
+    }
+
   </style>
 </head>
 <body class="flex justify-center">
@@ -1661,6 +1714,7 @@
 
     function enterMainDashboard() {
       showScreen('main');
+      switchTab(state.activeTab || 'home');
       document.getElementById('today-date-badge').textContent = getTodayShort();
       renderPresets();
       attachFirestoreListeners();
@@ -2311,16 +2365,27 @@
 
     // ---------- Navigation ----------
     window.switchTab = (tab) => {
+      const allowedTabs = ['home', 'tasks', 'leaderboard', 'profile'];
+      if (!allowedTabs.includes(tab)) tab = 'home';
       state.activeTab = tab;
-      ['home', 'tasks', 'leaderboard', 'profile'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      allowedTabs.forEach(t => {
+        const panel = document.getElementById(`tab-${t}`);
+        const active = t === tab;
+        // Set display explicitly as well as the utility class. This prevents
+        // inactive <main> panels from stacking on top of one another on mobile.
+        panel.classList.toggle('hidden', !active);
+        panel.style.display = active ? 'flex' : 'none';
+        panel.setAttribute('aria-hidden', active ? 'false' : 'true');
+        if (active) panel.scrollTop = 0;
         const navBtn = document.getElementById(`nav-${t}`);
         if (t === tab) {
           navBtn.classList.add('text-gold-400');
           navBtn.classList.remove('text-slate-400');
+          navBtn.setAttribute('aria-current', 'page');
         } else {
           navBtn.classList.remove('text-gold-400');
           navBtn.classList.add('text-slate-400');
+          navBtn.removeAttribute('aria-current');
         }
       });
     };
