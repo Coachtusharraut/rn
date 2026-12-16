@@ -419,6 +419,27 @@
       display:flex; flex-direction:column; gap:5px;
       padding:7px 8px !important; border-radius:17px;
     }
+    #tab-home .missions-card > #daily-deadline-badge {
+      align-self:center; flex:0 0 27px; height:27px; min-height:27px;
+      display:flex; align-items:center; justify-content:center; gap:7px;
+      width:max-content; max-width:100%; margin:0 auto 1px; padding:3px 11px;
+      border:1px dashed #D5B66C; border-radius:9px;
+      background:linear-gradient(105deg,#FFF9EA 0%,#F6E8CB 100%);
+      color:#665038; box-shadow:0 2px 5px rgba(99,70,34,.09);
+      white-space:nowrap;
+    }
+    #tab-home .daily-deadline-ticket-icon {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:17px; height:17px; border-radius:5px;
+      background:#F2D68F; color:#77541E; font-size:11px; line-height:1;
+    }
+    #tab-home .daily-deadline-ticket-label {
+      color:#765B37; font-size:8px; font-weight:900; letter-spacing:.055em;
+    }
+    #tab-home .daily-deadline-ticket-time {
+      color:#A83D2D; font-size:12px; font-weight:950; letter-spacing:.045em;
+      font-variant-numeric:tabular-nums; line-height:1;
+    }
     #tab-home .missions-card > .missions-heading {
       flex:0 0 25px; min-height:25px; margin:0 !important;
       gap:5px;
@@ -1207,23 +1228,18 @@
           <!-- Today's Mission Section -->
           <div class="missions-card glass-card rounded-2xl p-2.5 relative overflow-hidden">
             <div class="absolute -top-8 -right-6 w-24 h-24 rounded-full bg-amber-400/5 blur-2xl pointer-events-none"></div>
-            <div class="missions-heading flex items-center justify-between mb-2">
+            <div id="daily-deadline-badge" class="daily-deadline-ticket" title="Update today's progress before midnight" aria-label="Daily deadline: countdown to midnight">
+              <span class="daily-deadline-ticket-icon" aria-hidden="true">🏷</span>
+              <span class="daily-deadline-ticket-label">TODAY CLOSES IN</span>
+              <span id="daily-deadline-countdown" class="daily-deadline-ticket-time">23:59:59</span>
+            </div>
+            <div class="missions-heading flex items-center justify-between">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="text-base">🎯</span>
                 <h3 class="text-sm font-extrabold text-white tracking-tight">Today's Missions</h3>
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 <button type="button" onclick="openDailyNote()" class="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[9px] font-extrabold text-emerald-800 active:scale-95" aria-label="Take today's note">📝 Note</button>
-                <div id="daily-deadline-badge" class="px-2 py-1 rounded-lg bg-rose-950/85 border border-rose-400/50 text-rose-100 flex items-center gap-1.5" title="Update today's progress before midnight" aria-label="Daily progress deadline: 11:59 PM">
-                  <span class="relative flex h-1.5 w-1.5 shrink-0">
-                    <span class="absolute inline-flex h-full w-full rounded-full bg-rose-300 opacity-70 animate-ping"></span>
-                    <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-400"></span>
-                  </span>
-                  <span class="text-right leading-tight">
-                    <span class="block text-[7px] font-extrabold tracking-wide text-rose-200">UPDATE BY 11:59 PM</span>
-                    <span id="daily-deadline-countdown" class="block text-[11px] font-black tracking-wide tabular-nums">23:59:59</span>
-                  </span>
-                </div>
               </div>
             </div>
 
