@@ -600,6 +600,36 @@
       #tab-leaderboard #lb-podium { min-height:185px; }
     }
 
+
+    /* TV library, upload and race visuals */
+    .tv-filter {
+      flex:0 0 auto; padding:7px 11px; border-radius:999px;
+      background:#fff; border:1px solid #DDEBDD; color:#486A52;
+      font-size:10px; font-weight:800;
+    }
+    .tv-filter.active { background:linear-gradient(110deg,#DDF6DF,#FFE5A2); border-color:#EBC76A; color:#254C32; }
+    .race-lane {
+      display:flex; align-items:center; gap:9px; padding:10px;
+      border:1px solid #DDEBDD; border-radius:16px;
+      background:linear-gradient(110deg,#FFFFFF,#F1F8F0);
+      box-shadow:0 3px 10px rgba(42,87,52,.06);
+    }
+    .race-lane.race-me { border:2px solid #E9B84E; background:linear-gradient(110deg,#FFF7D9,#EFF9EF); }
+    .race-rank {
+      width:25px; height:25px; flex:0 0 25px; display:flex; align-items:center; justify-content:center;
+      border-radius:9px; background:#E8F4E8; color:#275D3B; font-size:11px; font-weight:1000;
+    }
+    #tab-tv { overflow:hidden; }
+    #tv-resource-list { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+    #activity-player-wrap { min-height:220px; max-height:60dvh; aspect-ratio:16/9; background:#08120D; }
+    #activity-player-wrap video,#activity-player-wrap iframe { width:100%; height:100%; border:0; object-fit:contain; }
+    #activity-player-wrap audio { width:100%; }
+    #activity-audio-player { width:100%; }
+    nav[aria-label="Main navigation"] > button:not(:nth-child(4)) { flex:1 1 0; min-width:0; padding-left:2px !important; padding-right:2px !important; }
+    nav[aria-label="Main navigation"] > button:nth-child(4) { flex:0 0 50px; width:50px; }
+    nav[aria-label="Main navigation"] span { font-size:9px !important; }
+    @media (max-width:380px) { nav[aria-label="Main navigation"] span { font-size:8px !important; } }
+
   </style>
 </head>
 <body class="flex justify-center">
@@ -776,7 +806,7 @@
         <div class="home-dashboard-content">
 
           <!-- Level Progress Card -->
-          <div onclick="openAltitudeModal()" class="level-card glass-card rounded-2xl px-3 py-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
+          <div onclick="openLevelsModal()" class="level-card glass-card rounded-2xl px-3 py-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
             <!-- Shield Badge -->
             <div class="w-11 h-12 shrink-0 rounded-xl gold-gradient p-0.5 flex items-center justify-center shadow-lg">
               <div class="w-full h-full rounded-[10px] bg-navy-900 flex flex-col items-center justify-center">
@@ -799,16 +829,15 @@
           <!-- Compact 3-Stat Strip -->
           <div class="stats-strip glass-card rounded-xl py-1.5 px-2 grid grid-cols-3 divide-x divide-white/10 text-center">
             <div class="flex items-center justify-center gap-1.5">
-              <span class="text-sm">📅</span>
-              <span id="stat-tasks" class="text-xs font-extrabold text-white">0/8</span>
+              <span class="text-sm">🏁</span>
+              <span id="stat-tasks" class="text-xs font-extrabold text-white">#1</span>
+            </div>
+            <div class="flex items-center justify-center gap-1">
+              <span class="text-sm">🏍️</span>
+              <span id="stat-streak" class="text-xs font-extrabold text-white">Comet 100</span>
             </div>
             <div class="flex items-center justify-center gap-1">
               <span class="text-sm">⚡</span>
-              <span id="stat-streak" class="text-xs font-extrabold text-white">1 Day</span>
-              <span class="text-xs">🔥</span>
-            </div>
-            <div class="flex items-center justify-center gap-1">
-              <span class="text-sm">🪙</span>
               <span id="stat-xp" class="text-xs font-extrabold text-gold-300">0 XP</span>
             </div>
           </div>
@@ -872,6 +901,28 @@
                    class="flex-1 px-3 py-2 rounded-lg bg-navy-950/80 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
             <button onclick="saveDailyNote()" class="px-3 py-2 rounded-lg gold-gradient text-navy-950 font-extrabold text-xs active:scale-95 transition">Save</button>
           </div>
+        </div>
+      </main>
+
+      <!-- ==================== TAB TV: LEARNING LIBRARY ==================== -->
+      <main id="tab-tv" class="hidden flex-1 px-3 py-3 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-white">📺 RN TV</h2>
+            <p class="text-[10px] text-slate-400">Listen · Watch · Learn</p>
+          </div>
+          <span class="rounded-full px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Your library</span>
+        </div>
+        <div id="tv-filter-bar" class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <button onclick="setTVFilter('All')" class="tv-filter active">All</button>
+          <button onclick="setTVFilter('SM Audio')" class="tv-filter">SM Audio</button>
+          <button onclick="setTVFilter('Videos')" class="tv-filter">Videos</button>
+          <button onclick="setTVFilter('Reading')" class="tv-filter">Reading</button>
+          <button onclick="setTVFilter('Meetings')" class="tv-filter">Meetings</button>
+          <button onclick="setTVFilter('Other')" class="tv-filter">Other</button>
+        </div>
+        <div id="tv-resource-list" class="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3">
+          <div class="rounded-2xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">Your learning resources will appear here.</div>
         </div>
       </main>
 
@@ -971,8 +1022,13 @@
           <span class="text-[10px] font-bold">Tasks</span>
         </button>
 
+        <button onclick="switchTab('tv')" id="nav-tv" class="nav-section-btn flex flex-col items-center gap-0.5 px-1 py-1 text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 18v3M9 10l2 1.5L9 13M14 10h2v3h-2z"/></svg>
+          <span class="text-[10px] font-bold">TV</span>
+        </button>
+
         <!-- Center Floating Golden Eagle Altitude Button -->
-        <button onclick="openAltitudeModal()" class="-mt-6 w-14 h-14 rounded-full gold-gradient p-0.5 gold-glow flex items-center justify-center active:scale-95 transition">
+        <button onclick="openLevelsModal()" class="-mt-6 w-14 h-14 rounded-full gold-gradient p-0.5 gold-glow flex items-center justify-center active:scale-95 transition">
           <div class="w-full h-full rounded-full bg-navy-900 flex items-center justify-center">
             <svg class="w-10 h-10" viewBox="0 0 120 120" role="img" aria-label="Eagle">
               <circle cx="60" cy="60" r="56" fill="#FFFDF5" stroke="#F59E0B" stroke-width="4"/>
@@ -993,6 +1049,40 @@
           <span class="text-[10px] font-bold">Profile</span>
         </button>
       </nav>
+    </div>
+
+    <!-- ==================== MODAL: CHAMPION LEVELS ==================== -->
+    <div id="modal-levels" class="hidden fixed inset-0 z-[82] bg-black/65 backdrop-blur-sm flex items-center justify-center p-3">
+      <div class="w-full max-w-[420px] max-h-[92dvh] rounded-3xl bg-[#FFFDF7] border border-emerald-100 shadow-2xl overflow-hidden flex flex-col">
+        <div class="p-4 bg-gradient-to-r from-emerald-100 via-lime-50 to-amber-100 border-b border-emerald-100 flex items-center justify-between">
+          <div>
+            <div class="text-lg font-black text-emerald-950">🏁 Champion Levels</div>
+            <div id="my-level-summary" class="text-[11px] font-semibold text-emerald-800">Your next milestone</div>
+          </div>
+          <button onclick="closeLevelsModal()" class="w-8 h-8 rounded-full bg-white/80 text-emerald-900">✕</button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+          <div id="level-roadmap-list" class="space-y-2"></div>
+          <div class="rounded-2xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
+            <div class="text-sm font-extrabold text-emerald-950">📊 Your progress</div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-[10px] font-bold text-emerald-900">New WhatsApp contacts
+                <input id="level-contacts-input" type="number" min="0" max="100000" inputmode="numeric" class="mt-1 w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-bold text-emerald-950" />
+              </label>
+              <label class="text-[10px] font-bold text-emerald-900">DTMs completed
+                <input id="level-dtm-input" type="number" min="0" max="100000" inputmode="numeric" class="mt-1 w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-bold text-emerald-950" />
+              </label>
+            </div>
+            <div class="rounded-xl bg-white/80 p-2 flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-emerald-900">Challenge days with missions done</span>
+              <strong id="level-days-progress" class="text-sm text-emerald-800">0 / 15</strong>
+            </div>
+            <button onclick="saveLevelProgress()" class="w-full rounded-xl py-2.5 bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save my progress</button>
+            <p class="text-[9px] text-emerald-700">Contacts and DTMs are self-reported. Mission days update automatically when you complete a mission.</p>
+            <div id="level-save-status" class="text-[10px] text-emerald-800 text-center"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ==================== MODAL: FLIGHT ALTITUDE METER ==================== -->
@@ -1333,12 +1423,18 @@
         todayDate: getTodayKey(),
         completedTasks: {},
         dailyNote: '',
-        messageLink: ''
+        messageLink: '',
+        newContacts: 0,
+        dtmCount: 0,
+        missionDays: []
       },
       tasks: [...DEFAULT_TASKS],
       smAudioSchedule: {},
       pendingSMAudioSchedule: null,
       challengeTheme: { ...DEFAULT_CHALLENGE_THEME },
+      tvLibrary: [],
+      tvFilter: 'All',
+      unsubTvLibrary: null,
       teamUsers: [],
       teamPrivateMeta: [],
       unsubPrivateMeta: null,
@@ -1371,6 +1467,96 @@
       if (xp >= 50)  return { code: 'L2', title: 'Fledgling', next: 150, prev: 50 };
       return { code: 'L1', title: 'Rising Champion', next: 50, prev: 0 };
     }
+
+    const CHAMPION_LEVELS = [
+      { code:'L1', name:'Rising Champion', contacts:10, dtms:50, days:10, badge:'🥉', color:'#E7F5E9' },
+      { code:'L2', name:'Momentum Champion', contacts:25, dtms:100, days:12, badge:'🥈', color:'#E7F2FF' },
+      { code:'L3', name:'Consistency Legend', contacts:50, dtms:150, days:15, badge:'🏆', color:'#FFF1D5' }
+    ];
+
+    function getChallengeDayCount(profile = state.profile) {
+      const start = parseLocalDate(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
+      const end = parseLocalDate(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
+      if (!start || !end) return 0;
+      const days = Array.isArray(profile.missionDays) ? profile.missionDays : [];
+      return days.filter(day => day >= state.challengeTheme.startDate && day <= state.challengeTheme.endDate).length;
+    }
+
+    function getChampionLevel(profile = state.profile) {
+      const contacts = Number(profile.newContacts || 0);
+      const dtms = Number(profile.dtmCount || 0);
+      const days = getChallengeDayCount(profile);
+      let achieved = 0;
+      CHAMPION_LEVELS.forEach((level,index) => {
+        if (contacts >= level.contacts && dtms >= level.dtms && days >= level.days) achieved = index + 1;
+      });
+      const current = CHAMPION_LEVELS[Math.max(0,achieved - 1)];
+      const next = CHAMPION_LEVELS[achieved] || null;
+      const target = next || current;
+      const pct = next ? Math.round((
+        Math.min(1,contacts/target.contacts) +
+        Math.min(1,dtms/target.dtms) +
+        Math.min(1,days/target.days)
+      ) / 3 * 100) : 100;
+      return { current, next, achieved, contacts, dtms, days, pct };
+    }
+
+    window.openLevelsModal = () => {
+      document.getElementById('level-contacts-input').value = Number(state.profile.newContacts || 0);
+      document.getElementById('level-dtm-input').value = Number(state.profile.dtmCount || 0);
+      renderChampionLevels();
+      document.getElementById('modal-levels').classList.remove('hidden');
+    };
+    window.closeLevelsModal = () => document.getElementById('modal-levels').classList.add('hidden');
+
+    function renderChampionLevels() {
+      const progress = getChampionLevel();
+      const summary = document.getElementById('my-level-summary');
+      const dayCounter = document.getElementById('level-days-progress');
+      if (summary) summary.textContent = progress.next
+        ? `${progress.current.name} · Next: ${progress.next.name}`
+        : `${progress.current.name} · All milestones cleared!`;
+      if (dayCounter) dayCounter.textContent = `${progress.days} / 15 days`;
+      document.getElementById('level-roadmap-list').innerHTML = CHAMPION_LEVELS.map((level,index) => {
+        const achieved = progress.contacts >= level.contacts && progress.dtms >= level.dtms && progress.days >= level.days;
+        const isNext = !achieved && (index === progress.achieved);
+        return `
+          <div class="rounded-2xl p-3 border ${achieved ? 'border-emerald-300 bg-emerald-50' : isNext ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}">
+            <div class="flex items-center gap-2">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xl bg-white shadow-sm">${level.badge}</div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-black text-emerald-950">${level.code} · ${level.name}</div>
+                <div class="text-[9px] font-semibold text-slate-500">${achieved ? 'Unlocked' : isNext ? 'Next milestone' : 'Upcoming'}</div>
+              </div>
+              <span class="text-sm">${achieved ? '✅' : '🔒'}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 mt-2 text-center">
+              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.contacts}</div><div class="text-[8px] text-slate-500">Contacts</div></div>
+              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.dtms}</div><div class="text-[8px] text-slate-500">DTMs</div></div>
+              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.days}/15</div><div class="text-[8px] text-slate-500">Mission days</div></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.saveLevelProgress = async () => {
+      const contacts = Number(document.getElementById('level-contacts-input').value);
+      const dtms = Number(document.getElementById('level-dtm-input').value);
+      const status = document.getElementById('level-save-status');
+      if (!Number.isInteger(contacts) || contacts < 0 || contacts > 100000 ||
+          !Number.isInteger(dtms) || dtms < 0 || dtms > 100000) {
+        status.textContent = 'Enter valid whole numbers.';
+        return;
+      }
+      state.profile.newContacts = contacts;
+      state.profile.dtmCount = dtms;
+      await syncUserProfile();
+      renderAll();
+      renderChampionLevels();
+      status.textContent = 'Progress saved.';
+      showToast('Level progress updated', '🏁');
+    };
 
     // ---------- Toast & Effects ----------
     let toastTimer = null;
@@ -1565,10 +1751,12 @@
       if (state.unsubBlock) state.unsubBlock();
       if (state.unsubAudioSchedule) state.unsubAudioSchedule();
       if (state.unsubChallenge) state.unsubChallenge();
+      if (state.unsubTvLibrary) state.unsubTvLibrary();
       if (state.unsubDailyProgress) state.unsubDailyProgress();
       state.unsubBlock = null;
       state.unsubAudioSchedule = null;
       state.unsubChallenge = null;
+      state.unsubTvLibrary = null;
       state.unsubDailyProgress = null;
       state.dailyProgress = [];
       if (auth) await signOut(auth);
@@ -1658,7 +1846,10 @@
           streak: state.profile.streak,
           todayDate: state.profile.todayDate,
           completedTasks: state.profile.completedTasks,
-          dailyNote: state.profile.dailyNote || ''
+          dailyNote: state.profile.dailyNote || '',
+          newContacts: Number(state.profile.newContacts || 0),
+          dtmCount: Number(state.profile.dtmCount || 0),
+          missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : []
         }, { merge: true });
 
         // Personal message shortcuts are private to their owner and the admin.
@@ -1687,6 +1878,9 @@
           totalXP: state.profile.totalXP || 0,
           streak: state.profile.streak || 0,
           dailyNote: state.profile.dailyNote || '',
+          newContacts: Number(state.profile.newContacts || 0),
+          dtmCount: Number(state.profile.dtmCount || 0),
+          missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
           updatedAt: Date.now()
         }, { merge: true });
       } catch (err) {
@@ -1762,6 +1956,12 @@
           renderChallengeAdminEditor();
         }
       }, (err) => console.error('Challenge theme listener error:', err));
+
+      const tvLibraryDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tv_library');
+      state.unsubTvLibrary = onSnapshot(tvLibraryDoc, (snap) => {
+        state.tvLibrary = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+        renderTVLibrary();
+      }, (err) => console.error('TV library listener error:', err));
     }
 
     function enterMainDashboard() {
@@ -2035,10 +2235,15 @@
       const wasDone = !!state.profile.completedTasks[taskId];
       if (wasDone) {
         delete state.profile.completedTasks[taskId];
+        if (!Object.values(state.profile.completedTasks).some(Boolean)) {
+          state.profile.missionDays = (state.profile.missionDays || []).filter(day => day !== today);
+        }
         state.profile.todayXP = Math.max(0, state.profile.todayXP - Number(task.xp));
         state.profile.totalXP = Math.max(0, state.profile.totalXP - Number(task.xp));
       } else {
         state.profile.completedTasks[taskId] = true;
+        state.profile.missionDays = Array.isArray(state.profile.missionDays) ? state.profile.missionDays : [];
+        if (!state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
         state.profile.todayXP += Number(task.xp);
         state.profile.totalXP += Number(task.xp);
         if (ev) spawnSparks(ev.clientX || window.innerWidth / 2, ev.clientY || 300);
@@ -2254,25 +2459,27 @@
       renderAdminPasswordSetup();
 
       // Level Bar
-      const lvl = getLevelInfo(p.totalXP);
-      const lvlPct = Math.min(100, Math.max(5, Math.round(((p.totalXP - lvl.prev) / (lvl.next - lvl.prev)) * 100)));
-      document.getElementById('level-badge-num').textContent = lvl.code;
-      document.getElementById('level-title').textContent = lvl.title;
-      document.getElementById('level-xp-text').textContent = `${p.totalXP} / ${lvl.next} XP ›`;
-      document.getElementById('level-xp-bar').style.width = `${lvlPct}%`;
+      const lvl = getChampionLevel(p);
+      document.getElementById('level-badge-num').textContent = lvl.current.code;
+      document.getElementById('level-title').textContent = lvl.current.name;
+      document.getElementById('level-xp-text').textContent = lvl.next ? `Next: ${lvl.next.name} ›` : 'All levels cleared';
+      document.getElementById('level-xp-bar').style.width = `${lvl.pct}%`;
 
       // 3-Stat Strip
-      document.getElementById('stat-tasks').textContent = `${doneCount}/${totalCount}`;
-      document.getElementById('stat-streak').textContent = `${p.streak} Day${p.streak > 1 ? 's' : ''}`;
+      const raceRanked = getRankedTeam();
+      const myRaceIndex = raceRanked.findIndex(member => member.uid === state.user?.uid);
+      document.getElementById('stat-tasks').textContent = `#${myRaceIndex >= 0 ? myRaceIndex + 1 : 1}`;
+      document.getElementById('stat-streak').textContent = getBikeInfo(p.totalXP).name;
       document.getElementById('stat-xp').textContent = `${p.totalXP} XP`;
 
       // Profile Badges
-      document.getElementById('profile-level-badge').textContent = `${lvl.code} ${lvl.title}`;
+      document.getElementById('profile-level-badge').textContent = `${lvl.current.code} ${lvl.current.name}`;
       document.getElementById('profile-streak-badge').textContent = `${p.streak} Day${p.streak > 1 ? 's' : ''}`;
       document.getElementById('profile-xp-badge').textContent = `${p.totalXP} XP`;
 
       renderMissionGrid();
       renderTasksList();
+      renderTVLibrary();
       renderLeaderboard();
       updateHomeRank();
     }
@@ -2319,6 +2526,14 @@
     }
 
     // ---------- Leaderboard ----------
+    function getBikeInfo(xp = 0) {
+      if (xp >= 500) return { name:'Thunder 1000', emoji:'🏍️', color:'#E8A62A', tier:'Legend' };
+      if (xp >= 300) return { name:'Storm 500', emoji:'🏍️', color:'#8B5CF6', tier:'Pro' };
+      if (xp >= 150) return { name:'Blaze 300', emoji:'🏍️', color:'#0EA5A4', tier:'Racer' };
+      if (xp >= 50) return { name:'Sprint 150', emoji:'🏍️', color:'#3B82F6', tier:'Rider' };
+      return { name:'Comet 100', emoji:'🏍️', color:'#16A34A', tier:'Starter' };
+    }
+
     function getRankedTeam() {
       const map = new Map();
       // Only real registered team members appear on the live leaderboard.
@@ -2368,56 +2583,50 @@
       const ranked = getRankedTeam();
       const key = state.lbFilter === 'today' ? 'todayXP' : 'totalXP';
       const maxXP = Math.max(1, ranked[0]?.[key] || 1);
-
-      // Podium (2nd, 1st, 3rd)
-      const podiumOrder = [ranked[1], ranked[0], ranked[2]];
-      const podiumStyles = [
-        { rank: 2, crown: '🥈', ring: 'border-slate-300', h: 'h-14', bg: 'bg-slate-400/20' },
-        { rank: 1, crown: '👑', ring: 'border-gold-400 gold-glow', h: 'h-20', bg: 'bg-gold-500/25' },
-        { rank: 3, crown: '🥉', ring: 'border-amber-600', h: 'h-11', bg: 'bg-amber-700/25' }
-      ];
-
-      document.getElementById('lb-podium').innerHTML = podiumOrder.map((u, i) => {
-        if (!u) return '<div></div>';
-        const st = podiumStyles[i];
+      const podiumOrder = [ranked[1],ranked[0],ranked[2]];
+      const podiumLabels = ['🥈 P2','👑 P1','🥉 P3'];
+      document.getElementById('lb-podium').innerHTML = podiumOrder.map((member,index) => {
+        if (!member) return '<div></div>';
+        const bike = getBikeInfo(member.totalXP || 0);
         return `
-          <div class="flex flex-col items-center">
-            <span class="text-base mb-0.5">${st.crown}</span>
-            <img src="${u.avatar || PRESET_AVATARS[0]}" class="w-12 h-12 rounded-full object-cover border-2 ${st.ring} mb-1" alt="" />
-            <div class="text-xs font-extrabold text-white truncate max-w-[90px]">${u.name}</div>
-            <div class="text-[10px] font-black text-gold-300 mb-1.5">${u[key] || 0} XP</div>
-            <div class="w-full ${st.h} ${st.bg} border-t border-x border-white/15 rounded-t-xl flex items-center justify-center text-sm font-black text-white/80">
-              #${st.rank}
-            </div>
+          <div class="flex flex-col items-center gap-1 rounded-xl bg-white/70 border border-emerald-100 p-2">
+            <span class="text-[9px] font-black text-emerald-800">${podiumLabels[index]}</span>
+            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-11 h-11 rounded-full object-cover border-2 border-amber-300" alt="" />
+            <span class="text-[10px] font-extrabold text-emerald-950 truncate max-w-full">${escapeHtml(member.name || 'Rider')}</span>
+            <span class="text-[9px] font-black" style="color:${bike.color}">${bike.emoji} ${bike.name}</span>
+            <span class="text-[10px] font-black text-amber-800">${member[key] || 0} XP</span>
           </div>
         `;
       }).join('');
 
-      // Full List
-      document.getElementById('lb-list').innerHTML = ranked.map((u, idx) => {
-        const isMe = state.user && u.uid === state.user.uid;
-        const barW = Math.max(8, Math.round(((u[key] || 0) / maxXP) * 100));
+      document.getElementById('lb-list').innerHTML = ranked.map((member,index) => {
+        const isMe = state.user && member.uid === state.user.uid;
+        const bike = getBikeInfo(member.totalXP || 0);
+        const value = Number(member[key] || 0);
+        const barW = Math.max(5,Math.round(value/maxXP*100));
         return `
-          <div class="glass-card rounded-xl px-2.5 py-2 flex items-center gap-2.5 ${isMe ? 'border-gold-400 bg-gold-500/10' : ''}">
-            <div class="w-6 text-center text-xs font-black ${idx < 3 ? 'text-gold-400' : 'text-slate-400'}">#${idx + 1}</div>
-            <img src="${u.avatar || PRESET_AVATARS[0]}" class="w-9 h-9 rounded-full object-cover border border-gold-500/40" alt="" />
+          <div class="race-lane ${isMe ? 'race-me' : ''}">
+            <div class="race-rank">${index+1}</div>
+            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-10 h-10 rounded-full object-cover border-2 border-white shadow" alt="" />
             <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-extrabold text-white truncate">${u.name} ${isMe ? '<span class="text-[10px] text-gold-400">(You)</span>' : ''}</span>
-                <span class="text-xs font-black text-gold-300">${u[key] || 0} XP</span>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-black text-emerald-950 truncate">${escapeHtml(member.name || 'Rider')} ${isMe ? '<small>(You)</small>' : ''}</span>
+                <span class="text-[10px] font-black text-amber-800">${value} XP</span>
               </div>
-              <div class="w-full h-1.5 rounded-full bg-navy-950 overflow-hidden">
-                <div class="h-full gold-gradient rounded-full" style="width: ${barW}%;"></div>
+              <div class="relative mt-1 h-3 rounded-full bg-emerald-100 border border-emerald-200 overflow-hidden">
+                <div class="absolute inset-y-0 left-0 rounded-full" style="width:${barW}%;background:linear-gradient(90deg,#9DD9A7,${bike.color})"></div>
+                <span class="absolute top-[-3px] text-sm leading-none" style="left:calc(min(${barW}%, 92%) )">${bike.emoji}</span>
               </div>
+              <div class="mt-0.5 text-[9px] font-bold text-emerald-700">${bike.name} · ${bike.tier}</div>
             </div>
           </div>
         `;
-      }).join('');
+      }).join('') || '<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">No riders yet. Your team race starts when members join.</div>';
     }
 
     // ---------- Navigation ----------
     window.switchTab = (tab) => {
-      const allowedTabs = ['home', 'tasks', 'leaderboard', 'profile'];
+      const allowedTabs = ['home', 'tasks', 'tv', 'leaderboard', 'profile'];
       if (!allowedTabs.includes(tab)) tab = 'home';
       state.activeTab = tab;
 
@@ -3001,7 +3210,10 @@
               todayDate: today,
               completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
               dailyNote: data.dailyNote || '',
-              messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : ''
+              messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : '',
+              newContacts: Number(data.newContacts || 0),
+              dtmCount: Number(data.dtmCount || 0),
+              missionDays: Array.isArray(data.missionDays) ? data.missionDays : []
             };
             enterMainDashboard();
             syncUserProfile().catch(err => console.error('Initial daily snapshot error:', err));
