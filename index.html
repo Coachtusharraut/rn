@@ -1255,6 +1255,16 @@
       return '';
     }
 
+    function getGoogleDrivePreview(url) {
+      try {
+        const parsed = new URL(url);
+        if (!parsed.hostname.includes('drive.google.com')) return '';
+        const pathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+        const id = pathMatch?.[1] || parsed.searchParams.get('id') || '';
+        return id ? `https://drive.google.com/file/d/${id}/preview` : '';
+      } catch (_) { return ''; }
+    }
+
     function getVimeoEmbed(url) {
       try {
         const parsed = new URL(url);
@@ -1362,6 +1372,7 @@
 
       const url = option.url.trim();
       const youtubeId = getYoutubeId(url);
+      const drivePreview = getGoogleDrivePreview(url);
       const wrap = document.getElementById('activity-player-wrap');
       try {
         if (youtubeId) {
@@ -1375,6 +1386,9 @@
               if (event.data === YT.PlayerState.ENDED) window.markCurrentActivityDone(true);
             }}
           });
+        } else if (drivePreview && (option.type === 'audio' || option.type === 'link')) {
+          wrap.innerHTML = `<iframe id="activity-drive-player" src="${drivePreview}" title="${escapeHtml(option.label || 'Google Drive resource')}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+          document.getElementById('media-completion-hint').textContent = 'Google Drive preview is playing inside the app. When you finish listening or reading, mark this mission done manually.';
         } else if (option.type === 'audio' || isDirectAudio(url)) {
           wrap.innerHTML = `<div class="w-full p-4 flex flex-col items-center gap-3">
             <div class="text-5xl">🎧</div>
