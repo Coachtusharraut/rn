@@ -3206,8 +3206,6 @@
       document.getElementById('quantity-mission-input-label').textContent = settings.entryLabel;
       document.getElementById('quantity-mission-input').value = String(progress.count);
       document.getElementById('quantity-mission-help').textContent = 'Enter today’s total (not an extra amount). You earn ' + settings.xpPerUnit + ' XP for every ' + (taskId === 'contacts' ? 'new contact' : 'new message') + ', even above the goal. You can edit the total later; XP adjusts automatically.';
-        'Enter the total for today, not an extra amount. Target: ' + settings.quantityTarget +
-        '. XP is capped at ' + progress.maxXP + ' for this mission. You can edit the total later; the app adjusts only the difference.';
       previewQuantityMissionCount();
       document.getElementById('modal-quantity-mission').classList.remove('hidden');
       document.getElementById('quantity-mission-input').focus();
@@ -3359,50 +3357,30 @@
       const message = document.getElementById('tv-watch-message');
       if (time) time.textContent = `${formatWatchTime(seconds)} / ${formatWatchTime(targetSeconds)}`;
       if (bar) bar.style.width = `${pct}%`;
-       if (message) message.textContent = `1 XP per full minute · ${Math.floor(seconds/60)} XP earned` + (seconds >= targetSeconds ? ' · Watch goal complete!' : ' · ' + formatWatchTime(targetSeconds-seconds) + ' to reach the watch goal.');
+      if (message) message.textContent = seconds >= targetSeconds
+        ? `Goal reached · ${Math.floor(seconds/60)} XP earned · keep playing to earn more.`
+        : `1 XP per full minute · ${Math.floor(seconds/60)} XP earned · ${formatWatchTime(targetSeconds-seconds)} to goal.`;
     }
 
-    async function saveTVWatchProgress(completed = false) {
-      if (!currentActivity?.isTimeRewarded || !state.user || !db) return;
-      const id = currentActivity.option.id || currentActivity.taskId;
-      const previous = state.profile.tvWatchProgress || {};
-      const seconds = Math.max(Number(previous[id]?.seconds || 0),Number(currentActivity.watchSeconds || 0));
-      state.profile.tvWatchProgress = {
-        ...previous,
-        [id]: { seconds, xpMinutes:Math.max(Number(previous[id]?.xpMinutes || 0),Number(currentActivity.xpMinutes || 0)), completed:!!completed || !!previous[id]?.completed,
-      };
-      try {
-        await setDoc(doc(db,'artifacts',appId,'public','data','eagle_users',state.user.uid), {
-          tvWatchProgress:state.profile.tvWatchProgress
-        }, { merge:true });
-      } catch (err) {
-        console.warn('TV watch progress could not be saved:',err);
+    async function markTVGoalReached() {
+      const activity = currentActivity;
+      if (!activity?.isTimeRewarded || activity.goalReached || activity.tvCompleted) return;
+      activity.goalReached = true;
+      await awardPlaybackMinuteXP();
+      await saveTVWatchProgress(true,false);
+      if (activity.taskId === 'drberg') {
+        state.profile.completedTasks = state.profile.completedTasks || {};
+        state.profile.completedTasks.drberg = true;
+        refreshDailyMissionActivity();
+        saveLocalProfileCache();
+        renderAll();
+        await syncUserProfile();
+      } else {
+        renderTVLibrary();
       }
-    }
-
-    async function awardPlaybackMinuteXP() {
-      if (!currentActivity?.isTimeRewarded || !state.user) return 0;
-      const id = currentActivity.option.id || currentActivity.taskId;
-      const watchedMinutes = Math.floor(Number(currentActivity.watchSeconds || 0) / 60);
-      const previousMinutes = Number(state.profile.tvWatchProgress?.[id]?.xpMinutes || 0);
-      const creditedMinutes = Math.max(Number(currentActivity.xpMinutes || 0),previousMinutes);
-      const delta = Math.max(0,watchedMinutes-creditedMinutes);
-      if (!delta) return 0;
-      ensureTodayMissionState();
-      currentActivity.xpMinutes = watchedMinutes;
-      state.profile.todayXP = Math.max(0,Number(state.profile.todayXP || 0)+delta);
-      state.profile.totalXP = Math.max(0,Number(state.profile.totalXP || 0)+delta);
-      state.profile.tvWatchProgress = {
-        ...(state.profile.tvWatchProgress || {}),
-        [id]: { ...(state.profile.tvWatchProgress?.[id] || {}), seconds:Number(currentActivity.watchSeconds || 0), xpMinutes:watchedMinutes, completed:!!currentActivity.tvCompleted, updatedAt:Date.now(), title:currentActivity.option.label || currentActivity.option.title || '' }
-      };
-      refreshDailyMissionActivity();
-      saveLocalProfileCache();
-      renderAll();
-      await saveTVWatchProgress(false);
-      await syncUserProfile();
-      showToast('+'+delta+' XP · '+delta+' new minute'+(delta===1?'':'s')+' watched','🎧');
-      return delta;
+      const hint = document.getElementById('media-completion-hint');
+      if (hint) hint.textContent = `✅ Goal reached. You continue earning 1 XP for every additional full minute of playback.`;
+      showToast('Learning goal reached · playback XP continues!','🏆');
     }
 
     function startTVWatchClock() {
@@ -3416,16 +3394,15 @@
         const elapsed = Math.min(6,Math.max(0,(now-(currentActivity.lastTickAt || now))/1000));
         currentActivity.lastTickAt = now;
         if (document.visibilityState !== 'visible') return;
-         currentActivity.watchSeconds = Number(currentActivity.watchSeconds || 0) + elapsed;
-         await awardPlaybackMinuteXP();
-         updateTVWatchUI();
-        if (currentActivity.watchSeconds >= getTVCompletionSeconds()) {
-          await completeTVResource();
-          return;
+        currentActivity.watchSeconds = Number(currentActivity.watchSeconds || 0) + elapsed;
+        await awardPlaybackMinuteXP();
+        if (currentActivity.watchSeconds >= getTVCompletionSeconds() && !currentActivity.goalReached) {
+          await markTVGoalReached();
         }
+        updateTVWatchUI();
         if (currentActivity.watchSeconds - Number(currentActivity.lastSavedSeconds || 0) >= 30) {
           currentActivity.lastSavedSeconds = currentActivity.watchSeconds;
-          await saveTVWatchProgress(false);
+          await saveTVWatchProgress(false,false);
         }
       },5000);
     }
@@ -3442,21 +3419,26 @@
       if (currentActivity) currentActivity.isPlaying = false;
       if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
       state.tvWatchTimer = null;
-      awardPlaybackMinuteXP().catch(err => console.warn('Playback XP sync pending:',err));
-      saveTVWatchProgress(false);
+      if (currentActivity?.isTimeRewarded && currentActivity.watchSeconds >= getTVCompletionSeconds() && !currentActivity.goalReached) {
+        markTVGoalReached().catch(err => console.warn('Playback goal save pending:',err));
+      } else {
+        awardPlaybackMinuteXP().catch(err => console.warn('Playback XP sync pending:',err));
+        saveTVWatchProgress(false,false);
+      }
     }
 
-    async function completeTVResource(reason = 'watch-time target') {
+    async function completeTVResource(reason = 'resource ended') {
       if (!currentActivity?.isTimeRewarded || currentActivity.tvCompleted || currentActivity.completing) return;
       currentActivity.completing = true;
       capturePlaybackElapsed();
       await awardPlaybackMinuteXP();
+      currentActivity.goalReached = true;
       currentActivity.tvCompleted = true;
       currentActivity.completing = false;
       currentActivity.isPlaying = false;
       if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
       state.tvWatchTimer = null;
-      await saveTVWatchProgress(true);
+      await saveTVWatchProgress(true,true);
       if (currentActivity.taskId === 'drberg') {
         state.profile.completedTasks = state.profile.completedTasks || {};
         state.profile.completedTasks.drberg = true;
@@ -3475,11 +3457,12 @@
         ? `Finished ${title}! +${minutesXP} XP from ${minutesXP} full minutes. ${count} resources completed.`
         : `Learning goal reached! +${minutesXP} XP from ${minutesXP} full minutes. ${count} resources completed.`;
       const hint = document.getElementById('media-completion-hint');
-      if (hint) hint.textContent = `✅ Saved! ${minutesXP} XP earned at 1 XP per full minute.`;
+      if (hint) hint.textContent = `✅ Finished. ${minutesXP} XP earned at 1 XP per full minute.`;
       updateTVWatchUI();
       renderTVLibrary();
       showToast(message + competitive,'🏆');
     }
+
 
     window.openActivityMedia = async (taskId, optionId, suppliedOption = null) => {
       const foundTask = state.tasks.find(t => t.id === taskId);
@@ -3501,7 +3484,8 @@
          watchSeconds:Number(savedWatch.seconds || 0),
          lastSavedSeconds:Number(savedWatch.seconds || 0),
          xpMinutes:savedWatch.xpMinutes == null ? Math.floor(Number(savedWatch.seconds || 0)/60) : Number(savedWatch.xpMinutes || 0),
-         tvCompleted:!!savedWatch.completed,
+         goalReached:!!savedWatch.completed,
+          tvCompleted:!!savedWatch.finished,
          isPlaying:false
        };
       document.getElementById('media-title').textContent = option.label || getMissionDisplayTitle(task);
@@ -3546,12 +3530,15 @@
           wrap.innerHTML = `<div class="w-full p-4 flex flex-col items-center gap-3">
             <div class="text-5xl">🎧</div>
             <div class="text-xs font-bold text-white text-center">${escapeHtml(option.label || 'Audio')}</div>
-            audio id="activity-audio-player" controls preload="metadata" class="w-full"
+            <audio id="activity-audio-player" controls preload="metadata" class="w-full"><source src="${escapeHtml(url)}"></audio>
             <p class="text-[10px] text-slate-400">Audio playback stays inside ReshapeNation.</p>
           </div>`;
           const audio = document.getElementById('activity-audio-player');
+          audio.addEventListener('play', () => currentActivity?.isTimeRewarded ? startTVWatchClock() : null);
+          audio.addEventListener('pause', () => currentActivity?.isTimeRewarded ? pauseTVWatchClock() : null);
           audio.addEventListener('ended', () => currentActivity?.isTimeRewarded ? completeTVResource('audio ended') : window.markCurrentActivityDone(true));
           audio.play().catch(() => {});
+
         } else if (getVimeoEmbed(url)) {
           wrap.innerHTML = `<iframe id="activity-vimeo-player" src="${getVimeoEmbed(url)}" title="${escapeHtml(option.label || 'Video')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
           document.getElementById('media-completion-hint').textContent = 'Close this preview when finished. The mission will be marked complete.';
@@ -4201,7 +4188,7 @@
           const member=step.member;
           if(!member) return '<div class="lb-podium-slot '+step.cls+' lb-podium-empty"><span class="lb-podium-medal">🏅</span><div class="lb-podium-block" style="height:'+(step.place===1?96:step.place===2?70:56)+'px">'+step.place+'</div></div>';
           const medal=step.place===1?'👑':step.place===2?'🥈':'🥉';
-          '+(member.championLevelCode||'L0')+' · '+Number(member[key]||0)+' XP</span><div class="lb-podium-block"
+          return '<div class="lb-podium-slot '+step.cls+'"><span class="lb-podium-medal">'+medal+'</span><img class="lb-podium-avatar" src="'+escapeHtml(member.avatar||PRESET_AVATARS[0])+'" alt="" /><span class="lb-podium-name">'+escapeHtml(member.name||'Member')+(state.user&&member.uid===state.user.uid?' · YOU':'')+'</span><span class="lb-podium-score">'+(member.championLevelCode||'L0')+' · '+Number(member[key]||0)+' XP</span><div class="lb-podium-block" style="height:'+(step.place===1?96:step.place===2?70:56)+'px">'+step.label+'</div></div>';
         }).join('');
         podium.innerHTML='<div class="lb-podium-stage">'+stage+'</div><div class="mt-2 text-center text-[8px] font-bold tracking-[.12em] text-emerald-100/75">'+(periodNames[state.lbFilter]||'CHAMPIONS')+'</div>';
       }
@@ -4221,7 +4208,7 @@
       if(!list) return;
       list.innerHTML=ranked.map((member,index)=>{
         const isMe=state.user&&member.uid===state.user.uid, value=Number(member[key]||0), barW=value>0?Math.max(3,Math.round(value/maxXP*100)):0;
-        +(isMe?' <small>(You)</small>':'')+' <small class="ml-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[8px] font-black text-emerald-800">'+(member.championLevelCode||'L0')+'</small></span><span class="text-[10px] font-black text-amber-800 shrink-0">'
+        return '<div class="leaderboard-row '+(isMe?'leaderboard-me':'')+'"><div class="leaderboard-rank">'+(index===0?'👑':index+1)+'</div><img src="'+escapeHtml(member.avatar||PRESET_AVATARS[0])+'" class="rounded-full object-cover border-2 border-amber-100 shadow-sm" alt="" /><div class="flex-1 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-xs font-black text-emerald-950 truncate">'+escapeHtml(member.name||'Member')+(isMe?' <small>(You)</small>':'')+' <small class="ml-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[8px] font-black text-emerald-800">'+(member.championLevelCode||'L0')+'</small></span><span class="text-[10px] font-black text-amber-800 shrink-0">'+value+' XP</span></div><div class="mt-1 h-2 rounded-full bg-emerald-100 overflow-hidden border border-emerald-100"><div class="h-full rounded-full" style="width:'+barW+'%;background:linear-gradient(90deg,#8DD9A0,#F8C65D,#F28C28)"></div></div></div></div>';
       }).join('')||'<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">No team members yet. Invite your team to start the leaderboard.</div>';
     }
 
