@@ -1187,6 +1187,12 @@
       collection,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import {
+      getStorage,
+      ref as storageRef,
+      uploadBytes,
+      getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
 
     // ---------- Firebase Setup ----------
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'rn-team-app';
@@ -1201,11 +1207,45 @@
       measurementId: "G-PGV0R3TP8E"
     };
 
-    let app = null, auth = null, db = null;
+    let app = null, auth = null, db = null, storage = null;
     if (firebaseConfig) {
       app = initializeApp(firebaseConfig);
       auth = getAuth(app);
       db = getFirestore(app);
+      storage = getStorage(app);
+    }
+
+    // ---------- Firebase Storage uploads ----------
+    function safeStorageFileName(name) {
+      return String(name || 'resource').normalize('NFKD')
+        .replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-100) || 'resource';
+    }
+
+    async function uploadAdminResourceFile(file, folder = 'library') {
+      if (!isAdminUser() || !storage || !state.user) throw new Error('Only the admin can upload resources.');
+      if (!file) throw new Error('Choose a file first.');
+      if (file.size > 190 * 1024 * 1024) throw new Error('Please use a file smaller than 190 MB.');
+      const path = `rnchamps/resources/${state.user.uid}/${folder}/${Date.now()}_${safeStorageFileName(file.name)}`;
+      const target = storageRef(storage, path);
+      const metadata = {
+        contentType: file.type || 'application/octet-stream',
+        customMetadata: { uploadedBy: state.user.uid, originalName: file.name }
+      };
+      await uploadBytes(target, file, metadata);
+      return {
+        url: await getDownloadURL(target),
+        storagePath: path,
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        size: file.size
+      };
+    }
+
+    function inferResourceType(file, currentType = 'link') {
+      if (file.type.startsWith('video/')) return 'video';
+      if (file.type.startsWith('audio/')) return 'audio';
+      if (file.type === 'application/pdf' || file.type.startsWith('image/')) return 'link';
+      return currentType || 'link';
     }
 
     // ---------- Default Data ----------
