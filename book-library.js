@@ -691,7 +691,9 @@ export function initBookLibrary(ctx) {
       if (!reader || reader !== activeReader) return;
       const target = document.getElementById('book-reader-page-' + activeReader.page);
       if (target) {
-        wrap.scrollTop = Math.max(0, target.offsetTop - wrap.offsetTop);
+        const targetTop = target.getBoundingClientRect().top;
+        const wrapTop = wrap.getBoundingClientRect().top;
+        wrap.scrollTop = Math.max(0, wrap.scrollTop + targetTop - wrapTop);
         renderVisiblePage(target);
       }
     });
