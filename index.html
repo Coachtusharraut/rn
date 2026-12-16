@@ -1612,7 +1612,7 @@
         <div class="flex items-center justify-between mb-3">
           <div>
             <div id="task-options-title" class="text-base font-extrabold text-white">Choose an activity</div>
-            <div class="text-[10px] text-slate-400">Open a resource inside the app</div>
+            <div id="task-options-subtitle" class="text-[10px] text-slate-400">Open a resource inside the app</div>
           </div>
           <button onclick="closeTaskOptions()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
         </div>
@@ -3172,6 +3172,23 @@
       return task.title || MISSION_DISPLAY_SETTINGS[task.id]?.title || 'Mission';
     }
 
+
+    function getMissionActionChoice(task) {
+      if (!task) return null;
+      if (task.id === 'drberg') {
+        return { destination:'tv', collection:'drberg', icon:'📺', button:'Open Dr Berg on TV', hint:'Browse the Dr Berg video library.' };
+      }
+      if (task.id === 'sm_audio_1') {
+        return { destination:'tv', collection:'audio', icon:'🎧', button:'Open SM Audio on TV', hint:"Listen to today's audio or choose another." };
+      }
+      const id = String(task.id || '').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+      const title = String(task.title || '').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+      if (['reading','book read','book reading'].includes(id) || ['reading','book read','book reading'].includes(title)) {
+        return { destination:'library', icon:'📚', button:'Open Book Library', hint:'Read in the library and keep earning page XP.' };
+      }
+      return null;
+    }
+
     function getTaskOptions(task) {
       if (!task) return [];
       if (task.id === 'sm_audio_1') {
@@ -3458,6 +3475,12 @@
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
 
+      // These missions always offer content access and manual completion separately.
+      if (getMissionActionChoice(task)) {
+        window.openMissionActionChooser(taskId);
+        return;
+      }
+
       if (taskId === 'reading' || task.redirectTarget === 'library') {
         document.getElementById('modal-task-options')?.classList.add('hidden');
         window.switchTab('library');
@@ -3478,29 +3501,6 @@
         if (searchInput) searchInput.value = '';
         renderTVLibrary();
         document.getElementById('modal-task-options')?.classList.add('hidden');
-        window.switchTab('tv');
-        return;
-      }
-
-
-      // SM Audio is a shortcut to the full TV audio collection, not a
-      // one-tap completion. Members choose the audio they want to play there.
-      // Dr Berg opens the TV library's dedicated Dr Berg video collection.
-      if (taskId === 'drberg') {
-        document.getElementById('modal-task-options')?.classList.add('hidden');
-        window.setTVCollection('drberg');
-        window.switchTab('tv');
-        return;
-      }
-
-      if (taskId === 'sm_audio_1') {
-        document.getElementById('modal-task-options')?.classList.add('hidden');
-        state.tvCollectionFilter = 'audio';
-        state.tvFilter = 'All';
-        state.tvSearchQuery = '';
-        const search = document.getElementById('tv-search-input');
-        if (search) search.value = '';
-        renderTVLibrary();
         window.switchTab('tv');
         return;
       }
@@ -3612,11 +3612,65 @@
       if (newBadge > previousBadge) showToast(CHAMPION_LEVELS[newBadge].name + ' unlocked!','🏆');
     };
 
-        window.openTaskOptions = (taskId) => {
+    window.openMissionActionChooser = (taskId) => {
+      const task = state.tasks.find(t => t.id === taskId);
+      const choice = getMissionActionChoice(task);
+      if (!task || !choice) return;
+      selectedTaskId = taskId;
+      const done = !!state.profile.completedTasks?.[taskId];
+      const xp = Math.max(0,Number(task.xp || 0));
+      document.getElementById('task-options-title').textContent = `${task.emoji || choice.icon} ${getMissionDisplayTitle(task)}`;
+      document.getElementById('task-options-subtitle').textContent = 'Choose how you want to complete this mission.';
+      const list = document.getElementById('task-options-list');
+      const safeId = escapeHtml(taskId);
+      list.innerHTML = `
+        <button type="button" onclick="openMissionChoiceContent('${safeId}')" class="w-full rounded-xl border border-amber-200 bg-gradient-to-r from-[#FFF9E9] to-[#F5E7C8] p-3 text-left flex items-center gap-3 active:scale-[.99]">
+          <span class="w-10 h-10 shrink-0 rounded-xl bg-[#EED69C] text-[#735422] flex items-center justify-center text-xl">${choice.icon}</span>
+          <span class="flex-1 min-w-0">
+            <span class="block text-xs font-extrabold text-[#4E3A22]">${choice.button}</span>
+            <span class="block text-[10px] text-[#806A45]">${choice.hint}</span>
+          </span>
+          <span class="text-[#8A6729] text-lg">›</span>
+        </button>
+        <button type="button" ${done ? 'disabled' : ''} onclick="markMissionCompleteManually('${safeId}')" class="w-full rounded-xl border ${done ? 'border-emerald-200 bg-emerald-50' : 'border-emerald-300 bg-emerald-700'} p-3 text-left flex items-center gap-3 ${done ? 'opacity-90 cursor-default' : 'active:scale-[.99]'}">
+          <span class="w-10 h-10 shrink-0 rounded-xl ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-600 text-white'} flex items-center justify-center text-xl">${done ? '✓' : '☑'}</span>
+          <span class="flex-1 min-w-0">
+            <span class="block text-xs font-extrabold ${done ? 'text-emerald-900' : 'text-white'}">${done ? 'Marked Complete' : 'Mark Complete'}</span>
+            <span class="block text-[10px] ${done ? 'text-emerald-700' : 'text-emerald-100'}">${done ? 'Mission already ticked for today.' : (xp > 0 ? '+' + xp + ' XP added to today’s score.' : 'Tick this mission manually for today.')}</span>
+          </span>
+          <span class="${done ? 'text-emerald-700' : 'text-emerald-100'} text-lg">${done ? '✓' : '›'}</span>
+        </button>
+      `;
+      document.getElementById('modal-task-options').classList.remove('hidden');
+    };
+
+    window.openMissionChoiceContent = (taskId) => {
+      const task = state.tasks.find(t => t.id === taskId);
+      const choice = getMissionActionChoice(task);
+      if (!task || !choice) return;
+      window.closeTaskOptions();
+      if (choice.destination === 'library') {
+        window.switchTab('library');
+        return;
+      }
+      window.setTVCollection(choice.collection);
+      window.switchTab('tv');
+    };
+
+    window.markMissionCompleteManually = async (taskId) => {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task || !getMissionActionChoice(task) || state.profile.completedTasks?.[taskId]) return;
+      await window.toggleTask(taskId);
+      // Keep the content shortcut available after the mission is ticked.
+      window.openMissionActionChooser(taskId);
+    };
+
+    window.openTaskOptions = (taskId) => {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
       selectedTaskId = taskId;
       document.getElementById('task-options-title').textContent = `${task.emoji || ''} ${getMissionDisplayTitle(task)}`;
+      document.getElementById('task-options-subtitle').textContent = 'Open a resource inside the app.';
       const options = getTaskOptions(task);
       const usable = options.filter(option => option.url && /^https?:\/\//i.test(option.url));
       const list = document.getElementById('task-options-list');
@@ -3754,12 +3808,14 @@
       await awardPlaybackMinuteXP();
       await saveTVWatchProgress(true,false);
       if (activity.taskId === 'drberg') {
-        state.profile.completedTasks = state.profile.completedTasks || {};
-        state.profile.completedTasks.drberg = true;
-        refreshDailyMissionActivity();
-        saveLocalProfileCache();
-        renderAll();
-        await syncUserProfile();
+        if (!state.profile.completedTasks?.drberg) {
+          await window.toggleTask('drberg');
+        } else {
+          refreshDailyMissionActivity();
+          saveLocalProfileCache();
+          renderAll();
+          await syncUserProfile();
+        }
       } else {
         renderTVLibrary();
       }
@@ -3824,13 +3880,8 @@
       if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
       state.tvWatchTimer = null;
       await saveTVWatchProgress(true,true);
-      if (currentActivity.taskId === 'drberg') {
-        state.profile.completedTasks = state.profile.completedTasks || {};
-        state.profile.completedTasks.drberg = true;
-        refreshDailyMissionActivity();
-        saveLocalProfileCache();
-        renderAll();
-        await syncUserProfile();
+      if (currentActivity.taskId === 'drberg' && !state.profile.completedTasks?.drberg) {
+        await window.toggleTask('drberg');
       }
       const count = Object.values(state.profile.tvWatchProgress || {}).filter(item => item?.completed).length;
       const title = currentActivity.option.label || 'this resource';
@@ -4379,8 +4430,9 @@
       const grid = document.getElementById('mission-grid');
       grid.innerHTML = getOrderedMissionTasks().map(task => {
         const quantityProgress = getQuantityMissionProgress(task.id);
-        const done = task.id === 'drberg' ? false : (quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[task.id]);
+        const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[task.id];
         const hasLinks = getTaskOptions(task).some(option => option.url);
+        const hasActionChoice = !!getMissionActionChoice(task);
         const title = getMissionDisplayTitle(task);
         const countLabel = quantityProgress ? quantityProgress.count + '/' + quantityProgress.target : task.countLabel || '';
         const xpLabel = getMissionTileXPLabel(task);
@@ -4392,7 +4444,7 @@
               onerror="this.src='https://placehold.co/200x200/2F6B47/FFFFFF?text=Mission'"
               alt="" class="mission-img" />
             <span class="mission-shade"></span>
-            ${task.id === 'drberg' ? '<span class="mission-check">↗</span>' : (done ? '<span class="mission-check">✓</span>' : (!quantityProgress && hasLinks ? '<span class="mission-check">↗</span>' : ''))}
+            ${done ? '<span class="mission-check">✓</span>' : ((hasActionChoice || (!quantityProgress && hasLinks)) ? '<span class="mission-check">↗</span>' : '')}
             <span class="mission-content">
               <span class="mission-name">
                 <span class="mission-name-text">${escapeHtml(task.emoji || '')} ${escapeHtml(title)}</span>
@@ -4409,7 +4461,7 @@
       const el = document.getElementById('tasks-list');
       el.innerHTML = getOrderedMissionTasks().map(t => {
         const quantityProgress = getQuantityMissionProgress(t.id);
-        const done = t.id === 'drberg' ? false : (quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[t.id]);
+        const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[t.id];
         const countLabel = quantityProgress ? quantityProgress.count + '/' + quantityProgress.target : t.countLabel || '';
         const xpLabel = getMissionTileXPLabel(t);
         return `
