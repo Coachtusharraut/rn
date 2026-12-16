@@ -3513,7 +3513,9 @@
       const lastDay=new Date(year,month,0).getDate(), offset=(first.getDay()+6)%7, records=getMyProgressRecords();
       const monthRows=[...records.entries()].filter(([date,record])=>date.startsWith(state.progressCalendarMonth)&&getProgressRecordActivity(record));
       const monthXP=monthRows.reduce((sum,row)=>sum+Number(row[1].todayXP||0),0);
-      summary.innerHTML=[{value:monthRows.length,label:'ACTIVE DAYS'},{value:monthXP,label:'XP THIS MONTH'},{value:Number(state.profile.streak||0),label:'CURRENT STREAK'}].map(item=>'<div class="progress-summary-card"><div class="progress-summary-value">'+item.value+'</div><div class="progress-summary-label">'+item.label+'</div></div>').join('');
+      const weekStart=getWeekStartKey(), todayKey=getTodayKey();
+      const weekXP=[...records.entries()].filter(([date])=>date>=weekStart&&date<=todayKey).reduce((sum,row)=>sum+Number(row[1].todayXP||0),0);
+      summary.innerHTML=[{value:monthRows.length,label:'ACTIVE DAYS'},{value:monthXP,label:'XP THIS MONTH'},{value:weekXP,label:'XP THIS WEEK'}].map(item=>'<div class="progress-summary-card"><div class="progress-summary-value">'+item.value+'</div><div class="progress-summary-label">'+item.label+'</div></div>').join('');
       const cells=[];
       for(let i=0;i<offset;i++) cells.push('<div aria-hidden="true"></div>');
       for(let day=1;day<=lastDay;day++){
