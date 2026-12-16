@@ -2276,7 +2276,10 @@
         };
         const script = document.createElement('script');
         script.src = 'https://www.youtube.com/iframe_api';
-        script.onerror = () => reject(new Error('YouTube player could not load'));
+        script.onerror = () => {
+          youtubeApiPromise = null;
+          reject(new Error('YouTube player could not load'));
+        };
         document.head.appendChild(script);
       });
       return youtubeApiPromise;
@@ -3334,12 +3337,31 @@
     function normalizeSheetDate(value) {
       const raw = String(value || '').trim();
       if (!raw) return '';
-      let match = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-      if (match) return `${match[1]}-${match[2].padStart(2,'0')}-${match[3].padStart(2,'0')}`;
-      match = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
-      if (match) return `${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}`;
+
+      const toKey = (year, month, day) => {
+        if (!Number.isInteger(year) || year < 1900 || year > 2200 ||
+            !Number.isInteger(month) || !Number.isInteger(day)) return '';
+        const parsed = new Date(year, month - 1, day);
+        if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) return '';
+        return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      };
+
+      let match = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:\s.*)?$/);
+      if (match) return toKey(Number(match[1]), Number(match[2]), Number(match[3]));
+
+      match = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s.*)?$/);
+      if (match) {
+        const first = Number(match[1]);
+        const second = Number(match[2]);
+        const year = Number(match[3]);
+        // Prefer Indian DD/MM/YYYY; infer MM/DD/YYYY only when the second value exceeds 12.
+        if (first > 12 && second <= 12) return toKey(year, second, first);
+        if (second > 12 && first <= 12) return toKey(year, first, second);
+        return toKey(year, second, first);
+      }
+
       const parsed = new Date(raw);
-      if (!isNaN(parsed)) return `${parsed.getFullYear()}-${String(parsed.getMonth()+1).padStart(2,'0')}-${String(parsed.getDate()).padStart(2,'0')}`;
+      if (!isNaN(parsed)) return toKey(parsed.getFullYear(), parsed.getMonth() + 1, parsed.getDate());
       return '';
     }
 
