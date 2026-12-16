@@ -11,6 +11,10 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
+    function isNotBlocked(appId, userId) {
+      return !exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/blocked_users/$(userId));
+    }
+
     // Shared leaderboard profiles: all signed-in members can view the leaderboard.
     // Members can only modify their own profile; the administrator can manage all.
     match /artifacts/{appId}/public/data/eagle_users/{userId} {
@@ -18,6 +22,7 @@ service cloud.firestore {
       allow create, update: if isAdmin() || (
         signedIn()
         && request.auth.uid == userId
+        && isNotBlocked(appId, userId)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly([
           'uid','name','avatar','todayXP','totalXP','streak',
@@ -42,7 +47,12 @@ service cloud.firestore {
 
     // Private email metadata: readable by the account owner and administrator only.
     match /artifacts/{appId}/private_user_meta/{userId} {
-      allow read, write: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == userId
+        && isNotBlocked(appId, userId)
+      );
       allow delete: if isAdmin();
     }
 
