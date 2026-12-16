@@ -739,8 +739,8 @@
         </div>
 
         <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
-          <button onclick="addAdminTaskRow()" class="flex-1 py-2 rounded-xl bg-white/10 text-white text-xs font-bold">+ Add Task</button>
-          <button onclick="saveAdminTasks()" class="flex-1 py-2 rounded-xl gold-gradient text-navy-950 text-xs font-extrabold gold-glow">Save All</button>
+          <button onclick="addAdminTaskRow()" class="flex-1 py-2 rounded-xl bg-white/10 text-white text-xs font-bold">+ Mission</button>
+          <button onclick="saveAdminTasks()" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-xs font-extrabold">Save changes</button>
         </div>
       </div>
     </div>
@@ -2056,42 +2056,58 @@
       }
     };
 
+    let openMissionEditorIndex = null;
+
     function renderAdminEditor() {
-      document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((t, i) => {
-        const options = Array.isArray(t.options) ? t.options : [];
+      document.getElementById('admin-tasks-editor').innerHTML = draftTasks.map((task, index) => {
+        const options = Array.isArray(task.options) ? task.options : [];
+        const hasConfiguredLinks = options.filter(option => option.url).length;
         return `
-          <div class="bg-navy-950/80 border border-white/10 rounded-xl p-2.5 space-y-2">
-            <div class="flex items-center gap-1.5">
-              <input value="${escapeHtml(t.emoji || '⭐')}" onchange="updateDraftTask(${i}, 'emoji', this.value)" class="w-9 text-center py-1 rounded-lg bg-navy-900 border border-white/10 text-xs text-white" aria-label="Mission emoji" />
-              <input value="${escapeHtml(t.title || '')}" onchange="updateDraftTask(${i}, 'title', this.value)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-navy-900 border border-white/10 text-xs font-bold text-white" placeholder="Task name" aria-label="Mission title" />
-              <input type="number" min="0" value="${Number(t.xp || 0)}" onchange="updateDraftTask(${i}, 'xp', Math.max(0, Number(this.value)))" class="w-12 text-center py-1 rounded-lg bg-navy-900 border border-gold-500/30 text-xs font-bold text-gold-300" aria-label="XP points" />
-              <button onclick="removeDraftTask(${i})" class="w-7 h-7 shrink-0 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-bold" aria-label="Remove mission">✕</button>
-            </div>
-            <input value="${escapeHtml(t.img || '')}" onchange="updateDraftTask(${i}, 'img', this.value)" class="w-full px-2 py-1.5 rounded-lg bg-navy-900 border border-white/10 text-[10px] text-slate-200" placeholder="Mission image URL" aria-label="Mission image URL" />
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-extrabold text-gold-300">ACTIVITY LINKS · ${options.length}</span>
-              <button onclick="addMissionOption(${i})" class="px-2 py-1 rounded-lg bg-gold-500/15 border border-gold-400/30 text-gold-300 text-[10px] font-bold">+ Add option</button>
-            </div>
-            ${options.map((o, oi) => `
-              <div class="rounded-lg bg-navy-900/80 border border-white/10 p-2 space-y-1.5">
-                <div class="flex gap-1.5">
-                  <input value="${escapeHtml(o.label || '')}" onchange="updateMissionOption(${i},${oi},'label',this.value)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-white" placeholder="Button label (Cardio / Yoga / Book)" />
-                  <select onchange="updateMissionOption(${i},${oi},'type',this.value)" class="w-[84px] px-1 py-1 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-white">
-                    <option value="video" ${o.type==='video'?'selected':''}>Video</option>
-                    <option value="audio" ${o.type==='audio'?'selected':''}>Audio</option>
-                    <option value="link" ${o.type==='link'?'selected':''}>Read / Link</option>
-                  </select>
-                  <button onclick="removeMissionOption(${i},${oi})" class="w-7 rounded-lg bg-rose-500/15 text-rose-300 text-xs">✕</button>
-                </div>
-                <input value="${escapeHtml(o.url || '')}" onchange="updateMissionOption(${i},${oi},'url',this.value)" class="w-full px-2 py-1.5 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-white" placeholder="Paste video / audio / book URL (https://…)" />
-                <select onchange="updateMissionOption(${i},${oi},'schedule',this.value)" class="w-full px-2 py-1 rounded-lg bg-navy-950 border border-white/10 text-[10px] text-slate-200">
-                  <option value="all" ${(o.schedule||'all')==='all'?'selected':''}>Show every day</option>
-                  <option value="association" ${o.schedule==='association'?'selected':''}>Association days (Mon, Tue, Thu, Sun)</option>
-                  <option value="other" ${o.schedule==='other'?'selected':''}>Other days</option>
-                </select>
+          <details class="mission-editor-card rounded-xl border border-white/10 bg-slate-900/80 overflow-hidden" ${openMissionEditorIndex === index ? 'open' : ''}>
+            <summary class="list-none cursor-pointer flex items-center gap-2.5 p-3">
+              <span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl bg-gradient-to-br from-cyan-300/20 to-violet-300/20 border border-white/10">${escapeHtml(task.emoji || '⭐')}</span>
+              <span class="flex-1 min-w-0">
+                <span class="block text-xs font-extrabold text-white truncate">${escapeHtml(task.title || 'New mission')}</span>
+                <span class="block text-[9px] text-slate-400">${hasConfiguredLinks} link(s) · ${Number(task.xp || 0)} XP</span>
+              </span>
+              <span class="px-2 py-1 rounded-lg bg-cyan-300/10 text-cyan-200 text-[10px] font-bold">Edit</span>
+              <span class="text-slate-400">⌄</span>
+            </summary>
+            <div class="border-t border-white/10 p-3 space-y-2.5">
+              <div class="grid grid-cols-[48px_minmax(0,1fr)_58px] gap-2">
+                <input value="${escapeHtml(task.emoji || '⭐')}" onchange="updateDraftTask(${index}, 'emoji', this.value)" class="w-full text-center px-1 py-2 rounded-lg bg-slate-950 border border-white/10 text-sm text-white" aria-label="Mission icon" />
+                <input value="${escapeHtml(task.title || '')}" onchange="updateDraftTask(${index}, 'title', this.value)" class="min-w-0 w-full px-2 py-2 rounded-lg bg-slate-950 border border-white/10 text-xs font-bold text-white" placeholder="Mission name" aria-label="Mission name" />
+                <input type="number" min="0" value="${Number(task.xp || 0)}" onchange="updateDraftTask(${index}, 'xp', Math.max(0, Number(this.value)))" class="w-full px-1 py-2 rounded-lg bg-slate-950 border border-white/10 text-center text-xs font-bold text-cyan-200" aria-label="XP" />
               </div>
-            `).join('')}
-          </div>`;
+              <input value="${escapeHtml(task.img || '')}" onchange="updateDraftTask(${index}, 'img', this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-white/10 text-[10px] text-slate-200" placeholder="Image URL (optional)" aria-label="Mission image URL" />
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-slate-300">RESOURCES</span>
+                <button onclick="addMissionOption(${index})" class="px-3 py-1.5 rounded-lg bg-cyan-300 text-slate-950 text-[10px] font-extrabold">+ Add link</button>
+              </div>
+              ${options.length ? options.map((option, optionIndex) => `
+                <div class="rounded-xl bg-slate-950/80 border border-white/10 p-2.5 space-y-2">
+                  <div class="flex items-center gap-2">
+                    <input value="${escapeHtml(option.label || '')}" onchange="updateMissionOption(${index},${optionIndex},'label',this.value)" class="flex-1 min-w-0 px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-white" placeholder="Button name" />
+                    <select onchange="updateMissionOption(${index},${optionIndex},'type',this.value)" class="w-[90px] px-1.5 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white">
+                      <option value="video" ${option.type==='video'?'selected':''}>Video</option>
+                      <option value="audio" ${option.type==='audio'?'selected':''}>Audio</option>
+                      <option value="link" ${option.type==='link'?'selected':''}>Reading</option>
+                    </select>
+                    <button onclick="removeMissionOption(${index},${optionIndex})" class="w-8 h-8 rounded-lg bg-rose-400/10 text-rose-300 text-sm">×</button>
+                  </div>
+                  <input value="${escapeHtml(option.url || '')}" onchange="updateMissionOption(${index},${optionIndex},'url',this.value)" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-white" placeholder="Paste link here" />
+                  ${task.id === 'meetaudio' ? `
+                    <select onchange="updateMissionOption(${index},${optionIndex},'schedule',this.value)" class="w-full px-2 py-2 rounded-lg bg-slate-900 border border-white/10 text-[10px] text-slate-200">
+                      <option value="all" ${(option.schedule||'all')==='all'?'selected':''}>Every day</option>
+                      <option value="association" ${option.schedule==='association'?'selected':''}>Association days</option>
+                      <option value="other" ${option.schedule==='other'?'selected':''}>Other days</option>
+                    </select>
+                  ` : ''}
+                </div>
+              `).join('') : '<div class="py-3 text-center text-[10px] text-slate-500">No links yet · This mission can be marked manually.</div>'}
+            </div>
+          </details>
+        `;
       }).join('');
     }
 
@@ -2100,6 +2116,7 @@
       const task = draftTasks[taskIdx];
       task.options = Array.isArray(task.options) ? task.options : [];
       task.options.push({ id:'option_' + Date.now(), label:'New option', type:'video', url:'', schedule:'all' });
+      openMissionEditorIndex = taskIdx;
       renderAdminEditor();
     };
     window.updateMissionOption = (taskIdx, optionIdx, field, value) => {
@@ -2109,6 +2126,7 @@
     window.removeMissionOption = (taskIdx, optionIdx) => {
       if (!isAdminUser()) return;
       draftTasks[taskIdx]?.options?.splice(optionIdx,1);
+      openMissionEditorIndex = taskIdx;
       renderAdminEditor();
     };
 
