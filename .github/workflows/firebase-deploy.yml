@@ -28,22 +28,24 @@ jobs:
           unzip -j "$RUNNER_TEMP/rnchamps-book-chapters.zip" '*.pdf' -d books/raw
           python -m pip install --quiet pymupdf
           python - <<'PY'
-          import fitz
+          import pymupdf
           from pathlib import Path
-          import re
 
           raw = Path("books/raw")
           books = Path("books")
           files = sorted(
               [p for p in raw.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"],
-              key=lambda p: int(re.match(r"^\\d+", p.name).group()) if re.match(r"^\\d+", p.name) else 10**9
+              key=lambda p: int(p.name.split(" - ", 1)[0])
           )
           if len(files) != 30:
               raise SystemExit(f"Expected 30 chapter PDFs in source ZIP; found {len(files)}")
 
-          # The old first PDF contains the 21-page opening material plus Chapter 1.
-          # Separate the opening material so shuffle/daily reading can select chapters only.
-          first = fitz.open(files[0])
+          # Select Chapter 1's original combined PDF by its exact filename prefix,
+          # never by arbitrary filesystem iteration order.
+          first_candidates = [p for p in files if p.name.startswith("01 - Introduction and Part 1 Chapter 01")]
+          if len(first_candidates) != 1:
+              raise SystemExit(f"Expected exactly one combined opening/Chapter 1 PDF; found {len(first_candidates)}")
+          first = pymupdf.open(str(first_candidates[0]))
           if len(first) != 33:
               raise SystemExit(f"Expected 33 pages in the original combined first PDF; found {len(first)}")
 
@@ -55,12 +57,12 @@ jobs:
               ("front-05-nine-suggestions.pdf", 16, 21),
           ]
           for filename, start, end in front_sections:
-              part = fitz.open()
+              part = pymupdf.open()
               part.insert_pdf(first, from_page=start, to_page=end - 1)
               part.save(books / filename, garbage=4, deflate=True)
               part.close()
 
-          chapter_one = fitz.open()
+          chapter_one = pymupdf.open()
           chapter_one.insert_pdf(first, from_page=21, to_page=32)
           chapter_one.save(books / "chapter-01.pdf", garbage=4, deflate=True)
           chapter_one.close()
