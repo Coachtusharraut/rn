@@ -3271,6 +3271,7 @@
     window.toggleTask = async (taskId, ev) => {
       const task = state.tasks.find(t => t.id === taskId);
       if (!task) return;
+      const previousBadge = getChampionLevel().achieved;
 
       const today = getTodayKey();
       if (state.profile.todayDate !== today) {
@@ -3310,7 +3311,10 @@
       updateWeeklyXPForToday();
 
       renderAll();
+      if (!document.getElementById('modal-levels')?.classList.contains('hidden')) renderChampionLevels();
       await syncUserProfile();
+      const newBadge = getChampionLevel().achieved;
+      if (newBadge > previousBadge) showToast(CHAMPION_LEVELS[newBadge].name + ' unlocked!', '🏆');
     };
 
     window.openDailyNote = () => {
