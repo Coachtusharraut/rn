@@ -689,16 +689,37 @@
         </div>
 
         <div class="grid grid-cols-3 gap-1.5 mb-3">
-          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-1 rounded-lg gold-gradient text-navy-950 text-[10px] font-extrabold">Missions & Links</button>
-          <button id="admin-tab-members" onclick="switchAdminSection('members')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">Team Progress</button>
-          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">SM Audio Sheet</button>
+          <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="py-2 px-1 rounded-lg bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-[10px] font-extrabold">📊 Overview</button>
+          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">🎯 Missions</button>
+          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">🎧 SM Audio</button>
         </div>
-        <div id="admin-tasks-panel" class="flex-1 min-h-0 flex flex-col">
+        <div id="admin-overview-panel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11px] font-extrabold text-white">TEAM ACTIVITY</div>
+            <div class="flex gap-1">
+              <button id="admin-range-1" onclick="setAdminProgressDays(1)" class="px-2 py-1 rounded-lg bg-cyan-300 text-slate-950 text-[10px] font-extrabold">Today</button>
+              <button id="admin-range-7" onclick="setAdminProgressDays(7)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-bold">7 days</button>
+              <button id="admin-range-30" onclick="setAdminProgressDays(30)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-bold">30 days</button>
+            </div>
+          </div>
+          <div id="admin-overview-stats" class="grid grid-cols-2 gap-2"></div>
+          <div class="rounded-xl bg-slate-900/75 border border-white/10 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-xs font-extrabold text-white">Mission completion</div>
+              <div id="admin-chart-caption" class="text-[9px] text-slate-400"></div>
+            </div>
+            <div id="admin-task-breakdown" class="space-y-2"></div>
+          </div>
+          <div class="rounded-xl bg-slate-900/75 border border-white/10 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-xs font-extrabold text-white">Member progress</div>
+              <div id="admin-member-count" class="text-[9px] text-slate-400"></div>
+            </div>
+            <div id="admin-members-list" class="space-y-2"></div>
+          </div>
+        </div>
+        <div id="admin-tasks-panel" class="hidden flex-1 min-h-0 flex flex-col">
           <div id="admin-tasks-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
-        </div>
-        <div id="admin-members-panel" class="hidden flex-1 min-h-0 flex flex-col">
-          <div id="admin-summary" class="text-[11px] text-gold-300 font-bold mb-2"></div>
-          <div id="admin-members-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
         </div>
         <div id="admin-audio-panel" class="hidden flex-1 min-h-0 flex flex-col gap-2">
           <div class="rounded-xl border border-gold-500/25 bg-navy-950/70 p-3">
