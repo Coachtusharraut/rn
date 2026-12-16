@@ -951,37 +951,21 @@
           </div>
           <button id="tv-admin-edit-btn" onclick="openAdminModal();switchAdminSection('tv')" class="hidden rounded-xl px-3 py-2 bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">＋ Add</button>
         </div>
-        <div id="tv-featured" class="rounded-2xl overflow-hidden border border-amber-200 shadow-md bg-gradient-to-r from-emerald-900 to-emerald-700 text-white">
-          <div class="px-3 pt-3 pb-2 flex items-center justify-between">
-            <span class="text-[10px] font-black uppercase tracking-wider text-amber-200">⭐ Today's Recommended</span>
-            <span id="tv-featured-category" class="text-[9px] font-bold text-emerald-100">Pick of the day</span>
-          </div>
-          <div class="px-3 pb-3 flex items-center gap-3">
-            <div class="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center text-2xl shrink-0">▶️</div>
-            <div class="flex-1 min-w-0">
-              <div id="tv-featured-title" class="text-sm font-extrabold leading-tight line-clamp-2">Loading today's pick…</div>
-              <div id="tv-featured-speaker" class="text-[9px] text-emerald-100 mt-1 truncate"></div>
-            </div>
-            <button id="tv-featured-play" onclick="playFeaturedTV()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-200 to-orange-300 text-emerald-950 text-[10px] font-black shrink-0">PLAY ▶</button>
-          </div>
+        <div id="tv-featured" class="tv-quickbar">
+          <button id="tv-featured-play" onclick="playFeaturedTV()" class="tv-quick-icon" aria-label="Play today's SM Audio">🎧</button>
+          <button onclick="playFeaturedTV()" class="tv-quick-copy">
+            <span class="tv-quick-label">TODAY'S SM AUDIO</span>
+            <span id="tv-featured-title" class="tv-quick-title">Loading audio…</span>
+          </button>
+          <button onclick="shuffleLuckyTV()" class="tv-quick-icon tv-dice" aria-label="Shuffle another SM Audio">🎲</button>
         </div>
-        <div class="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 to-amber-50 p-3 flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-extrabold text-violet-950">🎲 Lucky Pick</div>
-            <div id="tv-lucky-title" class="text-[10px] text-violet-800 truncate">Let the app choose something new for you.</div>
-          </div>
-          <button onclick="shuffleLuckyTV()" class="px-3 py-2 rounded-xl bg-violet-700 text-white text-[10px] font-extrabold shrink-0">SHUFFLE</button>
+        <div class="tv-search-wrap">
+          <span class="text-base">⌕</span>
+          <input id="tv-search-input" type="search" oninput="setTVSearch(this.value)" placeholder="Search all audios & videos…" autocomplete="off" />
+          <button id="tv-search-clear" onclick="clearTVSearch()" aria-label="Clear search">×</button>
         </div>
-        <div id="tv-lucky-result" class="hidden rounded-xl bg-white border border-violet-100 px-3 py-2 flex items-center justify-between gap-2">
-          <div id="tv-lucky-result-title" class="text-[11px] font-extrabold text-violet-950 min-w-0"></div>
-          <button onclick="playLuckyTV()" class="px-3 py-2 rounded-lg bg-amber-300 text-amber-950 text-[10px] font-extrabold shrink-0">Play</button>
-        </div>
-        <div>
-          <div class="text-[10px] font-extrabold text-emerald-900 mb-1.5">EXPLORE BY CATEGORY</div>
-          <div id="tv-filter-bar" class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar"></div>
-        </div>
-        <div id="tv-progress-nudge" class="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-[10px] font-bold text-emerald-900"></div>
-        <div id="tv-resource-list" class="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3">
+        <div id="tv-filter-bar" class="tv-category-strip no-scrollbar"></div>
+        <div id="tv-resource-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-3">
           <div class="rounded-2xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">Your learning resources will appear here.</div>
         </div>
       </main>
@@ -1518,6 +1502,9 @@
       tvLibrary: [],
       tvSeedItems: [],
       tvSeedLoaded: false,
+      tvCategories: ['Partner Building','Personal Growth','PV & Productivity','Product & Retail','Business & Leadership','Success Stories'],
+      tvWatchMinutes: 10,
+      tvSearchQuery: '',
       tvFilter: 'All',
       tvRecommendedId: null,
       tvLuckyItemId: null,
@@ -2215,7 +2202,7 @@
     }
 
     // ---------- TV watch-time tracking ----------
-    const TV_VIDEO_COMPLETION_SECONDS = 600;
+    function getTVCompletionSeconds() { return Math.max(1,Number(state.tvWatchMinutes || 10))*60; }
 
     function formatWatchTime(seconds) {
       const value = Math.max(0,Math.floor(seconds || 0));
@@ -2225,15 +2212,16 @@
     function updateTVWatchUI() {
       if (!currentActivity?.isTV) return;
       const seconds = Number(currentActivity.watchSeconds || 0);
-      const pct = Math.min(100,Math.round(seconds / TV_VIDEO_COMPLETION_SECONDS * 100));
+      const targetSeconds = getTVCompletionSeconds();
+      const pct = Math.min(100,Math.round(seconds / targetSeconds * 100));
       const time = document.getElementById('tv-watch-time');
       const bar = document.getElementById('tv-watch-bar');
       const message = document.getElementById('tv-watch-message');
-      if (time) time.textContent = `${formatWatchTime(seconds)} / 10:00`;
+      if (time) time.textContent = `${formatWatchTime(seconds)} / ${formatWatchTime(targetSeconds)}`;
       if (bar) bar.style.width = `${pct}%`;
-      if (message) message.textContent = seconds >= TV_VIDEO_COMPLETION_SECONDS
-        ? '10 focused minutes completed. Great learning!'
-        : `${Math.max(0,TV_VIDEO_COMPLETION_SECONDS-seconds)} seconds left to complete this watch.`;
+      if (message) message.textContent = seconds >= targetSeconds
+        ? 'Watch completed. Great learning!'
+        : `${formatWatchTime(targetSeconds-seconds)} left to complete this watch.`;
     }
 
     async function saveTVWatchProgress(completed = false) {
@@ -2267,7 +2255,7 @@
         if (document.visibilityState !== 'visible') return;
         currentActivity.watchSeconds = Number(currentActivity.watchSeconds || 0) + elapsed;
         updateTVWatchUI();
-        if (currentActivity.watchSeconds >= TV_VIDEO_COMPLETION_SECONDS) {
+        if (currentActivity.watchSeconds >= getTVCompletionSeconds()) {
           await completeTVResource();
           return;
         }
@@ -3582,148 +3570,117 @@
 
     // ---------- TV Library for members ----------
     function getTVItems() {
-      const todays = (state.smAudioSchedule?.[getTodayKey()] || []).slice(0,1).map((item,index)=>({
-        ...item, category:'SM Audio', type:item.type || 'video', id:item.id || `today_sm_audio`, today:true,
-        title:item.title || 'SM Audio of the Day', source:'Daily Schedule'
-      }));
       const library = state.tvLibrary?.length ? state.tvLibrary : state.tvSeedItems;
-      const merged = [...todays,...(library || [])];
       const byId = new Map();
-      merged.forEach(item => byId.set(item.id || item.url, item));
+      (library || []).forEach(item => { if (item.url) byId.set(item.id || item.url,item); });
       return [...byId.values()];
     }
-    const TV_CATEGORIES = [
-      'SM Audio','Prospecting & Stories','Partner Building','Personal Growth',
-      'PV & Productivity','Product & Retail','Business & Leadership'
-    ];
-    function getTVRecommendedItem(items) {
-      if (!items.length) return null;
-      const scheduled = (state.smAudioSchedule?.[getTodayKey()] || [])[0];
-      if (scheduled?.url) return {
+
+    function getTodaysSMAudio() {
+      const scheduled = (state.smAudioSchedule?.[getTodayKey()] || []).find(item => item?.url);
+      if (scheduled) return {
         ...scheduled, id:scheduled.id || 'today_sm_audio', title:scheduled.title || 'SM Audio of the Day',
-        category:'SM Audio', type:scheduled.type || 'video', today:true
+        type:'audio', category:scheduled.category || 'Personal Growth', today:true
       };
-      const key = getTodayKey().replace(/-/g,'');
-      const index = Number(key) % items.length;
-      return items[index];
+      const audios = getTVItems().filter(item => item.type === 'audio');
+      if (!audios.length) return null;
+      const key = Number(getTodayKey().replace(/-/g,''));
+      return audios[key % audios.length];
     }
-    function renderTVNudge() {
-      const el = document.getElementById('tv-progress-nudge');
-      if (!el) return;
-      const ranked = getRankedTeam();
-      const mine = ranked.findIndex(x => x.uid === state.user?.uid);
-      const myXP = Number(state.profile.totalXP || 0);
-      const words = [
-        'Small actions compound. One useful idea today can change your next week. 📈',
-        "You're building momentum. Keep learning, then put one idea into action. 🌱",
-        'Healthy competition, better habits. Your next milestone is within reach. 🏁'
-      ];
-      const nudge = words[new Date().getDate()%words.length];
-      const ahead = mine > 0 ? Number(ranked[mine-1]?.totalXP || 0) : 0;
-      const catchUp = mine > 0
-        ? ` ${Math.max(0,ahead-myXP)} XP to overtake the member above you.`
-        : ' You are leading the leaderboard!';
-      const level = getChampionLevel(state.profile);
-      const nextText = level.next
-        ? ` ${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days to ${level.next.name}.`
-        : ' All Champion levels unlocked!';
-      el.textContent = nudge + catchUp + nextText;
-    }
-    
+
     function renderTVCategoryButtons() {
       const bar = document.getElementById('tv-filter-bar');
       if (!bar) return;
-      const categories = ['All',...TV_CATEGORIES];
+      const categories = getTVCategoryOptions();
       bar.innerHTML = categories.map(category => `
-        <button onclick="setTVFilter('${category}')" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
+        <button onclick="setTVFilter('${escapeHtml(category)}')" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
       `).join('');
     }
+
     window.setTVFilter = (category) => {
       state.tvFilter = category;
       renderTVLibrary();
     };
+    window.setTVSearch = (query) => {
+      state.tvSearchQuery = String(query || '').trim().toLowerCase();
+      renderTVLibrary();
+    };
+    window.clearTVSearch = () => {
+      state.tvSearchQuery = '';
+      const input = document.getElementById('tv-search-input');
+      if (input) input.value = '';
+      renderTVLibrary();
+    };
+
     window.playFeaturedTV = () => {
       if (state.tvRecommendedId) window.openTVResource(state.tvRecommendedId);
     };
     window.shuffleLuckyTV = () => {
-      const items = getTVItems().filter(item => item.url);
-      if (!items.length) return;
-      const recommended = getTVRecommendedItem(items);
-      const alternatives = items.filter(item => item.id !== recommended?.id);
-      const pool = alternatives.length ? alternatives : items;
-      let chosen = pool[Math.floor(Math.random()*pool.length)];
-      if (pool.length > 1 && chosen.id === state.tvLuckyItemId) {
-        chosen = pool[(pool.indexOf(chosen)+1)%pool.length];
+      const audios = getTVItems().filter(item => item.type === 'audio' && item.url);
+      if (!audios.length) {
+        showToast('SM Audio collection is being prepared', '🎧');
+        return;
+      }
+      const todayAudio = getTodaysSMAudio();
+      const pool = audios.filter(item => item.id !== todayAudio?.id);
+      const choices = pool.length ? pool : audios;
+      let chosen = choices[Math.floor(Math.random()*choices.length)];
+      if (choices.length > 1 && chosen.id === state.tvLuckyItemId) {
+        chosen = choices[(choices.indexOf(chosen)+1)%choices.length];
       }
       state.tvLuckyItemId = chosen.id;
-      const result = document.getElementById('tv-lucky-result');
-      document.getElementById('tv-lucky-title').textContent = 'A surprise pick is ready for you!';
-      document.getElementById('tv-lucky-result-title').textContent = `${chosen.title} · ${chosen.category}`;
-      result.classList.remove('hidden');
-      result.classList.add('flex');
-      showToast('Lucky Pick found. Give it a try!', '🎲');
-    };
-    window.playLuckyTV = () => {
-      if (state.tvLuckyItemId) window.openTVResource(state.tvLuckyItemId);
+      state.tvRecommendedId = chosen.id;
+      const title = document.getElementById('tv-featured-title');
+      if (title) title.textContent = chosen.title || 'Surprise SM Audio';
+      showToast('Your surprise SM Audio is ready.', '🎲');
+      window.openTVResource(chosen.id);
     };
     window.openTVResource = (id) => {
       const item = getTVItems().find(resource => resource.id === id);
       if (!item) return;
       window.openActivityMedia('tv_library', item.id, {
-        ...item,
-        label:item.title,
-        isTV:true,
-        trackCompletion:true,
-        minWatchSeconds:Number(item.minWatchSeconds || 600)
+        ...item, label:item.title, isTV:true, trackCompletion:true
       });
     };
+
     function renderTVLibrary() {
       const el = document.getElementById('tv-resource-list');
       if (!el) return;
       const allItems = getTVItems().filter(item => item.url);
-      const recommended = getTVRecommendedItem(allItems);
-      state.tvRecommendedId = recommended?.id || null;
+      const todayAudio = getTodaysSMAudio();
+      const featured = state.tvLuckyItemId
+        ? allItems.find(item => item.id === state.tvLuckyItemId) || todayAudio
+        : todayAudio;
+      state.tvRecommendedId = featured?.id || null;
       const title = document.getElementById('tv-featured-title');
-      const speaker = document.getElementById('tv-featured-speaker');
-      const category = document.getElementById('tv-featured-category');
-      if (title) title.textContent = recommended?.title || 'Your first recommendation is coming soon';
-      if (speaker) speaker.textContent = recommended ? [recommended.speaker,recommended.category].filter(Boolean).join(' · ') : 'Add learning resources in TV Admin';
-      if (category) category.textContent = recommended?.category || 'Pick of the day';
-      const saved = recommended && state.profile.tvWatchProgress?.[recommended.id]?.completed;
-      if (title && saved) title.textContent = `✓ ${recommended.title} · Watched`;
+      if (title) title.textContent = featured?.title || 'No SM Audio added yet';
 
       renderTVCategoryButtons();
-      renderTVNudge();
+      const search = document.getElementById('tv-search-input');
+      if (search && search.value !== (state.tvSearchQuery || '')) search.value = state.tvSearchQuery || '';
 
-      const items = allItems.filter(item => state.tvFilter === 'All' || item.category === state.tvFilter);
+      const query = (state.tvSearchQuery || '').toLowerCase();
+      const items = allItems.filter(item => {
+        const matchesCategory = state.tvFilter === 'All' || item.category === state.tvFilter;
+        const searchable = [item.title,item.speaker,item.audience,item.category].filter(Boolean).join(' ').toLowerCase();
+        return matchesCategory && (!query || searchable.includes(query));
+      });
       if (!items.length) {
-        el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">Nothing in this category yet</div><div class="text-[10px] text-slate-500 mt-1">Choose another category or check back later.</div></div>';
+        el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">No match found</div><div class="text-[10px] text-slate-500 mt-1">Try another category or search word.</div></div>';
         return;
       }
-      const groups = state.tvFilter === 'All' ? TV_CATEGORIES : [state.tvFilter];
-      el.innerHTML = groups.map(cat => {
-        const groupItems = items.filter(item => item.category === cat);
-        if (!groupItems.length) return '';
+      el.innerHTML = items.map(item => {
+        const watched = !!state.profile.tvWatchProgress?.[item.id]?.completed;
+        const icon = item.type === 'audio' ? '🎧' : '▶';
         return `
-          <section class="space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="text-[11px] font-black uppercase tracking-wide text-emerald-900">${escapeHtml(cat)}</div>
-              <span class="text-[9px] text-emerald-700">${groupItems.length} resources</span>
-            </div>
-            ${groupItems.map(item => {
-              const watched = !!state.profile.tvWatchProgress?.[item.id]?.completed;
-              return `
-                <button onclick="openTVResource('${item.id}')" class="w-full flex items-center gap-3 rounded-2xl bg-white border ${watched?'border-emerald-300':'border-emerald-100'} p-3 text-left shadow-sm active:scale-[.99]">
-                  <span class="w-11 h-11 flex items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-amber-100 text-xl">${item.type==='audio'?'🎧':'▶️'}</span>
-                  <span class="flex-1 min-w-0">
-                    <span class="block text-xs font-extrabold text-emerald-950 truncate">${escapeHtml(item.title || 'Resource')}</span>
-                    <span class="block text-[9px] text-slate-500 truncate">${escapeHtml([item.speaker,item.audience].filter(Boolean).join(' · '))}</span>
-                  </span>
-                  <span class="text-emerald-700 text-xl">${watched?'✓':'›'}</span>
-                </button>
-              `;
-            }).join('')}
-          </section>
+          <button onclick="openTVResource('${item.id}')" class="tv-resource-row ${watched?'tv-resource-watched':''}">
+            <span class="tv-resource-kind" aria-label="${item.type==='audio'?'Audio':'Video'}">${icon}</span>
+            <span class="tv-resource-text">
+              <span class="tv-resource-title">${escapeHtml(item.title || 'Resource')}</span>
+              <span class="tv-resource-meta">${escapeHtml(item.speaker || item.audience || '')}</span>
+            </span>
+            <span class="tv-resource-open">${watched?'✓':'›'}</span>
+          </button>
         `;
       }).join('');
     }
