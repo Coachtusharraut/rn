@@ -26,7 +26,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly([
           'uid','name','avatar','todayXP','totalXP','streak',
-          'todayDate','completedTasks','dailyNote','messageLink'
+          'todayDate','completedTasks','dailyNote'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80
@@ -41,8 +41,6 @@ service cloud.firestore {
         && request.resource.data.completedTasks is map
         && request.resource.data.dailyNote is string
         && request.resource.data.dailyNote.size() <= 200
-        && request.resource.data.messageLink is string
-        && request.resource.data.messageLink.size() <= 2048
       );
       allow delete: if isAdmin();
     }
