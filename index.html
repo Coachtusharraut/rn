@@ -978,8 +978,13 @@
     .book-reader-header-copy { flex:1; min-width:0; }
     .book-reader-header-copy b { display:block; font-size:11px; line-height:1.3; color:#254B36; }
     .book-reader-header-copy small { display:block; font-size:8px; color:#718076; margin-top:2px; }
-    #book-reader-canvas-wrap { flex:1 1 auto; min-height:0; overflow:auto; padding:12px 8px; background:#EDEFE8; display:flex; justify-content:center; align-items:flex-start; }
-    #book-reader-canvas { display:block; max-width:100%; height:auto; background:#fff; box-shadow:0 3px 14px rgba(0,0,0,.14); }
+    .book-reader-toolbar { flex:0 0 auto; display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 8px; background:#F8FAF5; border-bottom:1px solid #E1EBDD; }
+    .book-reader-toolbar button { border:1px solid #DDEBDD; border-radius:9px; background:#fff; color:#315B3D; min-width:34px; padding:6px 8px; font-size:10px; font-weight:900; }
+    .book-reader-toolbar #book-reader-fullscreen { margin-left:auto; padding-inline:9px; }
+    #book-reader-canvas-wrap { flex:1 1 auto; min-height:0; overflow:auto; padding:12px 8px; background:#EDEFE8; display:block; }
+    #book-reader-canvas { display:block; max-width:none; height:auto; margin:0 auto; background:#fff; box-shadow:0 3px 14px rgba(0,0,0,.14); }
+    .book-reader-shell:fullscreen { width:100vw; max-width:none; height:100dvh; }
+    .book-reader-shell.reader-fullscreen { width:100vw; max-width:none; height:100dvh; }
     .book-reader-footer { flex:0 0 auto; padding:8px 10px calc(9px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #E1EBDD; }
     .book-reader-footer button { border:1px solid #DDEBDD; background:#F6FAF4; color:#315B3D; border-radius:9px; padding:7px 10px; font-size:9px; font-weight:900; }
     .book-reader-footer button:disabled { opacity:.4; }
@@ -1484,6 +1489,13 @@
           </div>
           <span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-1 text-[8px] font-black text-amber-800">+1 XP / page</span>
         </header>
+        <div class="book-reader-toolbar" aria-label="PDF viewing controls">
+          <button type="button" onclick="bookReaderZoomOut()" aria-label="Zoom out" title="Zoom out">−</button>
+          <span id="book-reader-zoom-label" class="min-w-[40px] text-center text-[9px] font-black text-emerald-900">100%</span>
+          <button type="button" onclick="bookReaderZoomIn()" aria-label="Zoom in" title="Zoom in">＋</button>
+          <button type="button" onclick="bookReaderZoomFit()" title="Fit to screen">Fit</button>
+          <button id="book-reader-fullscreen" type="button" onclick="bookReaderToggleFullscreen()">⛶ Full screen</button>
+        </div>
         <div id="book-reader-canvas-wrap">
           <canvas id="book-reader-canvas"></canvas>
         </div>

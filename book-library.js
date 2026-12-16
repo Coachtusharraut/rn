@@ -66,6 +66,7 @@ export function initBookLibrary(ctx) {
   let shuffledPick = null;
   let unsubscribe = null;
   let reader = null;
+  const READING_SECONDS_PER_PAGE = 20;
 
   const esc = function(value) {
     return ctx.escapeHtml ? ctx.escapeHtml(String(value == null ? '' : value)) : String(value == null ? '' : value)
@@ -330,6 +331,9 @@ export function initBookLibrary(ctx) {
         return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
       });
       if (!entries.length) throw new Error('No PDF chapters were found in this ZIP.');
+      if (isFirstBook && entries.length !== 30) {
+        throw new Error('This book should contain exactly 30 chapter PDFs. Found ' + entries.length + '. Please select the complete chapter ZIP.');
+      }
 
       for (let index = 0; index < entries.length; index++) {
         const zipPath = entries[index];
@@ -456,16 +460,20 @@ export function initBookLibrary(ctx) {
     const pageInput = document.getElementById('book-reader-page-input');
     if (pageInput && pageInput.value !== String(reader.page)) pageInput.value = String(reader.page);
     if (time) {
-      const left = Math.max(0, 10 - Math.min(10, reader.pageSeconds));
+      const left = Math.max(0, READING_SECONDS_PER_PAGE - Math.min(READING_SECONDS_PER_PAGE, reader.pageSeconds));
       time.textContent = 'Active reading on this page: ' + formatTime(reader.pageSeconds) + (left ? ' · ' + left + 's to earn this page XP' : ' · Page XP earned');
     }
     if (xp) xp.textContent = reader.creditedPages.length + ' / ' + reader.pageCount + ' pages · ' + reader.creditedPages.length + ' XP';
+    const zoomLabel = document.getElementById('book-reader-zoom-label');
+    if (zoomLabel) zoomLabel.textContent = Math.round((reader.zoom || 1) * 100) + '%';
+    const fullscreenButton = document.getElementById('book-reader-fullscreen');
+    if (fullscreenButton) fullscreenButton.textContent = document.fullscreenElement ? '⤢ Exit full screen' : '⛶ Full screen';
     if (prev) prev.disabled = reader.page <= 1;
     if (next) next.disabled = reader.page >= reader.pageCount;
   }
 
   async function awardCurrentPageXP() {
-    if (!reader || reader.pageSeconds < 10) return;
+    if (!reader || reader.pageSeconds < READING_SECONDS_PER_PAGE) return;
     const page = reader.page;
     if (reader.creditedPages.includes(page) || reader.awardingPages.has(page)) return;
     reader.awardingPages.add(page);
@@ -506,7 +514,7 @@ export function initBookLibrary(ctx) {
       reader.totalSeconds += 1;
       reader.readSecondsByPage[String(reader.page)] = Math.max(Number(reader.readSecondsByPage[String(reader.page)] || 0), reader.pageSeconds);
       renderReaderProgress();
-      if (reader.pageSeconds >= 10) await awardCurrentPageXP();
+      if (reader.pageSeconds >= READING_SECONDS_PER_PAGE) await awardCurrentPageXP();
       if (reader && reader.totalSeconds % 5 === 0) await persistReaderProgress(true);
     }, 1000);
   }
@@ -525,7 +533,8 @@ export function initBookLibrary(ctx) {
       const page = await reader.pdf.getPage(reader.page);
       const baseViewport = page.getViewport({ scale: 1 });
       const available = Math.max(260, wrap.clientWidth - 28);
-      const scale = Math.min(2.1, available / baseViewport.width);
+      const fitScale = Math.min(2.1, available / baseViewport.width);
+      const scale = fitScale * Math.max(0.65, Math.min(2.6, Number(reader.zoom || 1)));
       const viewport = page.getViewport({ scale: scale });
       const ratio = window.devicePixelRatio || 1;
       canvas.width = Math.ceil(viewport.width * ratio);
@@ -538,6 +547,7 @@ export function initBookLibrary(ctx) {
       await reader.renderTask.promise;
       if (status) status.textContent = '';
       wrap.scrollTop = 0;
+      wrap.scrollLeft = 0;
       renderReaderProgress();
     } catch (error) {
       if (error && error.name === 'RenderingCancelledException') return;
@@ -571,6 +581,7 @@ export function initBookLibrary(ctx) {
       pageSeconds: Number(saved.readSecondsByPage[String(saved.currentPage)] || 0),
       readSecondsByPage: saved.readSecondsByPage,
       totalSeconds: saved.totalSeconds,
+      zoom: 1,
       creditedPages: saved.creditedPages,
       awardingPages: new Set(),
       timer: null,
@@ -599,6 +610,46 @@ export function initBookLibrary(ctx) {
     }
   }
 
+  async function setReaderZoom(value) {
+    if (!reader || !reader.pdf) return;
+    const next = Math.max(0.65, Math.min(2.6, Number(value) || 1));
+    if (Math.abs(next - Number(reader.zoom || 1)) < 0.001) return;
+    reader.zoom = next;
+    await renderReaderPage();
+    const label = document.getElementById('book-reader-zoom-label');
+    if (label) label.textContent = Math.round(next * 100) + '%';
+  }
+
+  async function changeReaderZoom(delta) {
+    if (!reader) return;
+    await setReaderZoom(Math.round(((reader.zoom || 1) + Number(delta || 0)) * 100) / 100);
+  }
+
+  async function toggleReaderFullscreen() {
+    const shell = document.querySelector('#modal-book-reader .book-reader-shell');
+    if (!shell) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (shell.requestFullscreen) {
+        await shell.requestFullscreen();
+      } else {
+        shell.classList.toggle('reader-fullscreen');
+      }
+    } catch (error) {
+      console.warn('Fullscreen mode is not available in this browser:', error);
+      shell.classList.toggle('reader-fullscreen');
+    }
+    const button = document.getElementById('book-reader-fullscreen');
+    if (button) button.textContent = document.fullscreenElement || shell.classList.contains('reader-fullscreen')
+      ? '⤢ Exit full screen' : '⛶ Full screen';
+  }
+
+  document.addEventListener('fullscreenchange', function() {
+    const button = document.getElementById('book-reader-fullscreen');
+    if (button) button.textContent = document.fullscreenElement ? '⤢ Exit full screen' : '⛶ Full screen';
+  });
+
   async function setReaderPage(page) {
     if (!reader || !reader.pdf) return;
     await persistReaderProgress(true);
@@ -615,6 +666,11 @@ export function initBookLibrary(ctx) {
     try { if (reader.renderTask && reader.renderTask.cancel) reader.renderTask.cancel(); } catch (_) {}
     try { if (reader.pdf) reader.pdf.destroy(); } catch (_) {}
     reader = null;
+    const shell = document.querySelector('#modal-book-reader .book-reader-shell');
+    if (document.fullscreenElement && shell) {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+    shell?.classList.remove('reader-fullscreen');
     const modal = document.getElementById('modal-book-reader');
     if (modal) {
       modal.classList.add('hidden');
@@ -635,6 +691,10 @@ export function initBookLibrary(ctx) {
   window.bookReaderPrevPage = function() { if (reader) setReaderPage(reader.page - 1); };
   window.bookReaderNextPage = function() { if (reader) setReaderPage(reader.page + 1); };
   window.bookReaderGoToPage = function(value) { if (reader) setReaderPage(value); };
+  window.bookReaderZoomIn = function() { changeReaderZoom(0.2); };
+  window.bookReaderZoomOut = function() { changeReaderZoom(-0.2); };
+  window.bookReaderZoomFit = function() { setReaderZoom(1); };
+  window.bookReaderToggleFullscreen = toggleReaderFullscreen;
 
   function attach() {
     if (!ctx.db || !ctx.state.user || unsubscribe) return;
