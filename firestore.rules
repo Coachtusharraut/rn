@@ -117,10 +117,7 @@ service cloud.firestore {
     // Email-wide app blocks. A signed-in member can check only their own email marker;
     // only the verified administrator can list, create, change or remove email blocks.
     match /artifacts/{appId}/public/data/blocked_emails/{emailId} {
-      allow get: if isAdmin() || (signedIn() && (
-        resource == null ||
-        ((request.auth.token.email is string) && resource.data.email == request.auth.token.email.lower())
-      ));
+      allow get: if isAdmin() || (signedIn() && request.auth.token.email is string && emailId == request.auth.token.email.lower());
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
     }
