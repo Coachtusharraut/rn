@@ -1504,13 +1504,20 @@
       document.getElementById('modal-media').classList.add('hidden');
       // Reading, Drive and Vimeo embeds do not report completion to this page.
       // Closing their in-app viewer counts as finishing the resource.
-      if (finishedByMember && activity && (
+      if (finishedByMember && activity) {
+        const url = activity.option.url || '';
+        const nativeCompletionTracked = !!getYoutubeId(url) || isDirectAudio(url) || isDirectVideo(url);
+        const embeddedCompletion = !nativeCompletionTracked && (
           activity.option.type === 'link' ||
-          getGoogleDrivePreview(activity.option.url) ||
-          getVimeoEmbed(activity.option.url)
-      ) && !state.profile.completedTasks[activity.taskId]) {
-        window.toggleTask(activity.taskId);
-        showToast('Mission completed', '✅');
+          activity.option.type === 'video' ||
+          activity.option.type === 'audio' ||
+          getGoogleDrivePreview(url) ||
+          getVimeoEmbed(url)
+        );
+        if (embeddedCompletion && !state.profile.completedTasks[activity.taskId]) {
+          window.toggleTask(activity.taskId);
+          showToast('Mission completed', '✅');
+        }
       }
     };
 
