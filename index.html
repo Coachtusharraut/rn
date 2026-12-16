@@ -2186,7 +2186,7 @@
       { code:'L5', name:'Consistency Legend', contacts:30, messages:500, days:15, badge:'👑', color:'#FFF0CE' }
     ];
 
-    function getConsistencyCycleId()    function getConsistencyCycleId() {
+    function getConsistencyCycleId() {
       const start = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
       const end = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
       return start + '__' + end;
@@ -2250,7 +2250,7 @@
       renderChampionLevels();
       document.getElementById('modal-levels').classList.remove('hidden');
     };
-    window.closeLevelsModal = () =>    window.closeLevelsModal = () => document.getElementById('modal-levels').classList.add('hidden');
+    window.closeLevelsModal = () => document.getElementById('modal-levels').classList.add('hidden');
 
     function renderChampionLevels() {
       const progress = getChampionLevel();
@@ -2291,7 +2291,7 @@
       }).join('');
     }
 
-    // Level progress is calculated automatically    // Level progress is calculated automatically from Contacts, Messages and active days.
+    // Level progress is calculated automatically from Contacts, Messages and active days.
 
     // ---------- Toast & Effects ----------
     let toastTimer = null;
