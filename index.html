@@ -1299,7 +1299,7 @@
         <div id="admin-audio-panel" class="hidden flex-1 min-h-0 flex flex-col gap-2">
           <div class="rounded-xl border border-gold-500/25 bg-navy-950/70 p-3">
             <div class="text-sm font-extrabold text-white mb-1">🎧 Daily SM Audio Schedule</div>
-            <p class="text-[10px] leading-relaxed text-slate-300">Upload an Excel or CSV sheet with columns <b>Date</b>, <b>Title</b>, <b>URL</b>. For each date, the first three links become SM Audio 1, 2 and 3.</p>
+            <p class="text-[10px] leading-relaxed text-slate-300">Upload an Excel or CSV sheet with columns <b>Date</b>, <b>Title</b>, <b>URL</b>. The first link for each date becomes that day's SM Audio.</p>
             <button onclick="downloadSMAudioTemplate()" class="mt-2 px-3 py-1.5 rounded-lg bg-white/10 text-white text-[10px] font-bold">⬇ Download sample sheet</button>
           </div>
           <label class="block rounded-xl border border-dashed border-gold-400/40 p-4 text-center bg-navy-950/60">
@@ -2135,7 +2135,7 @@
       if (!task) return [];
       if (task.id === 'sm_audio_1') {
         const row = (state.smAudioSchedule?.[getTodayKey()] || [])[0];
-        if (row?.url) return [{ id:row.id || task.id, label:'SM Audio of the Day', type:row.type || 'video', url:row.url }];
+        if (row?.url) return [{ id:row.id || task.id, label:'SM Audio of the Day', type:'audio', url:row.url }];
       }
       return (Array.isArray(task.options) ? task.options : []).filter(option => {
         const schedule = option.schedule || 'all';
@@ -2329,7 +2329,7 @@
       saveTVWatchProgress(false);
     }
 
-    async function completeTVResource(reason = '10-minute watch') {
+    async function completeTVResource(reason = 'watch-time target') {
       if (!currentActivity?.isTV || currentActivity.tvCompleted) return;
       currentActivity.tvCompleted = true;
       currentActivity.isPlaying = false;
@@ -2337,16 +2337,13 @@
       state.tvWatchTimer = null;
       await saveTVWatchProgress(true);
       const count = Object.values(state.profile.tvWatchProgress || {}).filter(item => item?.completed).length;
-      const level = getChampionLevel(state.profile);
-      const gapText = level.next ? `${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days to ${level.next.name}.` : 'All Champion levels unlocked!';
       const title = currentActivity.option.label || 'this resource';
       const ranked = getRankedTeam();
       const position = ranked.findIndex(member => member.uid === state.user?.uid);
-      const leaderGap = position > 0 ? Math.max(0,Number(ranked[0]?.totalXP||0)-Number(state.profile.totalXP||0)) : 0;
+      const competitive = position > 0 ? ' Keep climbing the leaderboard!' : ' You are leading the leaderboard!';
       const message = reason === 'video ended'
-        ? `Finished ${title}! ${count} resources learned. ${gapText}`
-        : `10-minute learning win! ${count} resources completed. ${gapText}`;
-      const competitive = position > 0 ? ` ${leaderGap} XP to the leader.` : ' Keep leading the race!';
+        ? `Finished ${title}! ${count} resources completed.`
+        : `Learning goal reached! ${count} resources completed.`;
       const hint = document.getElementById('media-completion-hint');
       if (hint) hint.textContent = '✅ Watched! Your learning progress has been saved.';
       updateTVWatchUI();
@@ -2378,7 +2375,7 @@
       document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
       document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
       document.getElementById('media-completion-hint').textContent = isTV
-        ? 'Watch for 10 focused minutes to complete this video.'
+        ? `Watch for ${Number(state.tvWatchMinutes || 10)} minutes to complete this resource.`
         : 'Finish the video or audio to complete this mission.';
       const watchStatus = document.getElementById('tv-watch-status');
       watchStatus.classList.toggle('hidden', !isTV || (option.type !== 'video' && !getYoutubeId(option.url)));
@@ -3316,7 +3313,7 @@
 
     window.downloadSMAudioTemplate = () => {
       const today = getTodayKey();
-      const csv = 'Date,Title,URL\n' + today + ',SM Audio 1,https://example.com/audio-1.mp3\n' + today + ',SM Audio 2,https://example.com/audio-2.mp3\n' + today + ',SM Audio 3,https://example.com/audio-3.mp3\n';
+      const csv = 'Date,Title,URL\n' + today + ',SM Audio,https://example.com/audio.mp3\n';
       const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -3347,9 +3344,9 @@
           const url = String(normalized.url || normalized.link || normalized.audiolink || '').trim();
           if (!date || !url || !/^https?:\/\//i.test(url)) return;
           byDate[date] = byDate[date] || [];
-          if (byDate[date].length < 3) byDate[date].push({
-            id:'sm_' + date.replace(/-/g,'') + '_' + (byDate[date].length + 1),
-            title:title || `SM Audio ${byDate[date].length + 1}`,
+          if (byDate[date].length === 0) byDate[date].push({
+            id:'sm_' + date.replace(/-/g,''),
+            title:title || 'SM Audio',
             type:'audio',
             url
           });
@@ -3746,7 +3743,7 @@
       window.openTVResource(chosen.id);
     };
     window.openTVResource = (id) => {
-      const item = getTVItems().find(resource => resource.id === id);
+      const item = [...getTVItems(),getTodaysSMAudio()].find(resource => resource && resource.id === id);
       if (!item) return;
       window.openActivityMedia('tv_library', item.id, {
         ...item, label:item.title, isTV:true, trackCompletion:true
