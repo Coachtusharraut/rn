@@ -4344,6 +4344,10 @@
                   ` : ''}
                 </div>
               `).join('') : '<div class="py-3 text-center text-[10px] text-slate-500">No links yet · This mission can be marked manually.</div>'}
+              <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <span class="text-[9px] text-slate-500">Removal applies after you save changes.</span>
+                <button type="button" onclick="removeAdminTaskRow(${index})" class="shrink-0 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-[10px] font-extrabold text-rose-300 active:scale-[.98]">🗑 Delete mission</button>
+              </div>
             </div>
           </details>
         `;
@@ -4354,6 +4358,20 @@
     window.updateDraftTask = (taskIdx, field, value) => {
       if (!isAdminUser() || !draftTasks[taskIdx]) return;
       draftTasks[taskIdx][field] = value;
+    };
+
+    window.removeAdminTaskRow = (taskIdx) => {
+      if (!isAdminUser() || !draftTasks[taskIdx]) return;
+      const task = draftTasks[taskIdx];
+      const title = String(task.title || 'this mission').trim();
+      const confirmed = window.confirm('Delete "' + title + '" from the mission list? This change will apply to the team after you tap Save changes.');
+      if (!confirmed) return;
+      draftTasks.splice(taskIdx, 1);
+      openMissionEditorIndex = draftTasks.length
+        ? Math.min(taskIdx, draftTasks.length - 1)
+        : null;
+      renderAdminEditor();
+      showToast('Mission removed from draft. Tap Save changes to apply.', '🗑️');
     };
 
     window.addMissionOption = (taskIdx) => {
