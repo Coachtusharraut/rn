@@ -3962,9 +3962,7 @@
       return map;
     }
     function getProgressRecordActivity(record) {
-       return !!record && (Number(record.completedCount||0)>0 || Number(record.todayXP||0)>0 || Number(record.newContacts||0)>0 || Number(record.dailyMessages||record.dailyMissionCounts?.message||0)>0 || !!String(record.dailyNote||'').trim());
-     }
-      return !!record && (Number(record.completedCount||0)>0 || Number(record.todayXP||0)>0 || Number(record.newContacts||0)>0 || Number(record.dtmCount||0)>0 || !!String(record.dailyNote||'').trim());
+      return !!record && (Number(record.completedCount||0)>0 || Number(record.todayXP||0)>0 || Number(record.newContacts||0)>0 || Number(record.dailyMessages||record.dailyMissionCounts?.message||0)>0 || !!String(record.dailyNote||'').trim());
     }
     window.openMyProgressCalendar = () => {
       state.progressCalendarMonth=getTodayKey().slice(0,7);
