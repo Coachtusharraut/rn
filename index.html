@@ -916,14 +916,36 @@
           </div>
           <button id="tv-admin-edit-btn" onclick="openAdminModal();switchAdminSection('tv')" class="hidden rounded-xl px-3 py-2 bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">＋ Add</button>
         </div>
-        <div id="tv-filter-bar" class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          <button onclick="setTVFilter('All')" class="tv-filter active">All</button>
-          <button onclick="setTVFilter('SM Audio')" class="tv-filter">SM Audio</button>
-          <button onclick="setTVFilter('Videos')" class="tv-filter">Videos</button>
-          <button onclick="setTVFilter('Reading')" class="tv-filter">Reading</button>
-          <button onclick="setTVFilter('Meetings')" class="tv-filter">Meetings</button>
-          <button onclick="setTVFilter('Other')" class="tv-filter">Other</button>
+        <div id="tv-featured" class="rounded-2xl overflow-hidden border border-amber-200 shadow-md bg-gradient-to-r from-emerald-900 to-emerald-700 text-white">
+          <div class="px-3 pt-3 pb-2 flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-amber-200">⭐ Today's Recommended</span>
+            <span id="tv-featured-category" class="text-[9px] font-bold text-emerald-100">Pick of the day</span>
+          </div>
+          <div class="px-3 pb-3 flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center text-2xl shrink-0">▶️</div>
+            <div class="flex-1 min-w-0">
+              <div id="tv-featured-title" class="text-sm font-extrabold leading-tight line-clamp-2">Loading today's pick…</div>
+              <div id="tv-featured-speaker" class="text-[9px] text-emerald-100 mt-1 truncate"></div>
+            </div>
+            <button id="tv-featured-play" onclick="playFeaturedTV()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-200 to-orange-300 text-emerald-950 text-[10px] font-black shrink-0">PLAY ▶</button>
+          </div>
         </div>
+        <div class="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 to-amber-50 p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-violet-950">🎲 Lucky Pick</div>
+            <div id="tv-lucky-title" class="text-[10px] text-violet-800 truncate">Let the app choose something new for you.</div>
+          </div>
+          <button onclick="shuffleLuckyTV()" class="px-3 py-2 rounded-xl bg-violet-700 text-white text-[10px] font-extrabold shrink-0">SHUFFLE</button>
+        </div>
+        <div id="tv-lucky-result" class="hidden rounded-xl bg-white border border-violet-100 px-3 py-2 flex items-center justify-between gap-2">
+          <div id="tv-lucky-result-title" class="text-[11px] font-extrabold text-violet-950 min-w-0"></div>
+          <button onclick="playLuckyTV()" class="px-3 py-2 rounded-lg bg-amber-300 text-amber-950 text-[10px] font-extrabold shrink-0">Play</button>
+        </div>
+        <div>
+          <div class="text-[10px] font-extrabold text-emerald-900 mb-1.5">EXPLORE BY CATEGORY</div>
+          <div id="tv-filter-bar" class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar"></div>
+        </div>
+        <div id="tv-progress-nudge" class="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-[10px] font-bold text-emerald-900"></div>
         <div id="tv-resource-list" class="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3">
           <div class="rounded-2xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">Your learning resources will appear here.</div>
         </div>
@@ -1382,9 +1404,7 @@
       { id: 'message', title: 'Message', xp: 10, emoji: '💬', img: 'https://images.unsplash.com/photo-1577563908411-5077b6dc7624?auto=format&fit=crop&w=400&q=75', options: [
         { id:'message_default', label:'Open Message Link', type:'link', url:'', schedule:'all' }
       ] },
-      { id: 'sm_audio_1', title: 'SM Audio 1', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=400&q=75', options: [] },
-      { id: 'sm_audio_2', title: 'SM Audio 2', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=400&q=75', options: [] },
-      { id: 'sm_audio_3', title: 'SM Audio 3', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=400&q=75', options: [] }
+      { id: 'sm_audio_1', title: 'SM Audio', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=400&q=75', options: [] }
     ];
 
     const PRESET_AVATARS = [
@@ -1446,14 +1466,19 @@
         messageLink: '',
         newContacts: 0,
         dtmCount: 0,
-        missionDays: []
+        missionDays: [],
+        tvWatchProgress: {}
       },
       tasks: [...DEFAULT_TASKS],
       smAudioSchedule: {},
       pendingSMAudioSchedule: null,
       challengeTheme: { ...DEFAULT_CHALLENGE_THEME },
       tvLibrary: [],
+      tvSeedItems: [],
+      tvSeedLoaded: false,
       tvFilter: 'All',
+      tvRecommendedId: null,
+      tvLuckyItemId: null,
       unsubTvLibrary: null,
       teamUsers: [],
       teamPrivateMeta: [],
@@ -1467,6 +1492,8 @@
       unsubChallenge: null,
       dailyProgress: [],
       unsubDailyProgress: null,
+      tvWatchTimer: null,
+      tvLastProgressSync: 0,
       adminProgressDays: 7
     };
 
@@ -1875,7 +1902,8 @@
           dailyNote: state.profile.dailyNote || '',
           newContacts: Number(state.profile.newContacts || 0),
           dtmCount: Number(state.profile.dtmCount || 0),
-          missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : []
+          missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
+          tvWatchProgress: state.profile.tvWatchProgress || {}
         }, { merge: true });
 
         // Personal message shortcuts are private to their owner and the admin.
@@ -1956,7 +1984,8 @@
             const base = DEFAULT_TASKS.find(t => t.id === task.id);
             return { ...(base || {}), ...task, options: Array.isArray(task.options) ? task.options : (base?.options || []) };
           });
-          ['sm_audio_1','sm_audio_2','sm_audio_3'].forEach(id => {
+          state.tasks = normalizeSMAudioTasks(state.tasks);
+          ['sm_audio_1'].forEach(id => {
             if (!state.tasks.some(t => t.id === id)) {
               const base = DEFAULT_TASKS.find(t => t.id === id);
               if (base) state.tasks.push(base);
@@ -1965,6 +1994,7 @@
         } else {
           state.tasks = [...DEFAULT_TASKS];
         }
+        state.tasks = normalizeSMAudioTasks(state.tasks);
         renderAll();
       }, (err) => console.error('Tasks listener error:', err));
 
@@ -1999,6 +2029,7 @@
       renderPresets();
       attachFirestoreListeners();
       renderAll();
+      ensureSMSeedLibrary();
     }
 
     // ---------- Mission resources and in-app media ----------
@@ -2013,11 +2044,9 @@
 
     function getTaskOptions(task) {
       if (!task) return [];
-      if (task.id.startsWith('sm_audio_')) {
-        const slot = Number(task.id.slice(-1)) - 1;
-        const todaysAudio = state.smAudioSchedule?.[getTodayKey()] || [];
-        const row = todaysAudio[slot];
-        if (row?.url) return [{ id:row.id || task.id, label:row.title || task.title, type:row.type || 'audio', url:row.url }];
+      if (task.id === 'sm_audio_1') {
+        const row = (state.smAudioSchedule?.[getTodayKey()] || [])[0];
+        if (row?.url) return [{ id:row.id || task.id, label:row.title || 'SM Audio of the Day', type:row.type || 'video', url:row.url }];
       }
       return (Array.isArray(task.options) ? task.options : []).filter(option => {
         const schedule = option.schedule || 'all';
@@ -3341,52 +3370,201 @@
       }
     };
 
+    // ---------- Single daily SM Audio mission ----------
+    function normalizeSMAudioTasks(items) {
+      const list = (items || []).filter(task => !['sm_audio_2','sm_audio_3'].includes(task.id));
+      const primary = list.find(task => task.id === 'sm_audio_1');
+      if (primary) primary.title = 'SM Audio';
+      else {
+        const fallback = DEFAULT_TASKS.find(task => task.id === 'sm_audio_1');
+        if (fallback) list.push({ ...fallback, title:'SM Audio' });
+      }
+      return list;
+    }
+
+    // Load the admin-supplied library JSON. The verified admin account publishes
+    // it to Firestore once; all signed-in members then receive the same catalogue.
+    async function ensureSMSeedLibrary() {
+      if (state.tvSeedLoaded) return;
+      try {
+        const response = await fetch('./sm-audio-library.json', { cache:'no-store' });
+        if (!response.ok) throw new Error('SM Audio catalogue not found');
+        const payload = await response.json();
+        const seed = Array.isArray(payload.items) ? payload.items : [];
+        state.tvSeedItems = seed;
+        state.tvSeedLoaded = true;
+
+        const existing = Array.isArray(state.tvLibrary) ? state.tvLibrary : [];
+        const merged = [...seed, ...existing];
+        const byUrl = new Map();
+        merged.forEach(item => { if (item.url) byUrl.set(item.url, { ...(byUrl.get(item.url) || {}), ...item }); });
+        state.tvLibrary = [...byUrl.values()];
+        renderTVLibrary();
+
+        if (isAdminUser() && db && state.user) {
+          const tvRef = doc(db,'artifacts',appId,'public','data','eagle_config','tv_library');
+          const snap = await getDoc(tvRef);
+          const current = snap.exists() && Array.isArray(snap.data().items) ? snap.data().items : [];
+          const urls = new Set(current.map(item => item.url));
+          const additions = seed.filter(item => !urls.has(item.url));
+          if (additions.length) {
+            const finalItems = [...current, ...additions];
+            await setDoc(tvRef, {
+              items:finalItems,
+              seedVersion:payload.version || 'sm-audio-v1',
+              updatedAt:Date.now(),
+              updatedBy:ADMIN_EMAIL
+            }, { merge:true });
+            state.tvLibrary = finalItems;
+            renderTVLibrary();
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load SM Audio catalogue:',err);
+      }
+    }
+
     // ---------- TV Library for members ----------
     function getTVItems() {
-      const todayItems = (state.smAudioSchedule?.[getTodayKey()] || []).map((item,index)=>({
-        ...item, category:'SM Audio', type:item.type || 'audio', id:item.id || `today_audio_${index+1}`, today:true
+      const todays = (state.smAudioSchedule?.[getTodayKey()] || []).slice(0,1).map((item,index)=>({
+        ...item, category:'SM Audio', type:item.type || 'video', id:item.id || `today_sm_audio`, today:true,
+        title:item.title || 'SM Audio of the Day', source:'Daily Schedule'
       }));
-      return [...todayItems,...(state.tvLibrary || [])];
+      const library = state.tvLibrary?.length ? state.tvLibrary : state.tvSeedItems;
+      const merged = [...todays,...(library || [])];
+      const byId = new Map();
+      merged.forEach(item => byId.set(item.id || item.url, item));
+      return [...byId.values()];
+    }
+    const TV_CATEGORIES = [
+      'Prospecting & Stories','Partner Building','Personal Growth',
+      'PV & Productivity','Product & Retail','Business & Leadership'
+    ];
+    function getTVRecommendedItem(items) {
+      if (!items.length) return null;
+      const scheduled = (state.smAudioSchedule?.[getTodayKey()] || [])[0];
+      if (scheduled?.url) return {
+        ...scheduled, id:scheduled.id || 'today_sm_audio', title:scheduled.title || 'SM Audio of the Day',
+        category:'SM Audio', type:scheduled.type || 'video', today:true
+      };
+      const key = getTodayKey().replace(/-/g,'');
+      const index = Number(key) % items.length;
+      return items[index];
+    }
+    function renderTVNudge() {
+      const el = document.getElementById('tv-progress-nudge');
+      if (!el) return;
+      const ranked = getRankedTeam();
+      const mine = ranked.findIndex(x => x.uid === state.user?.uid);
+      const myXP = Number(state.profile.totalXP || 0);
+      const leaderXP = Number(ranked[0]?.totalXP || 0);
+      const gap = Math.max(0,leaderXP-myXP);
+      const vehicle = getRaceVehicle(myXP);
+      const words = [
+        `Small actions compound. One useful idea today can change your next week. 📈`,
+        `You're building momentum. Keep learning, then put one idea into action. 🌱`,
+        `Healthy competition, better habits. Your next milestone is within reach. 🏁`
+      ];
+      const nudge = words[new Date().getDate()%words.length];
+      const raceText = mine > 0
+        ? ` You're #${mine+1}; ${gap} XP behind the leader.`
+        : ' Keep your lead moving.';
+      const nextText = vehicle.next ? ` ${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}.` : ' Top vehicle stage reached!';
+      el.textContent = nudge + raceText + nextText;
+    }
+    function renderTVCategoryButtons() {
+      const bar = document.getElementById('tv-filter-bar');
+      if (!bar) return;
+      const categories = ['All',...TV_CATEGORIES];
+      bar.innerHTML = categories.map(category => `
+        <button onclick="setTVFilter('${category}')" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
+      `).join('');
     }
     window.setTVFilter = (category) => {
       state.tvFilter = category;
-      document.querySelectorAll('.tv-filter').forEach(button => {
-        const selected = button.textContent.trim() === category || (category === 'All' && button.textContent.trim() === 'All');
-        button.classList.toggle('active', selected);
-      });
       renderTVLibrary();
+    };
+    window.playFeaturedTV = () => {
+      if (state.tvRecommendedId) window.openTVResource(state.tvRecommendedId);
+    };
+    window.shuffleLuckyTV = () => {
+      const items = getTVItems().filter(item => item.url);
+      if (!items.length) return;
+      const recommended = getTVRecommendedItem(items);
+      const alternatives = items.filter(item => item.id !== recommended?.id);
+      const pool = alternatives.length ? alternatives : items;
+      let chosen = pool[Math.floor(Math.random()*pool.length)];
+      if (pool.length > 1 && chosen.id === state.tvLuckyItemId) {
+        chosen = pool[(pool.indexOf(chosen)+1)%pool.length];
+      }
+      state.tvLuckyItemId = chosen.id;
+      const result = document.getElementById('tv-lucky-result');
+      document.getElementById('tv-lucky-title').textContent = 'A surprise pick is ready for you!';
+      document.getElementById('tv-lucky-result-title').textContent = `${chosen.title} · ${chosen.category}`;
+      result.classList.remove('hidden');
+      result.classList.add('flex');
+      showToast('Lucky Pick found. Give it a try!', '🎲');
+    };
+    window.playLuckyTV = () => {
+      if (state.tvLuckyItemId) window.openTVResource(state.tvLuckyItemId);
     };
     window.openTVResource = (id) => {
       const item = getTVItems().find(resource => resource.id === id);
       if (!item) return;
-      window.openActivityMedia('tv_library', item.id, { ...item, trackCompletion:false });
+      window.openActivityMedia('tv_library', item.id, {
+        ...item,
+        label:item.title,
+        isTV:true,
+        trackCompletion:true,
+        minWatchSeconds:Number(item.minWatchSeconds || 600)
+      });
     };
     function renderTVLibrary() {
       const el = document.getElementById('tv-resource-list');
       if (!el) return;
-      const items = getTVItems().filter(item => state.tvFilter === 'All' || item.category === state.tvFilter);
+      const allItems = getTVItems().filter(item => item.url);
+      const recommended = getTVRecommendedItem(allItems);
+      state.tvRecommendedId = recommended?.id || null;
+      const title = document.getElementById('tv-featured-title');
+      const speaker = document.getElementById('tv-featured-speaker');
+      const category = document.getElementById('tv-featured-category');
+      if (title) title.textContent = recommended?.title || 'Your first recommendation is coming soon';
+      if (speaker) speaker.textContent = recommended ? [recommended.speaker,recommended.category].filter(Boolean).join(' · ') : 'Add learning resources in TV Admin';
+      if (category) category.textContent = recommended?.category || 'Pick of the day';
+      const saved = recommended && state.profile.tvWatchProgress?.[recommended.id]?.completed;
+      if (title && saved) title.textContent = `✓ ${recommended.title} · Watched`;
+
+      renderTVCategoryButtons();
+      renderTVNudge();
+
+      const items = allItems.filter(item => state.tvFilter === 'All' || item.category === state.tvFilter);
       if (!items.length) {
-        el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">Nothing here yet</div><div class="text-[10px] text-slate-500 mt-1">New audios, videos and resources will appear here.</div></div>';
+        el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">Nothing in this category yet</div><div class="text-[10px] text-slate-500 mt-1">Choose another category or check back later.</div></div>';
         return;
       }
-      const order = ['SM Audio','Videos','Reading','Meetings','Other'];
-      const groups = state.tvFilter === 'All' ? order : [state.tvFilter];
-      el.innerHTML = groups.map(category => {
-        const groupItems = items.filter(item => item.category === category);
+      const groups = state.tvFilter === 'All' ? TV_CATEGORIES : [state.tvFilter];
+      el.innerHTML = groups.map(cat => {
+        const groupItems = items.filter(item => item.category === cat);
         if (!groupItems.length) return '';
         return `
           <section class="space-y-2">
-            <div class="text-[11px] font-black uppercase tracking-wide text-emerald-900">${category}</div>
-            ${groupItems.map(item => `
-              <button onclick="openTVResource('${item.id}')" class="w-full flex items-center gap-3 rounded-2xl bg-white border border-emerald-100 p-3 text-left shadow-sm active:scale-[.99]">
-                <span class="w-11 h-11 flex items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-amber-100 text-xl">${item.type==='audio'?'🎧':item.type==='video'?'▶️':'📖'}</span>
-                <span class="flex-1 min-w-0">
-                  <span class="block text-xs font-extrabold text-emerald-950 truncate">${escapeHtml(item.title || 'Resource')}</span>
-                  <span class="block text-[9px] text-slate-500">${item.type==='audio'?'Listen in app':item.type==='video'?'Watch in app':'Read / open in app'}</span>
-                </span>
-                <span class="text-emerald-700 text-xl">›</span>
-              </button>
-            `).join('')}
+            <div class="flex items-center justify-between">
+              <div class="text-[11px] font-black uppercase tracking-wide text-emerald-900">${escapeHtml(cat)}</div>
+              <span class="text-[9px] text-emerald-700">${groupItems.length} resources</span>
+            </div>
+            ${groupItems.map(item => {
+              const watched = !!state.profile.tvWatchProgress?.[item.id]?.completed;
+              return `
+                <button onclick="openTVResource('${item.id}')" class="w-full flex items-center gap-3 rounded-2xl bg-white border ${watched?'border-emerald-300':'border-emerald-100'} p-3 text-left shadow-sm active:scale-[.99]">
+                  <span class="w-11 h-11 flex items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-amber-100 text-xl">${item.type==='audio'?'🎧':'▶️'}</span>
+                  <span class="flex-1 min-w-0">
+                    <span class="block text-xs font-extrabold text-emerald-950 truncate">${escapeHtml(item.title || 'Resource')}</span>
+                    <span class="block text-[9px] text-slate-500 truncate">${escapeHtml([item.speaker,item.audience].filter(Boolean).join(' · '))}</span>
+                  </span>
+                  <span class="text-emerald-700 text-xl">${watched?'✓':'›'}</span>
+                </button>
+              `;
+            }).join('')}
           </section>
         `;
       }).join('');
@@ -3490,7 +3668,8 @@
               messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : '',
               newContacts: Number(data.newContacts || 0),
               dtmCount: Number(data.dtmCount || 0),
-              missionDays: Array.isArray(data.missionDays) ? data.missionDays : []
+              missionDays: Array.isArray(data.missionDays) ? data.missionDays : [],
+              tvWatchProgress: data.tvWatchProgress || {}
             };
             enterMainDashboard();
             syncUserProfile().catch(err => console.error('Initial daily snapshot error:', err));
