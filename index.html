@@ -2058,7 +2058,7 @@
     function getChampionLevel(profile = state.profile) {
       const contacts = Number(profile.newContacts || 0);
       const dtms = Number(profile.dtmCount || 0);
-      const days = Number(profile.streak || getCurrentStreak(Array.isArray(profile.missionDays) ? profile.missionDays : [], getTodayKey()));
+      const days = getCurrentStreak(Array.isArray(profile.missionDays) ? profile.missionDays : [], getTodayKey());
       let achieved = -1;
       CHAMPION_LEVELS.forEach((level,index) => {
         if (contacts >= level.contacts && dtms >= level.dtms && days >= level.days) achieved = index;
@@ -2108,7 +2108,7 @@
             <div class="grid grid-cols-3 gap-1 mt-2 text-center">
               <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.contacts}</div><div class="text-[8px] text-slate-500">Contacts</div></div>
               <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.dtms}</div><div class="text-[8px] text-slate-500">DTMs</div></div>
-              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.days}/15</div><div class="text-[8px] text-slate-500">Mission days</div></div>
+              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.days}</div><div class="text-[8px] text-slate-500">Day streak</div></div>
             </div>
           </div>
         `;
@@ -3226,6 +3226,8 @@
         state.profile.todayDate = today;
         state.profile.todayXP = 0;
         state.profile.completedTasks = {};
+        state.profile.dailyNote = '';
+        state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
       }
 
       const wasDone = !!state.profile.completedTasks[taskId];
@@ -3254,6 +3256,16 @@
     };
 
     window.openDailyNote = () => {
+      const today = getTodayKey();
+      if (state.profile.todayDate !== today) {
+        state.profile.todayDate = today;
+        state.profile.todayXP = 0;
+        state.profile.completedTasks = {};
+        state.profile.dailyNote = '';
+        state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
+        updateWeeklyXPForToday();
+        saveLocalProfileCache();
+      }
       const input = document.getElementById('daily-note-modal-input');
       const dateLabel = document.getElementById('daily-note-date');
       const status = document.getElementById('daily-note-save-status');
