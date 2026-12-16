@@ -4122,7 +4122,7 @@
                 <div class="grid grid-cols-3 gap-1 mb-2">
                   <div class="rounded-lg bg-emerald-50 p-1.5 text-center"><b class="block text-xs text-emerald-900">${Number(item.member.newContacts||0)}</b><span class="text-[8px] text-emerald-700">Contacts</span></div>
                   <div class="rounded-lg bg-blue-50 p-1.5 text-center"><b class="block text-xs text-blue-900">${Number(item.member.dtmCount||0)}</b><span class="text-[8px] text-blue-700">DTMs</span></div>
-                  <div class="rounded-lg bg-amber-50 p-1.5 text-center"><b class="block text-xs text-amber-900">${getChallengeDayCount(item.member) || 0}</b><span class="text-[8px] text-amber-700">Mission days</span></div>
+                  <div class="rounded-lg bg-amber-50 p-1.5 text-center"><b class="block text-xs text-amber-900">${getChallengeDayCount(item.member) || 0}</b><span class="text-[8px] text-amber-700">Active days</span></div>
                 </div>
                 <div class="grid grid-cols-2 gap-x-3 gap-y-2">
                   ${item.taskCounts.map(taskItem => `
