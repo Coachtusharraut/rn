@@ -1043,7 +1043,7 @@
           <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3">
             <div>
               <label class="text-[11px] font-semibold text-amber-200/80 uppercase tracking-wider">Email</label>
-              <input id="auth-email" type="email" required value="tusharraut2001@gmail.com" placeholder="Enter your email"
+              <input id="auth-email" type="email" required autocomplete="email" placeholder="Enter your email"
                      class="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-navy-950/80 border border-amber-500/25 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-400" />
             </div>
             <div>
@@ -1214,9 +1214,15 @@
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 <button type="button" onclick="openDailyNote()" class="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[9px] font-extrabold text-emerald-800 active:scale-95" aria-label="Take today's note">📝 Note</button>
-                <div class="px-2 py-1 rounded-lg bg-navy-950/80 border border-gold-500/30 text-[10px] font-bold text-gold-300 flex items-center gap-1">
-                  <span>🗓️</span>
-                  <span id="today-date-badge">16 Dec</span>
+                <div id="daily-deadline-badge" class="px-2 py-1 rounded-lg bg-rose-950/85 border border-rose-400/50 text-rose-100 flex items-center gap-1.5" title="Update today's progress before midnight" aria-label="Daily progress deadline: 11:59 PM">
+                  <span class="relative flex h-1.5 w-1.5 shrink-0">
+                    <span class="absolute inline-flex h-full w-full rounded-full bg-rose-300 opacity-70 animate-ping"></span>
+                    <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-400"></span>
+                  </span>
+                  <span class="text-right leading-tight">
+                    <span class="block text-[7px] font-extrabold tracking-wide text-rose-200">UPDATE BY 11:59 PM</span>
+                    <span id="daily-deadline-countdown" class="block text-[11px] font-black tracking-wide tabular-nums">23:59:59</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -2310,6 +2316,30 @@
       return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
     }
 
+    let dailyDeadlineTimerHandle = null;
+    let dailyDeadlineDateKey = '';
+    function updateDailyDeadlineCountdown() {
+      const output = document.getElementById('daily-deadline-countdown');
+      if (!output) return;
+      const now = new Date();
+      const todayKey = getTodayKey();
+      if (dailyDeadlineDateKey && todayKey !== dailyDeadlineDateKey) renderChallengeBanner();
+      dailyDeadlineDateKey = todayKey;
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const secondsLeft = Math.max(0, Math.ceil((midnight.getTime() - now.getTime()) / 1000));
+      const hours = String(Math.floor(secondsLeft / 3600)).padStart(2, '0');
+      const minutes = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0');
+      const seconds = String(secondsLeft % 60).padStart(2, '0');
+      output.textContent = hours + ':' + minutes + ':' + seconds;
+    }
+
+    function startDailyDeadlineCountdown() {
+      updateDailyDeadlineCountdown();
+      if (dailyDeadlineTimerHandle === null) {
+        dailyDeadlineTimerHandle = setInterval(updateDailyDeadlineCountdown, 1000);
+      }
+    }
+
     function dateToKey(date) {
       return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
     }
@@ -2991,9 +3021,9 @@
 
     function enterMainDashboard() {
       showScreen('main');
+      startDailyDeadlineCountdown();
       refreshAdminControls();
       switchTab(state.activeTab || 'home');
-      document.getElementById('today-date-badge').textContent = getTodayShort();
       renderPresets();
       attachFirestoreListeners();
       bookLibrary.attach();
@@ -4124,7 +4154,8 @@
         statusEl.dataset.phase = 'upcoming';
       } else if (today <= end) {
         const day = Math.round((today - start) / 86400000) + 1;
-        statusEl.textContent = `Day ${day} of ${duration} · Keep showing up!`;
+        const daysLeft = Math.max(0, duration - day);
+        statusEl.textContent = `Day ${day}/${duration} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`;
         statusEl.dataset.phase = 'active';
       } else {
         const days = Math.round((today - end) / 86400000);
