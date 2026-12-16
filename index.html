@@ -1334,7 +1334,7 @@
       <div class="w-full max-w-[420px] max-h-[92dvh] rounded-3xl bg-[#FFFDF7] border border-emerald-100 shadow-2xl overflow-hidden flex flex-col">
         <div class="p-4 bg-gradient-to-r from-emerald-100 via-lime-50 to-amber-100 border-b border-emerald-100 flex items-center justify-between">
           <div>
-            <div class="text-lg font-black text-emerald-950">🏁 Champion Levels</div>
+            <div class="text-lg font-black text-emerald-950">🦅 Consistency Levels</div>
             <div id="my-level-summary" class="text-[11px] font-semibold text-emerald-800">Your next milestone</div>
           </div>
           <button onclick="closeLevelsModal()" class="w-8 h-8 rounded-full bg-white/80 text-emerald-900">✕</button>
@@ -1344,19 +1344,19 @@
           <div class="rounded-2xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
             <div class="text-sm font-extrabold text-emerald-950">📊 Your progress</div>
             <div class="grid grid-cols-2 gap-2">
-              <label class="text-[10px] font-bold text-emerald-900">New WhatsApp contacts
+              <label class="text-[10px] font-bold text-emerald-900">New contacts in this challenge
                 <input id="level-contacts-input" type="number" min="0" max="100000" inputmode="numeric" class="mt-1 w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-bold text-emerald-950" />
               </label>
-              <label class="text-[10px] font-bold text-emerald-900">DTMs completed
+              <label class="text-[10px] font-bold text-emerald-900">DTMs in this challenge
                 <input id="level-dtm-input" type="number" min="0" max="100000" inputmode="numeric" class="mt-1 w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-bold text-emerald-950" />
               </label>
             </div>
             <div class="rounded-xl bg-white/80 p-2 flex items-center justify-between">
-              <span class="text-[11px] font-semibold text-emerald-900">Current consistency streak</span>
+              <span class="text-[11px] font-semibold text-emerald-900">Active days in this challenge</span>
               <strong id="level-days-progress" class="text-sm text-emerald-800">0 / 15</strong>
             </div>
             <button onclick="saveLevelProgress()" class="w-full rounded-xl py-2.5 bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save my progress</button>
-            <p class="text-[9px] text-emerald-700">Your first award unlocks at 5 consecutive full-mission days. Later awards add contact and DTM milestones. Mission days update automatically.</p>
+            <p class="text-[9px] text-emerald-700">Complete at least 1 mission on a day to count it. Days do not need to be consecutive. A badge unlocks only when all 3 targets — active days, new contacts and DTMs — are achieved within this challenge.</p>
             <div id="level-save-status" class="text-[10px] text-emerald-800 text-center"></div>
           </div>
         </div>
@@ -1863,6 +1863,8 @@
         newContacts: 0,
         dtmCount: 0,
         missionDays: [],
+        consistencyDays: [],
+        consistencyCycleId: '',
         tvWatchProgress: {},
         weeklyXPByDate: {}
       },
@@ -1925,6 +1927,8 @@
           messageLink:p.messageLink || '', newContacts:Number(p.newContacts || 0),
           dtmCount:Number(p.dtmCount || 0),
           missionDays:Array.isArray(p.missionDays) ? p.missionDays.slice(-365) : [],
+          consistencyDays:Array.isArray(p.consistencyDays) ? p.consistencyDays.slice(-365) : [],
+          consistencyCycleId:String(p.consistencyCycleId || ''),
           tvWatchProgress:p.tvWatchProgress || {},
           weeklyXPByDate:p.weeklyXPByDate || {}
         }));
@@ -1950,6 +1954,8 @@
           todayXP:cached.todayDate === today ? Number(cached.todayXP || 0) : 0,
           completedTasks:cached.todayDate === today ? (cached.completedTasks || {}) : {},
           missionDays:Array.isArray(cached.missionDays) ? cached.missionDays : [],
+          consistencyDays:Array.isArray(cached.consistencyDays) ? cached.consistencyDays : [],
+          consistencyCycleId:String(cached.consistencyCycleId || ''),
           dailyNote:cached.todayDate === today ? String(cached.dailyNote || '') : '',
           tvWatchProgress:cached.tvWatchProgress || {},
           weeklyXPByDate:cached.weeklyXPByDate || {}
@@ -2040,43 +2046,70 @@
     }
 
     const CHAMPION_LEVELS = [
-      { code:'L1', name:'First Flight', contacts:0, dtms:0, days:5, badge:'🥉', color:'#E7F5E9' },
-      { code:'L2', name:'Sky Starter', contacts:5, dtms:0, days:10, badge:'🥈', color:'#E7F2FF' },
-      { code:'L3', name:'Momentum Builder', contacts:10, dtms:2, days:15, badge:'🏅', color:'#FFF1D5' },
-      { code:'L4', name:'Consistency Champion', contacts:20, dtms:5, days:21, badge:'🏆', color:'#F2EAFE' },
-      { code:'L5', name:'Golden Eagle', contacts:30, dtms:10, days:30, badge:'👑', color:'#FFF0CE' }
+      { code:'L1', name:'Consistency Starter', contacts:5, dtms:25, days:5, badge:'🌱', color:'#E7F5E9' },
+      { code:'L2', name:'Consistency Builder', contacts:10, dtms:50, days:7, badge:'🔥', color:'#FFF1D5' },
+      { code:'L3', name:'Consistency Pro', contacts:15, dtms:75, days:9, badge:'💪', color:'#E7F2FF' },
+      { code:'L4', name:'Consistency Rockstar', contacts:20, dtms:100, days:12, badge:'⭐', color:'#F2EAFE' },
+      { code:'L5', name:'Consistency Legend', contacts:30, dtms:150, days:15, badge:'👑', color:'#FFF0CE' }
     ];
 
+    function getConsistencyCycleId() {
+      const start = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
+      const end = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
+      return start + '__' + end;
+    }
+
+    // Contact and DTM targets belong to the active 15-day challenge only.
+    // A new configured challenge date range starts a fresh scorecard.
+    function ensureConsistencyCycle(profile = state.profile) {
+      if (!profile || typeof profile !== 'object') return false;
+      const cycleId = getConsistencyCycleId();
+      if (profile.consistencyCycleId === cycleId) return false;
+      profile.consistencyCycleId = cycleId;
+      profile.newContacts = 0;
+      profile.dtmCount = 0;
+      profile.consistencyDays = [];
+      return true;
+    }
+
     function getChallengeDayCount(profile = state.profile) {
-      const start = parseLocalDate(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
-      const end = parseLocalDate(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
-      if (!start || !end) return 0;
-      const days = Array.isArray(profile.missionDays) ? profile.missionDays : [];
-      return days.filter(day => day >= state.challengeTheme.startDate && day <= state.challengeTheme.endDate).length;
+      const startDate = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
+      const endDate = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
+      if (startDate.length !== 10 || endDate.length !== 10) return 0;
+      const days = Array.isArray(profile?.consistencyDays)
+        ? profile.consistencyDays
+        : (Array.isArray(profile?.missionDays) ? profile.missionDays : []);
+      const uniqueDays = new Set(days.filter(day =>
+        typeof day === 'string' && day.length === 10 &&
+        day >= startDate && day <= endDate
+      ));
+      return Math.min(15, uniqueDays.size);
     }
 
     function getChampionLevel(profile = state.profile) {
+      ensureConsistencyCycle(profile);
       const contacts = Number(profile.newContacts || 0);
       const dtms = Number(profile.dtmCount || 0);
-      const days = getCurrentStreak(Array.isArray(profile.missionDays) ? profile.missionDays : [], getTodayKey());
+      const days = getChallengeDayCount(profile);
       let achieved = -1;
       CHAMPION_LEVELS.forEach((level,index) => {
         if (contacts >= level.contacts && dtms >= level.dtms && days >= level.days) achieved = index;
       });
       const current = achieved >= 0
         ? CHAMPION_LEVELS[achieved]
-        : { code:'L0', name:'New Rider', badge:'🏁' };
+        : { code:'L0', name:'No badge yet', badge:'🎯' };
       const next = CHAMPION_LEVELS[achieved + 1] || null;
       const target = next || current;
       const pct = next ? Math.round((
-        (target.contacts > 0 ? Math.min(1,contacts/target.contacts) : 1) +
-        (target.dtms > 0 ? Math.min(1,dtms/target.dtms) : 1) +
+        Math.min(1,contacts/target.contacts) +
+        Math.min(1,dtms/target.dtms) +
         Math.min(1,days/target.days)
       ) / 3 * 100) : 100;
       return { current, next, achieved, contacts, dtms, days, pct };
     }
 
     window.openLevelsModal = () => {
+      ensureConsistencyCycle(state.profile);
       document.getElementById('level-contacts-input').value = Number(state.profile.newContacts || 0);
       document.getElementById('level-dtm-input').value = Number(state.profile.dtmCount || 0);
       renderChampionLevels();
@@ -2088,34 +2121,39 @@
       const progress = getChampionLevel();
       const summary = document.getElementById('my-level-summary');
       const dayCounter = document.getElementById('level-days-progress');
-      if (summary) summary.textContent = progress.next
-        ? `${progress.current.name} · Next: ${progress.next.name}`
-        : `${progress.current.name} · All milestones cleared!`;
-      if (dayCounter) dayCounter.textContent = String(progress.days) + ' consecutive days';
-      document.getElementById('level-roadmap-list').innerHTML = CHAMPION_LEVELS.map((level,index) => {
+      if (summary) {
+        summary.textContent = progress.next
+          ? (progress.achieved >= 0 ? progress.current.name + ' unlocked · Next: ' + progress.next.name : 'Next badge: ' + progress.next.name)
+          : progress.current.name + ' · All milestones cleared!';
+      }
+      if (dayCounter) dayCounter.textContent = progress.days + ' / 15';
+      const list = document.getElementById('level-roadmap-list');
+      if (!list) return;
+      list.innerHTML = CHAMPION_LEVELS.map((level,index) => {
         const achieved = progress.contacts >= level.contacts && progress.dtms >= level.dtms && progress.days >= level.days;
-        const isNext = !achieved && (index === progress.achieved + 1);
-        return `
-          <div class="rounded-2xl p-3 border ${achieved ? 'border-emerald-300 bg-emerald-50' : isNext ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}">
-            <div class="flex items-center gap-2">
-              <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xl bg-white shadow-sm">${level.badge}</div>
-              <div class="flex-1 min-w-0">
-                <div class="text-xs font-black text-emerald-950">${level.code} · ${level.name}</div>
-                <div class="text-[9px] font-semibold text-slate-500">${achieved ? 'Unlocked' : isNext ? 'Next milestone' : 'Upcoming'}</div>
-              </div>
-              <span class="text-sm">${achieved ? '✅' : '🔒'}</span>
-            </div>
-            <div class="grid grid-cols-3 gap-1 mt-2 text-center">
-              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.contacts}</div><div class="text-[8px] text-slate-500">Contacts</div></div>
-              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.dtms}</div><div class="text-[8px] text-slate-500">DTMs</div></div>
-              <div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">${level.days}</div><div class="text-[8px] text-slate-500">Day streak</div></div>
-            </div>
-          </div>
-        `;
+        const isNext = !achieved && index === progress.achieved + 1;
+        return [
+          '<div class="rounded-2xl p-3 border ' + (achieved ? 'border-emerald-300 bg-emerald-50' : isNext ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white') + '">',
+            '<div class="flex items-center gap-2">',
+              '<div class="w-9 h-9 rounded-xl flex items-center justify-center text-xl bg-white shadow-sm">' + level.badge + '</div>',
+              '<div class="flex-1 min-w-0">',
+                '<div class="text-xs font-black text-emerald-950">' + level.code + ' · ' + level.name + '</div>',
+                '<div class="text-[9px] font-semibold text-slate-500">' + (achieved ? 'Unlocked' : isNext ? 'Next milestone' : 'Upcoming') + '</div>',
+              '</div>',
+              '<span class="text-sm">' + (achieved ? '✅' : '🔒') + '</span>',
+            '</div>',
+            '<div class="grid grid-cols-3 gap-1 mt-2 text-center">',
+              '<div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">' + progress.contacts + ' / ' + level.contacts + '</div><div class="text-[8px] text-slate-500">Contacts</div></div>',
+              '<div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">' + progress.dtms + ' / ' + level.dtms + '</div><div class="text-[8px] text-slate-500">DTMs</div></div>',
+              '<div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">' + progress.days + ' / ' + level.days + '</div><div class="text-[8px] text-slate-500">Active days</div></div>',
+            '</div>',
+          '</div>'
+        ].join('');
       }).join('');
     }
 
     window.saveLevelProgress = async () => {
+      ensureConsistencyCycle(state.profile);
       const contacts = Number(document.getElementById('level-contacts-input').value);
       const dtms = Number(document.getElementById('level-dtm-input').value);
       const status = document.getElementById('level-save-status');
@@ -2124,6 +2162,7 @@
         status.textContent = 'Enter valid whole numbers.';
         return;
       }
+      const previousBadge = getChampionLevel().achieved;
       state.profile.newContacts = contacts;
       state.profile.dtmCount = dtms;
       const saved = await syncUserProfile();
@@ -2134,7 +2173,9 @@
       renderAll();
       renderChampionLevels();
       status.textContent = 'Progress saved.';
-      showToast('Level progress updated', '🏁');
+      const newBadge = getChampionLevel().achieved;
+      if (newBadge > previousBadge) showToast(CHAMPION_LEVELS[newBadge].name + ' unlocked!', '🏆');
+      else showToast('Progress saved', '🦅');
     };
 
     // ---------- Toast & Effects ----------
@@ -2438,6 +2479,8 @@
           newContacts: Number(state.profile.newContacts || 0),
           dtmCount: Number(state.profile.dtmCount || 0),
           missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
+          consistencyDays: Array.isArray(state.profile.consistencyDays) ? state.profile.consistencyDays.slice(-365) : [],
+          consistencyCycleId: String(state.profile.consistencyCycleId || ''),
           tvWatchProgress: state.profile.tvWatchProgress || {},
           weeklyXPByDate: state.profile.weeklyXPByDate || {}
         }, { merge: true });
@@ -2471,6 +2514,8 @@
           newContacts: Number(state.profile.newContacts || 0),
           dtmCount: Number(state.profile.dtmCount || 0),
           missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
+          consistencyDays: Array.isArray(state.profile.consistencyDays) ? state.profile.consistencyDays.slice(-365) : [],
+          consistencyCycleId: String(state.profile.consistencyCycleId || ''),
           updatedAt: Date.now()
         }, { merge: true });
         saveLocalProfileCache();
@@ -2554,7 +2599,13 @@
         state.challengeTheme = snap.exists()
           ? { ...DEFAULT_CHALLENGE_THEME, ...snap.data() }
           : { ...DEFAULT_CHALLENGE_THEME };
+        const cycleReset = ensureConsistencyCycle(state.profile);
+        if (cycleReset) {
+          saveLocalProfileCache();
+          syncUserProfile().catch(err => console.warn('Challenge progress reset sync pending:', err));
+        }
         renderChallengeBanner();
+        if (!document.getElementById('modal-levels')?.classList.contains('hidden')) renderChampionLevels();
         if (isAdminUser() && !document.getElementById('admin-theme-panel')?.classList.contains('hidden')) {
           renderChallengeAdminEditor();
         }
@@ -3243,7 +3294,14 @@
         showToast(`+${task.xp} XP • ${task.title} Done!`, '🦅');
       }
 
-      // A challenge day counts only when every daily mission is complete.
+      // Consistency day: at least one mission completed. Days may be non-consecutive.
+      ensureConsistencyCycle(state.profile);
+      state.profile.consistencyDays = Array.isArray(state.profile.consistencyDays) ? state.profile.consistencyDays : [];
+      const anyMissionDone = Object.values(state.profile.completedTasks || {}).some(Boolean);
+      if (anyMissionDone && !state.profile.consistencyDays.includes(today)) state.profile.consistencyDays.push(today);
+      if (!anyMissionDone) state.profile.consistencyDays = state.profile.consistencyDays.filter(day => day !== today);
+
+      // Keep the full-mission streak as a separate dashboard statistic.
       state.profile.missionDays = Array.isArray(state.profile.missionDays) ? state.profile.missionDays : [];
       const fullDayDone = state.tasks.length > 0 && state.tasks.every(item => !!state.profile.completedTasks[item.id]);
       if (fullDayDone && !state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
@@ -3483,7 +3541,7 @@
       const today = getTodayKey();
       if (state.profile?.todayDate === today) {
         const ids = Object.keys(state.profile.completedTasks || {}).filter(id => state.profile.completedTasks[id]);
-        map.set(today,{uid:uid,date:today,name:state.profile.name,avatar:state.profile.avatar,completedTasks:{...(state.profile.completedTasks||{})},completedTaskIds:ids,completedCount:ids.length,totalTasks:state.tasks.length,todayXP:Number(state.profile.todayXP||0),totalXP:Number(state.profile.totalXP||0),streak:Number(state.profile.streak||0),dailyNote:state.profile.dailyNote||'',newContacts:Number(state.profile.newContacts||0),dtmCount:Number(state.profile.dtmCount||0)});
+        map.set(today,{uid:uid,date:today,name:state.profile.name,avatar:state.profile.avatar,completedTasks:{...(state.profile.completedTasks||{})},completedTaskIds:ids,completedCount:ids.length,totalTasks:state.tasks.length,todayXP:Number(state.profile.todayXP||0),totalXP:Number(state.profile.totalXP||0),streak:Number(state.profile.streak||0),dailyNote:state.profile.dailyNote||'',newContacts:Number(state.profile.newContacts||0),dtmCount:Number(state.profile.dtmCount||0),consistencyDays:Array.isArray(state.profile.consistencyDays)?state.profile.consistencyDays.slice(-365):[]});
       }
       return map;
     }
@@ -3733,7 +3791,8 @@
           todayXP:state.profile.todayXP,totalXP:state.profile.totalXP,
           todayDate:state.profile.todayDate,weeklyXPByDate:state.profile.weeklyXPByDate || {},
           streak:state.profile.streak,newContacts:state.profile.newContacts || 0,
-          dtmCount:state.profile.dtmCount || 0,missionDays:state.profile.missionDays || []
+          dtmCount:state.profile.dtmCount || 0,missionDays:state.profile.missionDays || [],
+          consistencyDays:state.profile.consistencyDays || []
         };
         map.set(state.user.uid,{...current,weeklyXP:getWeeklyXPValue(current)});
       }
@@ -4944,6 +5003,8 @@
               newContacts: Number(data.newContacts || 0),
               dtmCount: Number(data.dtmCount || 0),
               missionDays: Array.isArray(data.missionDays) ? data.missionDays : [],
+              consistencyDays: Array.isArray(data.consistencyDays) ? data.consistencyDays : [],
+              consistencyCycleId: String(data.consistencyCycleId || ''),
               tvWatchProgress: data.tvWatchProgress || {}
             };
             saveLocalProfileCache(user.uid);
