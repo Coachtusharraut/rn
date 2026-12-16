@@ -4761,6 +4761,7 @@
                   `).join('')}
                 </div>
                 ${item.latest?.dailyNote ? `<div class="mt-3 rounded-lg bg-white/5 p-2 text-[10px] text-slate-300">${escapeHtml(item.latest.dailyNote)}</div>` : ''}
+                <button type="button" data-uid="${escapeHtml(item.member.uid)}" onclick="removeTeamMember(this.dataset.uid)" class="mt-3 w-full rounded-lg border border-rose-300/25 bg-rose-950/40 py-2 text-[9px] font-extrabold text-rose-200">Remove from team &amp; block access</button>
               </div>
             </details>
           `;
@@ -4776,19 +4777,26 @@
 
     window.removeTeamMember = async (uid) => {
       if (!isAdminUser() || !db || !uid || uid === state.user.uid) return;
-      const member = state.teamUsers.find(u => u.uid === uid);
-      const label = member?.name || uid;
-      if (!window.confirm(`Remove ${label} from ReshapeNation? This blocks app access and removes their profile and private member details.`)) return;
+      const member = state.teamUsers.find(item => item.uid === uid);
+      const meta = state.teamPrivateMeta.find(item => item.uid === uid);
+      const email = String(meta?.email || '').trim().toLowerCase();
+      const label = member?.name || email || uid;
+      if (!window.confirm('Remove ' + label + ' from the team? Their app access will be blocked and their team profile/private details will be removed.')) return;
       try {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'blocked_users', uid), {
-          uid, blockedAt: Date.now(), removedBy: ADMIN_EMAIL
-        });
-        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid));
-        await deleteDoc(doc(db, 'artifacts', appId, 'private_user_meta', uid));
-        showToast(`${label} access removed`, '🔒');
+        await setDoc(doc(db,'artifacts',appId,'public','data','blocked_users',uid),{
+          uid,email,name:label,blockedAt:Date.now(),blockedBy:ADMIN_EMAIL,source:'admin_member_removal'
+        },{merge:true});
+        if (email && email !== ADMIN_EMAIL.toLowerCase()) {
+          await setDoc(doc(db,'artifacts',appId,'public','data','blocked_emails',email),{
+            email,uid,name:label,blockedAt:Date.now(),blockedBy:ADMIN_EMAIL,source:'admin_member_removal',removedProfile:true
+          },{merge:true});
+        }
+        await deleteDoc(doc(db,'artifacts',appId,'public','data','eagle_users',uid));
+        await deleteDoc(doc(db,'artifacts',appId,'private_user_meta',uid));
+        showToast(label + ' removed and blocked','🔒');
       } catch (err) {
-        console.error('Remove member error:', err);
-        showToast('Could not remove member. Check admin permissions.', '⚠️');
+        console.error('Remove member error:',err);
+        showToast('Could not remove member. Check admin permissions.','⚠️');
       }
     };
 
@@ -5615,6 +5623,9 @@
             'unsubTasks',
             'unsubPrivateMeta',
             'unsubBlock',
+            'unsubEmailBlock',
+            'unsubBlockedEmails',
+            'unsubBlockedUsers',
             'unsubAudioSchedule',
             'unsubChallenge',
             'unsubTvLibrary',
@@ -5646,9 +5657,12 @@
         try {
           const blockedRef = doc(db, 'artifacts', appId, 'public', 'data', 'blocked_users', user.uid);
           const blockedSnap = await getDoc(blockedRef);
-          if (blockedSnap.exists()) {
+          const userEmail = String(user.email || '').trim().toLowerCase();
+          const emailBlockedRef = userEmail ? doc(db,'artifacts',appId,'public','data','blocked_emails',userEmail) : null;
+          const emailBlockedSnap = emailBlockedRef ? await getDoc(emailBlockedRef) : null;
+          if (blockedSnap.exists() || emailBlockedSnap?.exists()) {
             const errBox = document.getElementById('auth-error');
-            errBox.textContent = 'Access to this team app has been removed. Please contact the administrator.';
+            errBox.textContent = 'Access to this team app is blocked. Please contact the administrator if you believe this is a mistake.';
             errBox.classList.remove('hidden');
             showScreen('auth');
             await signOut(auth);
@@ -5659,12 +5673,25 @@
           state.unsubBlock = onSnapshot(blockedRef, async (snap) => {
             if (snap.exists() && auth.currentUser?.uid === user.uid) {
               const errBox = document.getElementById('auth-error');
-              errBox.textContent = 'Access to this team app has been removed. Please contact the administrator.';
+              errBox.textContent = 'Access to this team app is blocked. Please contact the administrator if you believe this is a mistake.';
               errBox.classList.remove('hidden');
               showScreen('auth');
               await signOut(auth);
             }
           }, (err) => console.error('Access status listener error:', err));
+
+          if (state.unsubEmailBlock) state.unsubEmailBlock();
+          if (emailBlockedRef) {
+            state.unsubEmailBlock = onSnapshot(emailBlockedRef, async (snap) => {
+              if (snap.exists() && auth.currentUser?.uid === user.uid) {
+                const errBox = document.getElementById('auth-error');
+                errBox.textContent = 'This email address is blocked from RN Champions. Please contact the administrator.';
+                errBox.classList.remove('hidden');
+                showScreen('auth');
+                await signOut(auth);
+              }
+            },(err) => console.error('Email block listener error:',err));
+          }
 
           const privateRef = doc(db, 'artifacts', appId, 'private_user_meta', user.uid);
           const privateSnap = await getDoc(privateRef);
