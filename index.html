@@ -667,7 +667,7 @@
           <button onclick="openActivityExternal()" class="px-3 py-2 rounded-lg bg-white/10 text-white text-[10px] font-bold">↗ Open link</button>
         </div>
         <p id="media-completion-hint" class="text-[10px] text-slate-400 text-center">Finishing the video or audio marks this mission complete. You can also mark it manually.</p>
-        <button onclick="markCurrentActivityDone()" class="w-full py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">✓ Mark mission done manually</button>
+        <button id="media-manual-complete" onclick="markCurrentActivityDone()" class="w-full py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">✓ Mark mission done manually</button>
       </div>
     </div>
 
@@ -1331,7 +1331,7 @@
           <div class="text-[10px] text-slate-400 mt-1">${taskId.startsWith('sm_audio_') ? 'The admin will upload today’s audio in the SM Audio sheet.' : 'Your admin will add the resources for this mission.'}</div>
         </div>`;
       }
-      document.getElementById('task-manual-complete').textContent = state.profile.completedTasks[taskId] ? '✓ Mission already completed' : '✓ Mark mission done manually';
+      document.getElementById('task-manual-complete').textContent = state.profile.completedTasks[taskId] ? '↶ Undo mission completion' : '✓ Mark mission done manually';
       document.getElementById('modal-task-options').classList.remove('hidden');
     };
 
@@ -1368,6 +1368,7 @@
       document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
       document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
       document.getElementById('media-completion-hint').textContent = 'Finish the video or audio to mark this mission complete. You can also mark it manually.';
+      document.getElementById('media-manual-complete').textContent = state.profile.completedTasks[taskId] ? '↶ Undo mission completion' : '✓ Mark mission done manually';
       document.getElementById('modal-media').classList.remove('hidden');
 
       const url = option.url.trim();
@@ -1437,8 +1438,13 @@
     window.markCurrentActivityDone = (automatic = false) => {
       if (!currentActivity) return;
       const taskId = currentActivity.taskId;
-      if (!state.profile.completedTasks[taskId]) window.toggleTask(taskId);
-      if (automatic) showToast('Completed! XP added', '🎉');
+      const wasDone = !!state.profile.completedTasks[taskId];
+      if (automatic) {
+        if (!wasDone) window.toggleTask(taskId);
+        if (!wasDone) showToast('Completed! XP added', '🎉');
+      } else {
+        window.toggleTask(taskId);
+      }
       window.closeActivityMedia();
       window.closeTaskOptions();
     };
