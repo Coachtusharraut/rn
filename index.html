@@ -536,6 +536,18 @@
     }
 
 
+    /* Single-visible-tab guard: hidden/inactive screens can never occupy layout. */
+    #screen-main > main[hidden],
+    #screen-main > main[data-tab-active="false"] {
+      display:none !important;
+      visibility:hidden !important;
+      pointer-events:none !important;
+    }
+    #screen-main > main[data-tab-active="true"] {
+      display:flex !important;
+      visibility:visible !important;
+    }
+
     /* Tab isolation + natural mobile scrolling. Inactive screens must never stack. */
     #screen-main > main.hidden { display:none !important; }
     /* Active tabs use the base flex layout; hidden tabs are explicitly display:none. */
@@ -2368,17 +2380,26 @@
       const allowedTabs = ['home', 'tasks', 'leaderboard', 'profile'];
       if (!allowedTabs.includes(tab)) tab = 'home';
       state.activeTab = tab;
+
+      // Explicitly remove every inactive panel from layout and accessibility tree.
+      // The important inline style wins over any Tailwind/flex display utility.
       allowedTabs.forEach(t => {
         const panel = document.getElementById(`tab-${t}`);
+        if (!panel) return;
         const active = t === tab;
-        // Set display explicitly as well as the utility class. This prevents
-        // inactive <main> panels from stacking on top of one another on mobile.
         panel.classList.toggle('hidden', !active);
-        panel.style.display = active ? 'flex' : 'none';
+        panel.toggleAttribute('hidden', !active);
+        panel.dataset.tabActive = active ? 'true' : 'false';
+        panel.style.setProperty('display', active ? 'flex' : 'none', 'important');
+        panel.style.setProperty('visibility', active ? 'visible' : 'hidden', 'important');
+        panel.style.setProperty('pointer-events', active ? 'auto' : 'none', 'important');
         panel.setAttribute('aria-hidden', active ? 'false' : 'true');
+        panel.inert = !active;
         if (active) panel.scrollTop = 0;
+
         const navBtn = document.getElementById(`nav-${t}`);
-        if (t === tab) {
+        if (!navBtn) return;
+        if (active) {
           navBtn.classList.add('text-gold-400');
           navBtn.classList.remove('text-slate-400');
           navBtn.setAttribute('aria-current', 'page');
