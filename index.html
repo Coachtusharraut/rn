@@ -466,6 +466,17 @@
       font-size:clamp(9.5px,2.75vw,11.5px); line-height:1.12; font-weight:900;
       text-align:center; overflow-wrap:anywhere; text-shadow:0 1px 2px rgba(0,0,0,.35);
     }
+    #mission-grid .mission-name {
+      display:flex; align-items:baseline; justify-content:center; gap:3px;
+      white-space:nowrap; -webkit-line-clamp:unset; -webkit-box-orient:initial;
+    }
+    #mission-grid .mission-name-text {
+      min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    #mission-grid .mission-count {
+      flex:0 0 auto; font-size:8px; line-height:1; font-weight:800;
+      opacity:.92; white-space:nowrap; letter-spacing:0;
+    }
     #mission-grid .mission-xp {
       display:inline-flex; align-items:center; justify-content:center;
       min-width:44px; max-width:100%; padding:2px 8px; border-radius:999px;
@@ -1760,18 +1771,18 @@
 
     // ---------- Default Data ----------
     const DEFAULT_TASKS = [
-      { id: 'posting', title: 'Posting', xp: 4, emoji: '📱', img: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=400&q=75', options: [] },
+      { id: 'posting', title: 'Posting', xp: 4, countLabel: '4', emoji: '📱', img: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=400&q=75', options: [] },
       { id: 'workout', title: 'Workout', xp: 5, emoji: '🏋️', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=400&q=75', options: [
         { id:'cardio', label:'Cardio', type:'video', url:'', schedule:'all' },
         { id:'strength', label:'Strength Training', type:'video', url:'', schedule:'all' },
         { id:'yoga', label:'Yoga', type:'video', url:'', schedule:'all' }
       ] },
       { id: 'upline', title: 'Upline', xp: 5, emoji: '🤝', img: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=400&q=75', options: [] },
-      { id: 'reading', title: 'Reading', xp: 5, emoji: '📖', img: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=400&q=75', options: [
+      { id: 'reading', title: 'Reading', xp: 5, countLabel: '5 min', emoji: '📖', img: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=400&q=75', options: [
         { id:'reading_1', label:'Reading 1', type:'link', url:'', schedule:'all' },
         { id:'reading_2', label:'Reading 2', type:'link', url:'', schedule:'all' }
       ] },
-      { id: 'drberg', title: 'Dr Berg', xp: 5, emoji: '▶️', img: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=400&q=75', options: [
+      { id: 'drberg', title: 'Dr Berg', xp: 5, countLabel: '1', emoji: '▶️', img: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=400&q=75', options: [
         { id:'drberg_1', label:'Video 1', type:'video', url:'', schedule:'all' },
         { id:'drberg_2', label:'Video 2', type:'video', url:'', schedule:'all' }
       ] },
@@ -1779,11 +1790,11 @@
         { id:'association_meeting', label:'Association Meeting', type:'video', url:'', schedule:'association' },
         { id:'daily_meeting', label:'Meeting', type:'video', url:'', schedule:'other' }
       ] },
-      { id: 'contacts', title: 'Add Contacts', xp: 2, emoji: '👤', img: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=400&q=75', options: [] },
-      { id: 'message', title: 'Message', xp: 10, emoji: '💬', img: 'https://images.unsplash.com/photo-1577563908411-5077b6dc7624?auto=format&fit=crop&w=400&q=75', options: [
+      { id: 'contacts', title: 'Add Contacts', xp: 20, countLabel: '2', emoji: '👤', img: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=400&q=75', options: [] },
+      { id: 'message', title: 'Messages', xp: 10, countLabel: '10', emoji: '💬', img: 'https://images.unsplash.com/photo-1577563908411-5077b6dc7624?auto=format&fit=crop&w=400&q=75', options: [
         { id:'message_default', label:'Open Message Link', type:'link', url:'', schedule:'all' }
       ] },
-      { id: 'sm_audio_1', title: 'SM Audio', xp: 3, emoji: '🎧', img: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=400&q=75', options: [] }
+      { id: 'sm_audio_1', title: 'SM Audio', xp: 10, countLabel: '1', emoji: '🎧', img: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=400&q=75', options: [] }
     ];
 
     const PRESET_AVATARS = [
@@ -2656,7 +2667,7 @@
         } else {
           state.tasks = [...DEFAULT_TASKS];
         }
-        state.tasks = normalizeSMAudioTasks(state.tasks);
+        state.tasks = applyMissionDisplaySettings(normalizeSMAudioTasks(state.tasks));
         renderAll();
       }, (err) => console.error('Tasks listener error:', err));
 
@@ -2727,9 +2738,25 @@
       return [0,1,2,4].includes(new Date().getDay()); // Sunday, Monday, Tuesday, Thursday
     }
 
+    const MISSION_DISPLAY_SETTINGS = {
+      posting:   { title:'Posting', countLabel:'4', xp:4 },
+      reading:   { title:'Reading', countLabel:'5 min', xp:5 },
+      drberg:    { title:'Dr Berg', countLabel:'1', xp:5 },
+      contacts:  { title:'Add Contacts', countLabel:'2', xp:20 },
+      message:   { title:'Messages', countLabel:'10', xp:10 },
+      sm_audio_1:{ title:'SM Audio', countLabel:'1', xp:10 }
+    };
+
+    function applyMissionDisplaySettings(items) {
+      return (items || []).map(task => {
+        const fixed = MISSION_DISPLAY_SETTINGS[task.id];
+        return fixed ? { ...task, ...fixed } : task;
+      });
+    }
+
     function getMissionDisplayTitle(task) {
       if (task.id === 'meetaudio') return isAssociationDay() ? 'Association Meeting' : 'Meeting';
-      return task.title;
+      return MISSION_DISPLAY_SETTINGS[task.id]?.title || task.title;
     }
 
     function getTaskOptions(task) {
@@ -3726,7 +3753,10 @@
             <span class="mission-shade"></span>
             <span class="mission-check">${done ? '✓' : hasLinks ? '↗' : ''}</span>
             <span class="mission-content">
-              <span class="mission-name">${escapeHtml(task.emoji || '')} ${escapeHtml(title)}</span>
+              <span class="mission-name">
+                <span class="mission-name-text">${escapeHtml(task.emoji || '')} ${escapeHtml(title)}</span>
+                ${task.countLabel ? '<small class="mission-count">(' + escapeHtml(task.countLabel) + ')</small>' : ''}
+              </span>
               <span class="mission-xp">+${Number(task.xp || 0)} XP</span>
             </span>
           </button>
@@ -3742,7 +3772,7 @@
           <div onclick="handleMissionTap('${t.id}', event)" class="glass-card rounded-xl p-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
             <img src="${escapeHtml(t.img || '')}" onerror="this.src='https://placehold.co/80x80/0F1A30/F5A623?text=Mission'" class="w-10 h-10 rounded-lg object-cover border border-white/10" alt="" />
             <div class="flex-1 min-w-0">
-              <div class="text-xs font-extrabold text-white truncate">${escapeHtml(t.emoji || '')} ${escapeHtml(getMissionDisplayTitle(t))}</div>
+              <div class="text-xs font-extrabold text-white truncate">${escapeHtml(t.emoji || '')} ${escapeHtml(getMissionDisplayTitle(t))} ${t.countLabel ? '<small class="text-[9px] opacity-75">(' + escapeHtml(t.countLabel) + ')</small>' : ''}</div>
               <div class="text-[10px] font-bold text-gold-300">+${Number(t.xp || 0)} XP ${getTaskOptions(t).some(option => option.url) ? '· Open resources' : ''}</div>
             </div>
             <div class="w-6 h-6 rounded-lg flex items-center justify-center ${done ? 'bg-emerald-500 text-white' : 'bg-navy-950 border border-white/30'}">${done ? '✓' : '›'}</div>
@@ -4996,7 +5026,7 @@
         showToast('Only the administrator can edit missions', '🔒');
         return;
       }
-      const nextTasks = draftTasks.filter(t => t.title.trim() !== '');
+      const nextTasks = applyMissionDisplaySettings(draftTasks.filter(t => t.title.trim() !== ''));
       if (!db || !state.user) {
         showToast('Please sign in to save team tasks', '⚠️');
         return;
