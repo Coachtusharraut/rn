@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'tusharraut2001@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // Team media and learning resources. Only the verified administrator uploads,
+    // while signed-in team members can play or view published resources.
+    match /rnchamps/resources/{allPaths=**} {
+      allow read: if signedIn();
+      allow write: if isAdmin()
+        && request.resource != null
+        && request.resource.size < 200 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+  }
+}
