@@ -194,6 +194,116 @@
     #sm-audio-preview { max-height:100px; overflow:auto; }
     @media (max-height:760px) { #mission-grid > div { height:clamp(44px,6dvh,54px) !important; } }
     @media (max-height:650px) { #mission-grid > div { height:46px !important; } }
+
+    /* ReshapeNation bright, friendly brand refresh */
+    :root {
+      --rn-cream:#FFF9EC;
+      --rn-paper:#FFFFFF;
+      --rn-ink:#20332A;
+      --rn-muted:#65756C;
+      --rn-orange:#F28C28;
+      --rn-yellow:#FFD45A;
+      --rn-green:#2F8F5B;
+      --rn-pale-green:#EAF6ED;
+      --rn-line:#E7EBDD;
+    }
+    html, body { background:var(--rn-cream) !important; color:var(--rn-ink) !important; }
+    body { background:linear-gradient(160deg,#FFF9EC 0%,#F4FAF0 52%,#FFF4E4 100%) !important; }
+    .app-shell {
+      background:linear-gradient(180deg,#FFFDF8 0%,#F7FBF4 55%,#FFF8ED 100%) !important;
+      color:var(--rn-ink) !important;
+      border-color:#E8E2D2 !important;
+    }
+    .glass-card {
+      background:rgba(255,255,255,.94) !important;
+      border:1px solid var(--rn-line) !important;
+      color:var(--rn-ink) !important;
+      box-shadow:0 8px 26px rgba(43,76,53,.08) !important;
+      backdrop-filter:blur(12px);
+    }
+    .gold-gradient {
+      background:linear-gradient(120deg,#FFE27A 0%,#FFB938 52%,#F28C28 100%) !important;
+      color:#49300C !important;
+      box-shadow:0 5px 14px rgba(242,140,40,.2);
+    }
+    .gold-text {
+      background:linear-gradient(120deg,#FFE27A,#F28C28) !important;
+      -webkit-background-clip:text !important;
+      -webkit-text-fill-color:transparent !important;
+    }
+    .gold-glow { box-shadow:0 7px 18px rgba(242,140,40,.24) !important; }
+    [class~="bg-navy-950"],[class~="bg-navy-900"],[class~="bg-navy-800"],
+    [class*="bg-navy-950/"],[class*="bg-navy-900/"],[class*="bg-navy-800/"] {
+      background-color:#F4F8F0 !important;
+    }
+    [class~="text-white"],[class*="text-white/"] { color:#263B30 !important; }
+    [class~="text-slate-100"],[class~="text-slate-200"],[class~="text-slate-300"] { color:#40564A !important; }
+    [class~="text-slate-400"],[class~="text-slate-500"] { color:#718077 !important; }
+    [class~="text-gold-300"],[class~="text-gold-400"],[class~="text-amber-200"] { color:#A85C12 !important; }
+    [class*="border-white/"] { border-color:#E3EBDD !important; }
+    [class*="bg-white/"] { background-color:rgba(255,255,255,.78) !important; }
+    [class*="bg-slate-900"],[class*="bg-slate-950"] { background-color:#F2F7F0 !important; }
+    [class*="text-rose-"] { color:#C2413A !important; }
+    input, textarea, select {
+      background:#FFFFFF !important; color:#263B30 !important;
+      border-color:#DCE6D9 !important;
+    }
+    input::placeholder, textarea::placeholder { color:#91A096 !important; }
+    button:disabled { opacity:.72; cursor:wait; }
+    #screen-auth { background:transparent !important; }
+    #screen-auth > div:first-child { height:clamp(210px,31dvh,270px) !important; }
+    #screen-auth > div:first-child img { filter:brightness(.92) saturate(1.12) !important; }
+    #screen-auth > div:first-child > div:nth-child(2) {
+      background:linear-gradient(180deg,rgba(19,48,34,.08),rgba(19,48,34,.35) 52%,rgba(19,48,34,.82)) !important;
+    }
+    #screen-auth > div:nth-child(2) { padding-bottom:max(20px,env(safe-area-inset-bottom)) !important; }
+    #screen-auth .glass-card {
+      border-radius:24px !important;
+      padding:clamp(17px,5vw,22px) !important;
+      background:rgba(255,255,255,.97) !important;
+      border:1px solid #E7EBDD !important;
+    }
+    #screen-auth label { color:#58715F !important; font-weight:800 !important; }
+    #screen-auth .my-3 { color:#8A978D !important; }
+    #screen-auth .my-3 span.h-px { background:#E6EBDD !important; }
+    #screen-auth #tab-login,#screen-auth #tab-signup {
+      min-height:44px; border-radius:12px !important;
+    }
+    #screen-auth #auth-submit-btn {
+      min-height:54px; border-radius:15px !important; font-size:14px !important;
+    }
+    #screen-auth #google-login-btn {
+      min-height:54px; border:1px solid #DCE5DC !important;
+      border-radius:15px !important; background:#FFFFFF !important;
+      color:#263B30 !important; box-shadow:0 4px 12px rgba(43,76,53,.07);
+    }
+    .google-g-mark {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:22px; height:22px; border-radius:50%; background:#fff;
+      color:#4285F4; font-size:19px; font-weight:900; line-height:1;
+    }
+    .brand-eagle-mark {
+      width:92px; height:92px; padding:2px; border-radius:50%;
+      background:linear-gradient(135deg,#FFF0A8,#F59E0B);
+      box-shadow:0 9px 24px rgba(20,45,31,.25);
+      display:flex; align-items:center; justify-content:center;
+    }
+    .brand-eagle-mark svg { width:100%; height:100%; }
+    #screen-auth p { color:#63746A; }
+    #screen-auth .brand-eagle-mark + div p { color:rgba(255,255,255,.92) !important; }
+    #screen-auth .brand-eagle-mark + div h1 { color:#FFFFFF !important; }
+    #screen-auth .brand-eagle-mark + div h1 span { color:#FFE27A !important; }
+    #toast { background:#FFFFFF !important; color:#20332A !important; border-color:#E7B64D !important; }
+    nav[aria-label="Main navigation"] {
+      background:rgba(255,255,255,.96) !important;
+      border-top:1px solid #E7EBDD !important;
+      box-shadow:0 -5px 18px rgba(43,76,53,.06) !important;
+    }
+    @media (max-width:380px) {
+      .brand-eagle-mark { width:78px; height:78px; }
+      #screen-auth > div:first-child { height:220px !important; }
+    }
+
   </style>
 </head>
 <body class="flex justify-center">
@@ -216,16 +326,25 @@
              alt="Sunset Peaks" class="w-full h-full object-cover brightness-75" />
         <div class="absolute inset-0 bg-gradient-to-b from-navy-900/30 via-navy-900/50 to-navy-900"></div>
         <div class="absolute inset-0 flex flex-col items-center justify-center pt-4">
-          <!-- Golden Eagle Emblem -->
-          <div class="w-16 h-16 rounded-full gold-gradient p-0.5 gold-glow mb-2 flex items-center justify-center">
-            <div class="w-full h-full rounded-full bg-navy-900 flex items-center justify-center">
-              <svg class="w-10 h-10 text-gold-400" viewBox="0 0 64 64" fill="currentColor">
-                <path d="M54 18c-5 1-10 4-14 8-3-4-9-6-16-6-6 0-12 2-16 6 5 1 9 4 11 8-4 1-7 4-9 8 6-1 11 0 15 3 2 5 6 9 11 11-1-5 0-10 3-14 5-2 10-6 13-11 2-4 3-9 2-13zm-23 9a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/>
-              </svg>
-            </div>
+          <!-- ReshapeNation eagle mark -->
+          <div class="brand-eagle-mark mb-3" aria-label="ReshapeNation eagle logo">
+            <svg viewBox="0 0 120 120" role="img" aria-label="Eagle in flight">
+              <defs>
+                <linearGradient id="eagleGold" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#FFE27A"/>
+                  <stop offset="1" stop-color="#F59E0B"/>
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="56" fill="#FFFDF5" stroke="#F59E0B" stroke-width="3"/>
+              <path fill="url(#eagleGold)" d="M17 54c12-3 24-2 35 2 7-14 21-24 43-29-4 10-10 18-19 24 11-2 21-1 31 4-14 4-25 11-34 21-10 11-23 17-39 17 8-7 13-14 15-22-11 2-22-2-32-17z"/>
+              <path fill="#9A4B08" d="M76 51c8-5 17-8 27-8-4 7-10 12-18 15z"/>
+              <circle cx="82" cy="54" r="2.6" fill="#173B2C"/>
+            </svg>
           </div>
-          <h1 class="text-3xl font-black tracking-wider italic gold-text drop-shadow">RN</h1>
-          <p class="text-[11px] text-amber-200/80 font-medium tracking-widest uppercase mt-0.5">Daily Mission • Team Rank</p>
+          <div class="text-center">
+            <h1 class="text-[26px] font-black tracking-tight text-white drop-shadow">Reshape<span class="text-amber-300">Nation</span></h1>
+            <p class="text-[11px] text-white/90 font-semibold tracking-[.16em] uppercase mt-1">Grow together. Rise together.</p>
+          </div>
         </div>
       </div>
 
@@ -1052,7 +1171,7 @@
       }
 
       btn.disabled = true;
-      btn.textContent = 'Opening Google sign-in...';
+      btn.innerHTML = '<span class="google-g-mark">G</span> Connecting to Google…';
       try {
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
@@ -1060,8 +1179,10 @@
       } catch (err) {
         errBox.textContent = err.message.replace('Firebase:', '').trim();
         errBox.classList.remove('hidden');
+      } finally {
+        // Restore the normal action after success, cancellation, or returning to this screen.
         btn.disabled = false;
-        btn.innerHTML = '<span class="text-lg font-black" style="color:#4285F4">G</span> Continue with Google';
+        btn.innerHTML = '<span class="google-g-mark">G</span><span>Continue with Google</span>';
       }
     };
 
