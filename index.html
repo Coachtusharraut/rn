@@ -1119,15 +1119,15 @@
           streak: state.profile.streak,
           todayDate: state.profile.todayDate,
           completedTasks: state.profile.completedTasks,
-          dailyNote: state.profile.dailyNote || '',
-          messageLink: state.profile.messageLink || ''
+          dailyNote: state.profile.dailyNote || ''
         }, { merge: true });
 
-        // Private identity metadata is visible only to this user and the admin.
+        // Personal message shortcuts are private to their owner and the admin.
         await setDoc(doc(db, 'artifacts', appId, 'private_user_meta', state.user.uid), {
           uid: state.user.uid,
           email: state.user.email || '',
           displayName: state.user.displayName || state.profile.name || '',
+          messageLink: state.profile.messageLink || '',
           lastSeenAt: Date.now()
         }, { merge: true });
       } catch (err) {
@@ -1233,6 +1233,15 @@
         }
       } catch (_) {}
       return '';
+    }
+
+    function getVimeoEmbed(url) {
+      try {
+        const parsed = new URL(url);
+        if (!parsed.hostname.includes('vimeo.com')) return '';
+        const match = parsed.pathname.match(/(?:video\/)?(\d+)/);
+        return match ? `https://player.vimeo.com/video/${match[1]}` : '';
+      } catch (_) { return ''; }
     }
 
     function isDirectAudio(url) { return /\.(mp3|m4a|aac|wav|ogg|oga)(\?|#|$)/i.test(url); }
@@ -1355,7 +1364,10 @@
           </div>`;
           const audio = document.getElementById('activity-audio-player');
           audio.play().catch(() => {});
-        } else if (option.type === 'video' || isDirectVideo(url)) {
+        } else if (getVimeoEmbed(url)) {
+          wrap.innerHTML = `<iframe id="activity-vimeo-player" src="${getVimeoEmbed(url)}" title="${escapeHtml(option.label || 'Video')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+          document.getElementById('media-completion-hint').textContent = 'Use the video player controls. If the embedded player does not report completion, mark the mission done manually.';
+        } else if (isDirectVideo(url)) {
           wrap.innerHTML = `<video id="activity-video-player" controls playsinline onended="markCurrentActivityDone(true)" class="w-full h-full object-contain"><source src="${escapeHtml(url)}"></video>`;
           document.getElementById('activity-video-player').play().catch(() => {});
         } else {
@@ -1400,7 +1412,7 @@
     window.markSelectedTaskDone = () => {
       if (!selectedTaskId) return;
       const taskId = selectedTaskId;
-      if (!state.profile.completedTasks[taskId]) window.toggleTask(taskId);
+      window.toggleTask(taskId);
       window.closeTaskOptions();
     };
 
@@ -2018,10 +2030,12 @@
           }, (err) => console.error('Access status listener error:', err));
 
           const privateRef = doc(db, 'artifacts', appId, 'private_user_meta', user.uid);
+          const privateSnap = await getDoc(privateRef);
           await setDoc(privateRef, {
             uid: user.uid,
             email: user.email || '',
             displayName: user.displayName || '',
+            messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : '',
             lastSeenAt: Date.now()
           }, { merge: true });
 
@@ -2039,7 +2053,7 @@
               todayDate: today,
               completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
               dailyNote: data.dailyNote || '',
-              messageLink: data.messageLink || ''
+              messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : ''
             };
             enterMainDashboard();
           } else {
