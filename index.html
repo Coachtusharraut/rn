@@ -1503,12 +1503,14 @@
       const contacts = Number(profile.newContacts || 0);
       const dtms = Number(profile.dtmCount || 0);
       const days = getChallengeDayCount(profile);
-      let achieved = 0;
+      let achieved = -1;
       CHAMPION_LEVELS.forEach((level,index) => {
-        if (contacts >= level.contacts && dtms >= level.dtms && days >= level.days) achieved = index + 1;
+        if (contacts >= level.contacts && dtms >= level.dtms && days >= level.days) achieved = index;
       });
-      const current = CHAMPION_LEVELS[Math.max(0,achieved - 1)];
-      const next = CHAMPION_LEVELS[achieved] || null;
+      const current = achieved >= 0
+        ? CHAMPION_LEVELS[achieved]
+        : { code:'L0', name:'New Rider', badge:'🏁' };
+      const next = CHAMPION_LEVELS[achieved + 1] || null;
       const target = next || current;
       const pct = next ? Math.round((
         Math.min(1,contacts/target.contacts) +
@@ -1536,7 +1538,7 @@
       if (dayCounter) dayCounter.textContent = `${progress.days} / 15 days`;
       document.getElementById('level-roadmap-list').innerHTML = CHAMPION_LEVELS.map((level,index) => {
         const achieved = progress.contacts >= level.contacts && progress.dtms >= level.dtms && progress.days >= level.days;
-        const isNext = !achieved && (index === progress.achieved);
+        const isNext = !achieved && (index === progress.achieved + 1);
         return `
           <div class="rounded-2xl p-3 border ${achieved ? 'border-emerald-300 bg-emerald-50' : isNext ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'}">
             <div class="flex items-center gap-2">
@@ -1568,7 +1570,11 @@
       }
       state.profile.newContacts = contacts;
       state.profile.dtmCount = dtms;
-      await syncUserProfile();
+      const saved = await syncUserProfile();
+      if (!saved) {
+        status.textContent = 'Could not save. Please check your connection and try again.';
+        return;
+      }
       renderAll();
       renderChampionLevels();
       status.textContent = 'Progress saved.';
@@ -1900,8 +1906,10 @@
           missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
           updatedAt: Date.now()
         }, { merge: true });
+        return true;
       } catch (err) {
         console.error('Sync error:', err);
+        return false;
       }
     }
 
