@@ -722,6 +722,66 @@
     }
 
     #tab-tv > * + * { margin-top:0 !important; }
+
+    /* Mobile dashboard refinement: compact strips and keep all nine missions visible. */
+    #tab-home > .home-dashboard-content { gap:5px !important; padding:0 10px 5px !important; }
+    #tab-home .level-card {
+      flex:0 0 52px !important; height:52px !important; min-height:52px !important;
+      padding:5px 9px !important;
+    }
+    #tab-home .stats-strip {
+      flex:0 0 36px !important; height:36px !important; min-height:36px !important;
+      padding:3px 6px !important;
+    }
+    #tab-home .stats-strip > div { gap:4px !important; }
+    #tab-home .stats-strip > div > span:first-child { font-size:12px !important; }
+    #tab-home .stats-strip span[id] { font-size:11px !important; line-height:1 !important; }
+    #tab-home > .home-dashboard-content > .missions-card {
+      flex:1 1 0 !important; min-height:0 !important; padding:7px !important; gap:4px !important;
+    }
+    #tab-home .missions-card > .missions-heading { flex:0 0 23px !important; min-height:23px !important; }
+    #tab-home #mission-grid {
+      grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+      grid-template-rows:repeat(3,minmax(49px,1fr)) !important;
+      grid-auto-rows:minmax(49px,1fr) !important;
+      gap:6px !important; min-height:0 !important; align-content:stretch !important;
+    }
+    #tab-home #mission-grid .mission-tile {
+      min-height:49px !important; height:100% !important; border-radius:12px !important;
+    }
+    #tab-home .rank-card {
+      flex:0 0 47px !important; height:47px !important; min-height:47px !important;
+      padding:4px 9px !important;
+    }
+    #tab-home .rank-card button { padding:7px 12px !important; }
+    @media (max-height:760px) {
+      #tab-home > .home-dashboard-content { gap:4px !important; }
+      #tab-home .level-card { flex-basis:49px !important; height:49px !important; min-height:49px !important; }
+      #tab-home .stats-strip { flex-basis:34px !important; height:34px !important; min-height:34px !important; }
+      #tab-home #mission-grid {
+        grid-template-rows:repeat(3,minmax(44px,1fr)) !important;
+        grid-auto-rows:minmax(44px,1fr) !important;
+      }
+      #tab-home #mission-grid .mission-tile { min-height:44px !important; }
+      #tab-home .rank-card { flex-basis:44px !important; height:44px !important; min-height:44px !important; }
+    }
+
+    /* RN TV browsing controls: media type first, categories second. */
+    #tab-tv { gap:7px !important; }
+    .tv-type-filter-bar {
+      display:flex; flex:0 0 auto; gap:6px; overflow-x:auto;
+      white-space:nowrap; padding:0 0 2px; -webkit-overflow-scrolling:touch;
+    }
+    .tv-type-filter {
+      background:#F0F7EE; border-color:#DDEBDD; color:#426B4C;
+      padding:6px 11px; font-size:9px;
+    }
+    .tv-type-filter.active {
+      background:linear-gradient(110deg,#FFE27A,#F8B64E);
+      border-color:#EBC76A; color:#4B310C;
+    }
+    #tv-filter-bar { min-height:25px; }
+
 </style>
 </head>
 <body class="flex justify-center">
@@ -1017,9 +1077,10 @@
           <input id="tv-search-input" type="search" oninput="setTVSearch(this.value)" placeholder="Search all audios & videos…" autocomplete="off" />
           <button id="tv-search-clear" onclick="clearTVSearch()" aria-label="Clear search">×</button>
         </div>
-        <div id="tv-filter-bar" class="tv-category-strip no-scrollbar"></div>
+        <div id="tv-type-filter-bar" class="tv-type-filter-bar no-scrollbar" aria-label="Filter by media type"></div>
+        <div id="tv-filter-bar" class="tv-category-strip no-scrollbar" aria-label="Filter by category"></div>
         <div id="tv-resource-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-3">
-          <div class="rounded-2xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">Your learning resources will appear here.</div>
+          <div class="rounded-2xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">Loading your learning resources…</div>
         </div>
       </main>
 
@@ -1377,6 +1438,8 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
       getAuth,
+      setPersistence,
+      browserLocalPersistence,
       onAuthStateChanged,
       GoogleAuthProvider,
       signInWithPopup,
@@ -1424,6 +1487,12 @@
       db = getFirestore(app);
       storage = getStorage(app);
     }
+    const authPersistenceReady = auth
+      ? setPersistence(auth, browserLocalPersistence).catch(err => {
+          console.warn('Could not enable persistent sign-in:', err);
+          return null;
+        })
+      : Promise.resolve(null);
 
     // ---------- Firebase Storage uploads ----------
     function safeStorageFileName(name) {
@@ -1531,6 +1600,16 @@
       imageUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80'
     };
 
+    // ---------- RN TV categories ----------
+    const DEFAULT_TV_CATEGORIES = [
+      'Partner Building',
+      'Personal Growth',
+      'PV & Productivity',
+      'Product & Retail',
+      'Business & Leadership',
+      'Success Stories'
+    ];
+
     // ---------- App State ----------
     let state = {
       authMode: 'login',
@@ -1557,11 +1636,14 @@
       tvLibrary: [],
       tvSeedItems: [],
       tvSeedLoaded: false,
-      tvCategories: ['Partner Building','Personal Growth','PV & Productivity','Product & Retail','Business & Leadership','Success Stories'],
+      tvLoading: false,
+      tvLoadError: '',
+      tvCategories: [...DEFAULT_TV_CATEGORIES],
       tvWatchMinutes: 10,
       tvSeedVersion: null,
       tvSearchQuery: '',
       tvFilter: 'All',
+      tvTypeFilter: 'All',
       tvRecommendedId: null,
       tvLuckyItemId: null,
       unsubTvLibrary: null,
@@ -1581,6 +1663,60 @@
       tvLastProgressSync: 0,
       adminProgressDays: 7
     };
+
+    // Account-specific local profile backup: a display/render error or temporary
+    // Firestore outage must never send an existing member through onboarding again.
+    function profileCacheKey(uid) {
+      return uid ? `rnchamps_profile_v1_${uid}` : '';
+    }
+
+    function saveLocalProfileCache(uid = state.user?.uid) {
+      const key = profileCacheKey(uid);
+      if (!key || !state.profile?.name) return false;
+      try {
+        const p = state.profile;
+        localStorage.setItem(key, JSON.stringify({
+          name:p.name, avatar:p.avatar || PRESET_AVATARS[0],
+          todayXP:Number(p.todayXP || 0), totalXP:Number(p.totalXP || 0),
+          streak:Number(p.streak || 0), todayDate:p.todayDate || getTodayKey(),
+          completedTasks:p.completedTasks || {}, dailyNote:p.dailyNote || '',
+          messageLink:p.messageLink || '', newContacts:Number(p.newContacts || 0),
+          dtmCount:Number(p.dtmCount || 0),
+          missionDays:Array.isArray(p.missionDays) ? p.missionDays.slice(-365) : [],
+          tvWatchProgress:p.tvWatchProgress || {}
+        }));
+        return true;
+      } catch (err) {
+        console.warn('Local profile backup unavailable:', err);
+        return false;
+      }
+    }
+
+    function restoreLocalProfileCache(uid, messageLink) {
+      const key = profileCacheKey(uid);
+      if (!key) return false;
+      try {
+        const cached = JSON.parse(localStorage.getItem(key) || 'null');
+        if (!cached || typeof cached.name !== 'string' || !cached.name.trim()) return false;
+        const today = getTodayKey();
+        state.profile = {
+          ...state.profile, ...cached,
+          name:cached.name.trim(),
+          messageLink:messageLink ?? cached.messageLink ?? '',
+          todayDate:today,
+          todayXP:cached.todayDate === today ? Number(cached.todayXP || 0) : 0,
+          completedTasks:cached.todayDate === today ? (cached.completedTasks || {}) : {},
+          missionDays:Array.isArray(cached.missionDays) ? cached.missionDays : [],
+          tvWatchProgress:cached.tvWatchProgress || {}
+        };
+        state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
+        saveLocalProfileCache(uid);
+        return true;
+      } catch (err) {
+        console.warn('Could not restore local profile backup:', err);
+        return false;
+      }
+    }
 
     function getTodayKey() {
       const d = new Date();
@@ -1816,6 +1952,7 @@
       btn.textContent = mode === 'login' ? 'SIGNING IN...' : 'CREATING ACCOUNT...';
 
       try {
+        await authPersistenceReady;
         if (mode === 'login') {
           await signInWithEmailAndPassword(auth, email, password);
         } else {
@@ -1859,6 +1996,7 @@
       btn.disabled = true;
       btn.innerHTML = '<span class="google-g-mark">G</span> Connecting to Google…';
       try {
+        await authPersistenceReady;
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         await signInWithPopup(auth, provider);
@@ -1893,6 +2031,7 @@
         return;
       }
       try {
+        await authPersistenceReady;
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
         } else {
@@ -1987,13 +2126,19 @@
       if (!name) return;
       state.profile.name = name;
       state.profile.todayDate = getTodayKey();
-      await syncUserProfile();
+      saveLocalProfileCache();
+      const saved = await syncUserProfile();
       enterMainDashboard();
+      if (!saved) showToast('Your name is saved on this device. Cloud sync will retry when connected.', '☁️');
     };
 
     // ---------- Firestore Sync ----------
     async function syncUserProfile() {
-      if (!db || !state.user) return;
+      if (!db || !state.user) {
+        saveLocalProfileCache();
+        return false;
+      }
+      saveLocalProfileCache();
       const ref = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', state.user.uid);
       try {
         await setDoc(ref, {
@@ -2043,6 +2188,7 @@
           missionDays: Array.isArray(state.profile.missionDays) ? state.profile.missionDays.slice(-365) : [],
           updatedAt: Date.now()
         }, { merge: true });
+        saveLocalProfileCache();
         return true;
       } catch (err) {
         console.error('Sync error:', err);
@@ -3689,15 +3835,24 @@
     // Load the admin-supplied library JSON. The verified admin account publishes
     // it to Firestore once; all signed-in members then receive the same catalogue.
     async function ensureSMSeedLibrary() {
-      if (state.tvSeedLoaded) return;
+      if (state.tvSeedLoaded || state.tvLoading) return;
+      state.tvLoading = true;
+      state.tvLoadError = '';
+      renderTVLibrary();
       try {
-        const response = await fetch('./rn-tv-library.json?v=rn-tv-collection-v2', { cache:'no-store' });
-        if (!response.ok) throw new Error('RN TV catalogue not found');
+        const catalogueUrl = new URL('./rn-tv-library.json', window.location.href);
+        catalogueUrl.searchParams.set('v', 'rn-tv-collection-v2');
+        const response = await fetch(catalogueUrl.toString(), { cache:'no-store' });
+        if (!response.ok) throw new Error(`RN TV catalogue returned HTTP ${response.status}`);
         const payload = await response.json();
         const seed = Array.isArray(payload.items) ? payload.items : [];
+        if (!seed.length) throw new Error('The RN TV catalogue contains no resources.');
         const seedVersion = payload.version || 'rn-tv-collection-v2';
         state.tvSeedItems = seed;
         state.tvSeedLoaded = true;
+        state.tvCategories = Array.isArray(payload.categories) && payload.categories.length
+          ? payload.categories
+          : [...DEFAULT_TV_CATEGORIES];
 
         const tvRef = doc(db,'artifacts',appId,'public','data','eagle_config','tv_library');
         if (isAdminUser() && db && state.user) {
@@ -3711,7 +3866,7 @@
             finalItems = [...seed,...customItems];
             await setDoc(tvRef,{
               items:finalItems,
-              categories:Array.isArray(config.categories) && config.categories.length ? config.categories : (payload.categories || DEFAULT_TV_CATEGORIES),
+              categories:Array.isArray(config.categories) && config.categories.length ? config.categories : state.tvCategories,
               watchMinutes:Number(config.watchMinutes || 10),
               seedVersion,
               updatedAt:Date.now(),
@@ -3719,25 +3874,37 @@
             },{merge:true});
           }
           state.tvLibrary = finalItems;
-          state.tvCategories = Array.isArray(config.categories) && config.categories.length ? config.categories : (payload.categories || DEFAULT_TV_CATEGORIES);
+          state.tvCategories = Array.isArray(config.categories) && config.categories.length ? config.categories : state.tvCategories;
           state.tvWatchMinutes = Number(config.watchMinutes || 10);
           state.tvSeedVersion = seedVersion;
         } else {
-          // Seed data wins over old catalogue entries until the admin has migrated
-          // the Firestore collection to this version. Afterwards admin edits win.
-          const merged = state.tvSeedVersion === seedVersion
-            ? [...seed,...(state.tvLibrary || [])]
-            : [...(state.tvLibrary || []),...seed];
+          const merged = [...(state.tvLibrary || []), ...seed];
           const byUrl = new Map();
-          merged.forEach(item => { if (item.url) byUrl.set(item.url,{...(byUrl.get(item.url)||{}),...item}); });
+          merged.forEach(item => {
+            if (item.url) byUrl.set(item.url,{...(byUrl.get(item.url)||{}),...item});
+          });
           state.tvLibrary = [...byUrl.values()];
-          if (!state.tvCategories?.length) state.tvCategories = payload.categories || DEFAULT_TV_CATEGORIES;
+          if (!state.tvCategories?.length) state.tvCategories = [...DEFAULT_TV_CATEGORIES];
         }
+        state.tvLoading = false;
+        state.tvLoadError = '';
         renderTVLibrary();
       } catch (err) {
         console.warn('Could not load RN TV catalogue:',err);
+        state.tvLoading = false;
+        state.tvLoadError = state.tvSeedItems?.length
+          ? 'The catalogue is available on this device, but cloud sync could not finish.'
+          : 'Could not load the learning catalogue. Check your connection and try again.';
+        renderTVLibrary();
       }
     }
+
+    window.retryTVLibrary = () => {
+      if (state.tvLoading) return;
+      state.tvSeedLoaded = false;
+      state.tvLoadError = '';
+      ensureSMSeedLibrary();
+    };
 
     // ---------- TV Library for members ----------
     function getTVItems() {
@@ -3759,14 +3926,51 @@
       return audios[key % audios.length];
     }
 
+    // Missing in the previous build: this ReferenceError interrupted the
+    // dashboard before the bundled RN TV catalogue fetch could begin.
+    function getTVCategoryOptions() {
+      const configured = Array.isArray(state.tvCategories) && state.tvCategories.length
+        ? state.tvCategories
+        : DEFAULT_TV_CATEGORIES;
+      const inLibrary = getTVItems().map(item => item.category).filter(Boolean);
+      const unique = [...new Set([...configured, ...inLibrary]
+        .map(category => String(category || '').trim())
+        .filter(category => category && category.toLowerCase() !== 'all'))];
+      return ['All', ...unique];
+    }
+
+    function renderTVTypeFilterButtons() {
+      const bar = document.getElementById('tv-type-filter-bar');
+      if (!bar) return;
+      const items = getTVItems();
+      const counts = {
+        All:items.length,
+        audio:items.filter(item => item.type === 'audio').length,
+        video:items.filter(item => item.type === 'video').length
+      };
+      const options = [
+        {value:'All',label:`All · ${counts.All}`},
+        {value:'audio',label:`🎧 Audio · ${counts.audio}`},
+        {value:'video',label:`▶ Videos · ${counts.video}`}
+      ];
+      bar.innerHTML = options.map(option => `
+        <button type="button" onclick="setTVTypeFilter('${option.value}')" class="tv-filter tv-type-filter ${state.tvTypeFilter===option.value?'active':''}">${option.label}</button>
+      `).join('');
+    }
+
     function renderTVCategoryButtons() {
       const bar = document.getElementById('tv-filter-bar');
       if (!bar) return;
       const categories = getTVCategoryOptions();
       bar.innerHTML = categories.map(category => `
-        <button data-category="${escapeHtml(category)}" onclick="setTVFilter(this.dataset.category)" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
+        <button type="button" data-category="${escapeHtml(category)}" onclick="setTVFilter(this.dataset.category)" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
       `).join('');
     }
+
+    window.setTVTypeFilter = (type) => {
+      state.tvTypeFilter = ['All','audio','video'].includes(type) ? type : 'All';
+      renderTVLibrary();
+    };
 
     window.setTVFilter = (category) => {
       state.tvFilter = category;
@@ -3826,6 +4030,7 @@
       const title = document.getElementById('tv-featured-title');
       if (title) title.textContent = featured?.title || 'No SM Audio added yet';
 
+      renderTVTypeFilterButtons();
       renderTVCategoryButtons();
       const search = document.getElementById('tv-search-input');
       if (search && search.value !== (state.tvSearchQuery || '')) search.value = state.tvSearchQuery || '';
@@ -3833,11 +4038,20 @@
       const query = (state.tvSearchQuery || '').toLowerCase();
       const items = allItems.filter(item => {
         const matchesCategory = state.tvFilter === 'All' || item.category === state.tvFilter;
+        const matchesType = state.tvTypeFilter === 'All' || item.type === state.tvTypeFilter;
         const searchable = [item.title,item.speaker,item.audience,item.category].filter(Boolean).join(' ').toLowerCase();
-        return matchesCategory && (!query || searchable.includes(query));
+        return matchesCategory && matchesType && (!query || searchable.includes(query));
       });
       if (!items.length) {
-        el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">No match found</div><div class="text-[10px] text-slate-500 mt-1">Try another category or search word.</div></div>';
+        if (state.tvLoading) {
+          el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center text-xs text-slate-500">Loading your audio and video library…</div>';
+        } else if (state.tvLoadError) {
+          el.innerHTML = `<div class="rounded-2xl bg-white border border-amber-200 p-5 text-center"><div class="text-2xl mb-2">📡</div><div class="text-sm font-extrabold text-emerald-950">Library could not load</div><div class="text-[10px] text-slate-500 mt-1">${escapeHtml(state.tvLoadError)}</div><button type="button" onclick="retryTVLibrary()" class="mt-3 rounded-full px-4 py-2 gold-gradient text-xs font-extrabold">Retry loading</button></div>`;
+        } else if (!state.tvSeedLoaded && !allItems.length) {
+          el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center text-xs text-slate-500">Loading your learning resources…</div>';
+        } else {
+          el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">No match found</div><div class="text-[10px] text-slate-500 mt-1">Try another category or search word.</div></div>';
+        }
         return;
       }
       el.innerHTML = items.map(item => {
@@ -3961,16 +4175,35 @@
               missionDays: Array.isArray(data.missionDays) ? data.missionDays : [],
               tvWatchProgress: data.tvWatchProgress || {}
             };
+            saveLocalProfileCache(user.uid);
             enterMainDashboard();
             syncUserProfile().catch(err => console.error('Initial daily snapshot error:', err));
+          } else if (restoreLocalProfileCache(user.uid, privateSnap.exists() ? (privateSnap.data().messageLink || '') : '')) {
+            enterMainDashboard();
+            syncUserProfile().catch(err => console.warn('Cached profile resync pending:', err));
+            showToast('Welcome back. Your saved profile is restored.', '🦅');
           } else {
             renderPresets();
             showScreen('onboarding');
           }
         } catch (err) {
-          console.error('Profile fetch error:', err);
+          console.error('Profile restore error:', err);
+          // A rendering/network failure is not proof that this is a new member.
+          if (restoreLocalProfileCache(user.uid)) {
+            try {
+              enterMainDashboard();
+              syncUserProfile().catch(syncErr => console.warn('Profile resync pending:', syncErr));
+              showToast('Your saved profile is restored. Syncing your progress…', '🦅');
+              return;
+            } catch (renderErr) {
+              console.error('Dashboard render error:', renderErr);
+            }
+          }
+          const errBox = document.getElementById('auth-error');
+          errBox.textContent = 'Your account is signed in, but the saved profile could not be loaded. Check your connection and refresh. Your name has not been reset.';
+          errBox.classList.remove('hidden');
           renderPresets();
-          showScreen('onboarding');
+          showScreen('auth');
         }
       });
     } else {
