@@ -1029,7 +1029,9 @@
       if (state.unsubTasks) state.unsubTasks();
       if (state.unsubPrivateMeta) state.unsubPrivateMeta();
       if (state.unsubBlock) state.unsubBlock();
+      if (state.unsubAudioSchedule) state.unsubAudioSchedule();
       state.unsubBlock = null;
+      state.unsubAudioSchedule = null;
       if (auth) await signOut(auth);
       state.user = null;
       showScreen('auth');
@@ -1161,12 +1163,28 @@
       const tasksDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks');
       state.unsubTasks = onSnapshot(tasksDoc, (snap) => {
         if (snap.exists() && Array.isArray(snap.data().items) && snap.data().items.length > 0) {
-          state.tasks = snap.data().items;
+          const saved = snap.data().items;
+          state.tasks = saved.map(task => {
+            const base = DEFAULT_TASKS.find(t => t.id === task.id);
+            return { ...(base || {}), ...task, options: Array.isArray(task.options) ? task.options : (base?.options || []) };
+          });
+          ['sm_audio_1','sm_audio_2','sm_audio_3'].forEach(id => {
+            if (!state.tasks.some(t => t.id === id)) {
+              const base = DEFAULT_TASKS.find(t => t.id === id);
+              if (base) state.tasks.push(base);
+            }
+          });
         } else {
           state.tasks = [...DEFAULT_TASKS];
         }
         renderAll();
       }, (err) => console.error('Tasks listener error:', err));
+
+      const audioScheduleDoc = doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'sm_audio_schedule');
+      state.unsubAudioSchedule = onSnapshot(audioScheduleDoc, (snap) => {
+        state.smAudioSchedule = snap.exists() ? (snap.data().itemsByDate || {}) : {};
+        renderAll();
+      }, (err) => console.error('SM Audio schedule listener error:', err));
     }
 
     function enterMainDashboard() {
@@ -1176,6 +1194,215 @@
       attachFirestoreListeners();
       renderAll();
     }
+
+    // ---------- Mission resources and in-app media ----------
+    function isAssociationDay() {
+      return [0,1,2,4].includes(new Date().getDay()); // Sunday, Monday, Tuesday, Thursday
+    }
+
+    function getMissionDisplayTitle(task) {
+      if (task.id === 'meetaudio') return isAssociationDay() ? 'Association Meeting' : 'Meeting';
+      return task.title;
+    }
+
+    function getTaskOptions(task) {
+      if (!task) return [];
+      if (task.id.startsWith('sm_audio_')) {
+        const slot = Number(task.id.slice(-1)) - 1;
+        const todaysAudio = state.smAudioSchedule?.[getTodayKey()] || [];
+        const row = todaysAudio[slot];
+        if (row?.url) return [{ id:row.id || task.id, label:row.title || task.title, type:row.type || 'audio', url:row.url }];
+      }
+      return (Array.isArray(task.options) ? task.options : []).filter(option => {
+        const schedule = option.schedule || 'all';
+        if (schedule === 'association' && !isAssociationDay()) return false;
+        if (schedule === 'other' && isAssociationDay()) return false;
+        return true;
+      });
+    }
+
+    function getYoutubeId(url) {
+      try {
+        const parsed = new URL(url);
+        if (parsed.hostname.includes('youtu.be')) return parsed.pathname.split('/').filter(Boolean)[0] || '';
+        if (parsed.hostname.includes('youtube.com')) {
+          if (parsed.pathname === '/watch') return parsed.searchParams.get('v') || '';
+          const parts = parsed.pathname.split('/').filter(Boolean);
+          const index = parts.findIndex(part => ['embed','shorts','live'].includes(part));
+          if (index >= 0) return parts[index + 1] || '';
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    function isDirectAudio(url) { return /\.(mp3|m4a|aac|wav|ogg|oga)(\?|#|$)/i.test(url); }
+    function isDirectVideo(url) { return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url); }
+
+    let selectedTaskId = null;
+    let currentActivity = null;
+    let currentYoutubePlayer = null;
+    let youtubeApiPromise = null;
+
+    window.handleMissionTap = (taskId, ev) => {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      if (taskId === 'message') {
+        const personal = state.profile.messageLink || '';
+        const defaultUrl = (getTaskOptions(task).find(option => option.url) || {}).url || '';
+        const url = personal || defaultUrl;
+        if (url) {
+          window.openActivityMedia(taskId, 'message_personal', { id:'message_personal', label:'My Message Link', type:'link', url });
+          return;
+        }
+      }
+      const options = getTaskOptions(task);
+      const available = options.filter(option => option.url && /^https?:\/\//i.test(option.url));
+      if (available.length === 1 && taskId.startsWith('sm_audio_')) {
+        window.openActivityMedia(taskId, available[0].id, available[0]);
+      } else if (options.length || taskId.startsWith('sm_audio_')) {
+        window.openTaskOptions(taskId);
+      } else {
+        window.toggleTask(taskId, ev);
+      }
+    };
+
+    window.openTaskOptions = (taskId) => {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      selectedTaskId = taskId;
+      document.getElementById('task-options-title').textContent = `${task.emoji || ''} ${getMissionDisplayTitle(task)}`;
+      const options = getTaskOptions(task);
+      const usable = options.filter(option => option.url && /^https?:\/\//i.test(option.url));
+      const list = document.getElementById('task-options-list');
+      if (usable.length) {
+        list.innerHTML = usable.map(option => `
+          <button onclick="openActivityMedia('${taskId}', '${option.id}')" class="w-full glass-card rounded-xl p-3 text-left flex items-center gap-3 active:scale-[.99]">
+            <span class="w-10 h-10 shrink-0 rounded-xl gold-gradient flex items-center justify-center text-xl">${option.type === 'audio' ? '🎧' : option.type === 'video' ? '▶️' : '📖'}</span>
+            <span class="flex-1 min-w-0">
+              <span class="block text-xs font-extrabold text-white">${escapeHtml(option.label || 'Open resource')}</span>
+              <span class="block text-[10px] text-gold-300">${option.type === 'audio' ? 'Listen in app' : option.type === 'video' ? 'Watch in app' : 'Read / open in app'}</span>
+            </span>
+            <span class="text-gold-300 text-lg">›</span>
+          </button>
+        `).join('');
+      } else {
+        list.innerHTML = `<div class="rounded-xl border border-white/10 bg-navy-950/70 p-4 text-center">
+          <div class="text-2xl mb-1">${taskId.startsWith('sm_audio_') ? '🎧' : '🔗'}</div>
+          <div class="text-xs font-bold text-white">No link added yet</div>
+          <div class="text-[10px] text-slate-400 mt-1">${taskId.startsWith('sm_audio_') ? 'The admin will upload today’s audio in the SM Audio sheet.' : 'Your admin will add the resources for this mission.'}</div>
+        </div>`;
+      }
+      document.getElementById('task-manual-complete').textContent = state.profile.completedTasks[taskId] ? '✓ Mission already completed' : '✓ Mark mission done manually';
+      document.getElementById('modal-task-options').classList.remove('hidden');
+    };
+
+    window.closeTaskOptions = () => document.getElementById('modal-task-options').classList.add('hidden');
+
+    function loadYouTubeAPI() {
+      if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+      if (youtubeApiPromise) return youtubeApiPromise;
+      youtubeApiPromise = new Promise((resolve, reject) => {
+        const prior = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof prior === 'function') prior();
+          resolve(window.YT);
+        };
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.onerror = () => reject(new Error('YouTube player could not load'));
+        document.head.appendChild(script);
+      });
+      return youtubeApiPromise;
+    }
+
+    window.openActivityMedia = async (taskId, optionId, suppliedOption = null) => {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const option = suppliedOption || getTaskOptions(task).find(item => item.id === optionId);
+      if (!option?.url) {
+        showToast('This resource link is not ready yet', '🔗');
+        return;
+      }
+      window.closeTaskOptions();
+      currentActivity = { taskId, option };
+      document.getElementById('media-title').textContent = option.label || getMissionDisplayTitle(task);
+      document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
+      document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
+      document.getElementById('media-completion-hint').textContent = 'Finish the video or audio to mark this mission complete. You can also mark it manually.';
+      document.getElementById('modal-media').classList.remove('hidden');
+
+      const url = option.url.trim();
+      const youtubeId = getYoutubeId(url);
+      const wrap = document.getElementById('activity-player-wrap');
+      try {
+        if (youtubeId) {
+          wrap.innerHTML = '<div id="activity-youtube-player" class="w-full h-full"></div>';
+          const YT = await loadYouTubeAPI();
+          if (!currentActivity || currentActivity.option.id !== option.id) return;
+          currentYoutubePlayer = new YT.Player('activity-youtube-player', {
+            width:'100%', height:'100%', videoId:youtubeId,
+            playerVars:{ autoplay:0, controls:1, rel:0, playsinline:1, modestbranding:1 },
+            events:{ onStateChange:(event) => {
+              if (event.data === YT.PlayerState.ENDED) window.markCurrentActivityDone(true);
+            }}
+          });
+        } else if (option.type === 'audio' || isDirectAudio(url)) {
+          wrap.innerHTML = `<div class="w-full p-4 flex flex-col items-center gap-3">
+            <div class="text-5xl">🎧</div>
+            <div class="text-xs font-bold text-white text-center">${escapeHtml(option.label || 'Audio')}</div>
+            <audio id="activity-audio-player" controls preload="metadata" class="w-full" onended="markCurrentActivityDone(true)"><source src="${escapeHtml(url)}"></audio>
+            <p class="text-[10px] text-slate-400">Audio playback stays inside ReshapeNation.</p>
+          </div>`;
+          const audio = document.getElementById('activity-audio-player');
+          audio.play().catch(() => {});
+        } else if (option.type === 'video' || isDirectVideo(url)) {
+          wrap.innerHTML = `<video id="activity-video-player" controls playsinline onended="markCurrentActivityDone(true)" class="w-full h-full object-contain"><source src="${escapeHtml(url)}"></video>`;
+          document.getElementById('activity-video-player').play().catch(() => {});
+        } else {
+          wrap.innerHTML = `<iframe id="activity-iframe-player" src="${escapeHtml(url)}" title="${escapeHtml(option.label || 'Resource')}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+          document.getElementById('media-completion-hint').textContent = 'Read or use the resource, then mark this mission complete. Some websites may block embedding; use Open link if needed.';
+        }
+      } catch (err) {
+        console.error('Media player error:', err);
+        wrap.innerHTML = '<div class="p-4 text-center text-xs text-rose-300">Could not load the embedded player. Use Open link above.</div>';
+      }
+    };
+
+    window.openActivityExternal = () => {
+      const url = currentActivity?.option?.url;
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    window.toggleActivityFullscreen = () => {
+      const element = document.getElementById('activity-player-wrap');
+      if (!element) return;
+      if (document.fullscreenElement) document.exitFullscreen?.();
+      else element.requestFullscreen?.();
+    };
+
+    window.closeActivityMedia = () => {
+      try { currentYoutubePlayer?.destroy?.(); } catch (_) {}
+      currentYoutubePlayer = null;
+      currentActivity = null;
+      document.getElementById('activity-player-wrap').innerHTML = '';
+      document.getElementById('modal-media').classList.add('hidden');
+    };
+
+    window.markCurrentActivityDone = (automatic = false) => {
+      if (!currentActivity) return;
+      const taskId = currentActivity.taskId;
+      if (!state.profile.completedTasks[taskId]) window.toggleTask(taskId);
+      if (automatic) showToast('Completed! XP added', '🎉');
+      window.closeActivityMedia();
+      window.closeTaskOptions();
+    };
+
+    window.markSelectedTaskDone = () => {
+      if (!selectedTaskId) return;
+      const taskId = selectedTaskId;
+      if (!state.profile.completedTasks[taskId]) window.toggleTask(taskId);
+      window.closeTaskOptions();
+    };
 
     // ---------- Task Toggle Logic ----------
     window.toggleTask = async (taskId, ev) => {
@@ -1219,6 +1446,17 @@
       renderAll();
       await syncUserProfile();
       showToast('Profile updated!', '✅');
+    };
+
+    window.savePersonalMessageLink = async () => {
+      const value = document.getElementById('profile-message-link').value.trim();
+      if (value && !/^https:\/\//i.test(value)) {
+        showToast('Please enter a full https:// link', '⚠️');
+        return;
+      }
+      state.profile.messageLink = value;
+      await syncUserProfile();
+      showToast(value ? 'Your personal message link is saved' : 'Personal link cleared', '💬');
     };
 
     // ---------- Rendering ----------
@@ -1610,8 +1848,10 @@
           refreshAdminControls();
           if (state.unsubPrivateMeta) state.unsubPrivateMeta();
           if (state.unsubBlock) state.unsubBlock();
+          if (state.unsubAudioSchedule) state.unsubAudioSchedule();
           state.unsubPrivateMeta = null;
           state.unsubBlock = null;
+          state.unsubAudioSchedule = null;
           state.teamPrivateMeta = [];
           showScreen('auth');
           return;
