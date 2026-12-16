@@ -669,6 +669,57 @@
       #tab-home #mission-grid { grid-template-rows:repeat(3,minmax(58px,1fr)) !important; grid-auto-rows:minmax(58px,1fr) !important; }
       #tab-home #mission-grid .mission-tile { min-height:51px !important; }
     }
+
+    /* RN TV: slim daily-audio shortcuts, search-first browsing and compact resource list. */
+    #tab-tv { gap:8px !important; }
+    .tv-quickbar {
+      min-height:48px; flex:0 0 48px; display:flex; align-items:center; gap:8px;
+      padding:5px 8px; border-radius:14px;
+      background:linear-gradient(100deg,#EAF7ED,#FFF4D9);
+      border:1px solid #DFEBDD; box-shadow:0 3px 10px rgba(40,82,49,.07);
+    }
+    .tv-quick-icon {
+      width:35px; height:35px; flex:0 0 35px; border-radius:11px;
+      display:flex; align-items:center; justify-content:center;
+      background:linear-gradient(120deg,#FFE27A,#F69A2B);
+      color:#4B310C; font-size:17px; box-shadow:0 2px 6px rgba(170,108,24,.15);
+    }
+    .tv-quick-icon.tv-dice { background:linear-gradient(120deg,#D9F2DF,#A8DDB7); color:#245F3A; }
+    .tv-quick-copy { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:1px; }
+    .tv-quick-label { color:#55705A; font-size:8px; font-weight:900; letter-spacing:.08em; line-height:1; }
+    .tv-quick-title { color:#254B36; font-size:11px; font-weight:900; line-height:1.25; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .tv-search-wrap {
+      flex:0 0 39px; min-height:39px; display:flex; align-items:center; gap:8px;
+      padding:0 10px; border-radius:12px; background:#FFFFFF;
+      border:1px solid #DDEBDD; color:#52745C;
+    }
+    .tv-search-wrap input { flex:1; min-width:0; height:35px; outline:none; border:0; background:transparent; color:#254B36; font-size:11px; }
+    .tv-search-wrap input::placeholder { color:#98A79C; }
+    #tv-search-clear { width:22px; height:22px; border-radius:50%; background:#F1F6EF; color:#55705A; font-size:15px; line-height:1; }
+    .tv-category-strip { display:flex; flex:0 0 auto; gap:6px; overflow-x:auto; white-space:nowrap; padding:0 0 3px; }
+    .tv-filter { flex:0 0 auto; padding:6px 10px; border-radius:999px; font-size:9px; font-weight:900; }
+    .tv-resource-row {
+      width:100%; min-height:52px; display:flex; align-items:center; gap:9px;
+      padding:7px 9px; border-radius:13px; text-align:left;
+      background:#FFFFFF; border:1px solid #E1EBDD; box-shadow:0 2px 7px rgba(36,75,49,.05);
+    }
+    .tv-resource-row:active { transform:scale(.995); }
+    .tv-resource-row.tv-resource-watched { border-color:#8AC99B; background:linear-gradient(100deg,#F1FAF1,#FFFFFF); }
+    .tv-resource-kind {
+      width:28px; height:28px; flex:0 0 28px; display:flex; align-items:center; justify-content:center;
+      border-radius:9px; background:#F1F7EB; color:#357B4D; font-size:13px;
+    }
+    .tv-resource-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+    .tv-resource-title { color:#254B36; font-size:11px; font-weight:850; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .tv-resource-meta { color:#839086; font-size:8px; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .tv-resource-open { color:#9B6417; font-size:18px; font-weight:900; padding:0 3px; }
+    #tv-resource-list { display:flex; flex-direction:column; gap:6px !important; }
+    @media (max-height:700px) {
+      #tab-tv { gap:6px !important; }
+      .tv-quickbar { min-height:44px; flex-basis:44px; }
+      .tv-search-wrap { min-height:35px; flex-basis:35px; }
+      .tv-resource-row { min-height:47px; padding:6px 8px; }
+    }
 </style>
 </head>
 <body class="flex justify-center">
@@ -1302,7 +1353,7 @@
         <div id="admin-tv-panel" class="hidden flex-1 min-h-0 flex flex-col gap-2">
           <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3">
             <div class="text-sm font-black text-emerald-950">📺 TV Library</div>
-            <div class="text-[10px] text-emerald-800 mt-0.5">Add a link, upload a file, or both.</div>
+            <div class="text-[10px] text-emerald-800 mt-0.5">Paste a link or upload a resource.</div>
             <button onclick="addTVResource()" class="mt-2 px-3 py-2 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">+ Add resource</button>
           </div>
           <div id="admin-tv-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 no-scrollbar"></div>
@@ -3474,12 +3525,17 @@
     };
     window.updateTVAdminCategories = (value) => {
       if (!isAdminUser()) return;
+      const previous = [...draftTvCategories];
       const next = [...new Set(String(value||'').split(',').map(item=>item.trim()).filter(Boolean))];
       if (!next.length) {
         showToast('Keep at least one category', '⚠️');
         renderTVAdminEditor();
         return;
       }
+      draftTvLibrary.forEach(resource => {
+        const oldIndex = previous.indexOf(resource.category);
+        if (oldIndex >= 0 && !next.includes(resource.category)) resource.category = next[Math.min(oldIndex,next.length-1)];
+      });
       draftTvCategories = next;
       renderTVAdminEditor();
     };
@@ -3647,7 +3703,7 @@
       if (!bar) return;
       const categories = getTVCategoryOptions();
       bar.innerHTML = categories.map(category => `
-        <button onclick="setTVFilter('${escapeHtml(category)}')" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
+        <button data-category="${escapeHtml(category)}" onclick="setTVFilter(this.dataset.category)" class="tv-filter ${state.tvFilter===category?'active':''}">${escapeHtml(category)}</button>
       `).join('');
     }
 
