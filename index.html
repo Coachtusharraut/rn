@@ -264,7 +264,17 @@
             </button>
           </form>
 
-          <p class="mt-3 text-center text-[10px] text-slate-400">Sign in using your email address and password.</p>
+          <div class="my-3 flex items-center gap-3 text-[10px] text-slate-400">
+            <span class="h-px flex-1 bg-white/10"></span>
+            <span>OR</span>
+            <span class="h-px flex-1 bg-white/10"></span>
+          </div>
+          <button id="google-login-btn" type="button" onclick="handleGoogleLogin()"
+                  class="w-full py-3 rounded-xl bg-white text-slate-800 font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition">
+            <span class="text-lg font-black" style="color:#4285F4">G</span>
+            Continue with Google
+          </button>
+          <p class="mt-3 text-center text-[10px] text-slate-400">Sign in using Google or your email address and password.</p>
         </div>
       </div>
     </section>
