@@ -2149,8 +2149,8 @@
       state.profile.weeklyXPByDate = history;
     }
 
-    // A streak counts consecutive days on which every daily mission was completed.
-    // An unfinished current day preserves yesterday's streak until the day ends.
+    // A streak counts consecutive active days: one completed mission, quantity entry, or earned XP is enough.
+    // An unfinished current day preserves yesterday's streak until meaningful activity is recorded.
     function getCurrentStreak(missionDays = [], todayKey = getTodayKey()) {
       const completed = new Set(
         (Array.isArray(missionDays) ? missionDays : [])
@@ -2179,14 +2179,14 @@
     }
 
     const CHAMPION_LEVELS = [
-      messages:25,
-      messages:75,
-      messages:150,
-      messages:300,
-      messages:500,
+      { code:'L1', name:'Consistency Starter', contacts:5, messages:25, days:5, badge:'🌱', color:'#E7F5E9' },
+      { code:'L2', name:'Consistency Builder', contacts:10, messages:75, days:7, badge:'🔥', color:'#FFF1D5' },
+      { code:'L3', name:'Consistency Pro', contacts:15, messages:150, days:9, badge:'💪', color:'#E7F2FF' },
+      { code:'L4', name:'Consistency Rockstar', contacts:20, messages:300, days:12, badge:'⭐', color:'#F2EAFE' },
+      { code:'L5', name:'Consistency Legend', contacts:30, messages:500, days:15, badge:'👑', color:'#FFF0CE' }
     ];
 
-    function getConsistencyCycleId() {
+    function getConsistencyCycleId()    function getConsistencyCycleId() {
       const start = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
       const end = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
       return start + '__' + end;
@@ -2232,29 +2232,25 @@
       const days = getChallengeDayCount(profile);
       let achieved = -1;
       CHAMPION_LEVELS.forEach((level,index) => {
-        contacts >= level.contacts && messages >= level.messages
+        if (contacts >= level.contacts && messages >= level.messages && days >= level.days) achieved = index;
       });
-      const current = achieved >= 0
-        ? CHAMPION_LEVELS[achieved]
-        : { code:'L0', name:'No badge yet', badge:'🎯' };
+      const current = achieved >= 0 ? CHAMPION_LEVELS[achieved] : { code:'L0', name:'No badge yet', badge:'🎯' };
       const next = CHAMPION_LEVELS[achieved + 1] || null;
       const target = next || current;
       const pct = next ? Math.round((
         Math.min(1,contacts/target.contacts) +
-        messages/target.messages
+        Math.min(1,messages/target.messages) +
         Math.min(1,days/target.days)
       ) / 3 * 100) : 100;
       return { current, next, achieved, contacts, messages, days, pct };
     }
 
     window.openLevelsModal = () => {
-      ensureConsistencyCycle(state.profile);
       refreshDailyMissionActivity();
-      document.getElementById('level-dtm-input').value = Number(state.profile.dtmCount || 0);
       renderChampionLevels();
       document.getElementById('modal-levels').classList.remove('hidden');
     };
-    window.closeLevelsModal = () => document.getElementById('modal-levels').classList.add('hidden');
+    window.closeLevelsModal = () =>    window.closeLevelsModal = () => document.getElementById('modal-levels').classList.add('hidden');
 
     function renderChampionLevels() {
       const progress = getChampionLevel();
@@ -2273,7 +2269,7 @@
       const list = document.getElementById('level-roadmap-list');
       if (!list) return;
       list.innerHTML = CHAMPION_LEVELS.map((level,index) => {
-        progress.messages >= level.messages
+        const achieved = progress.contacts >= level.contacts && progress.messages >= level.messages && progress.days >= level.days;
         const isNext = !achieved && index === progress.achieved + 1;
         return [
           '<div class="rounded-2xl p-3 border ' + (achieved ? 'border-emerald-300 bg-emerald-50' : isNext ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white') + '">',
@@ -2287,7 +2283,7 @@
             '</div>',
             '<div class="grid grid-cols-3 gap-1 mt-2 text-center">',
               '<div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">' + progress.contacts + ' / ' + level.contacts + '</div><div class="text-[8px] text-slate-500">Contacts</div></div>',
-              progress.messages + ' / ' + level.messages
+              '<div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">' + progress.messages + ' / ' + level.messages + '</div><div class="text-[8px] text-slate-500">Messages</div></div>',
               '<div class="rounded-lg bg-white/80 p-1.5"><div class="text-sm font-black text-emerald-900">' + progress.days + ' / ' + level.days + '</div><div class="text-[8px] text-slate-500">Active days</div></div>',
             '</div>',
           '</div>'
@@ -2295,9 +2291,8 @@
       }).join('');
     }
 
-    // Level progress is calculated automatically from Contacts, Messages and active days.
+    // Level progress is calculated automatically    // Level progress is calculated automatically from Contacts, Messages and active days.
 
-    // ---------- Toast & Effects ----------
     // ---------- Toast & Effects ----------
     let toastTimer = null;
     window.showToast = (msg, icon = '⚡') => {
@@ -4234,7 +4229,8 @@
           todayXP:state.profile.todayXP,totalXP:state.profile.totalXP,
           todayDate:state.profile.todayDate,weeklyXPByDate:state.profile.weeklyXPByDate || {},
           streak:state.profile.streak,newContacts:state.profile.newContacts || 0,
-          challengeMessages:state.profile.challengeMessages || 0,messagesCountedCycleId:state.profile.messagesCountedCycleId || '',missionDays:
+          challengeMessages:state.profile.challengeMessages || 0,messagesCountedCycleId:state.profile.messagesCountedCycleId || '',
+          missionDays:state.profile.missionDays || [],
           consistencyDays:state.profile.consistencyDays || [],consistencyCycleId:state.profile.consistencyCycleId || ''
         };
         map.set(state.user.uid,addWeekly(current));
