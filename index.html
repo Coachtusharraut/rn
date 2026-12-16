@@ -112,7 +112,7 @@
     #tab-home > div:nth-child(2) > .glass-card:nth-child(3) { flex:1 1 auto; min-height:0; overflow:hidden; }
     #mission-grid { grid-template-rows:repeat(2, minmax(0, 1fr)); gap:5px; }
     #mission-grid > div { height:clamp(54px, 9dvh, 78px) !important; }
-    #tab-home > div:nth-child(3) { display:none; }
+
     #tab-tasks { gap:7px; }
     #tasks-list {
       display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
@@ -164,7 +164,7 @@
       -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
     }
     #mission-grid > div > div:last-child > div:last-child { font-size:11px; padding:2px 9px; margin-top:3px; }
-    #tab-home > div:nth-child(3) { display:none; }
+
     #tab-home .glass-card { box-shadow:0 8px 22px rgba(0,0,0,.16), inset 0 1px rgba(255,255,255,.035); }
     #tab-home h3 { font-size:15px; letter-spacing:-.02em; }
     #tab-home .gold-gradient { box-shadow:0 3px 12px rgba(245,166,35,.18); }
@@ -608,22 +608,7 @@
       font-size:10px; font-weight:800;
     }
     .tv-filter.active { background:linear-gradient(110deg,#DDF6DF,#FFE5A2); border-color:#EBC76A; color:#254C32; }
-    .home-race-card { background:linear-gradient(120deg,#123C31 0%,#145342 52%,#3D351B 100%); box-shadow:0 8px 24px rgba(8,30,24,.22),inset 0 1px 0 rgba(255,255,255,.12); }
-    .race-meter-track { height:13px; position:relative; border-radius:999px; background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.25); overflow:visible; }
-    .race-meter-fill { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:linear-gradient(90deg,#8BE3A2,#F8C75E,#FF8B42); transition:width .45s ease; }
-    .race-meter-marker { position:absolute; top:-9px; font-size:22px; line-height:1; transform:translateX(0); filter:drop-shadow(0 2px 2px rgba(0,0,0,.25)); transition:left .45s ease; }
-    .race-nav-highlight { color:#FBBF24 !important; background:rgba(251,191,36,.12); border:1px solid rgba(251,191,36,.4); border-radius:13px; box-shadow:0 0 14px rgba(251,191,36,.2); padding:5px 8px !important; }
-    .race-lane {
-      display:flex; align-items:center; gap:9px; padding:10px;
-      border:1px solid #DDEBDD; border-radius:16px;
-      background:linear-gradient(110deg,#FFFFFF,#F1F8F0);
-      box-shadow:0 3px 10px rgba(42,87,52,.06);
-    }
-    .race-lane.race-me { border:2px solid #E9B84E; background:linear-gradient(110deg,#FFF7D9,#EFF9EF); }
-    .race-rank {
-      width:25px; height:25px; flex:0 0 25px; display:flex; align-items:center; justify-content:center;
-      border-radius:9px; background:#E8F4E8; color:#275D3B; font-size:11px; font-weight:1000;
-    }
+
     #tab-tv { overflow:hidden; }
     #tv-resource-list { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
     #activity-player-wrap { min-height:220px; max-height:60dvh; aspect-ratio:16/9; background:#08120D; }
@@ -635,7 +620,56 @@
     nav[aria-label="Main navigation"] span { font-size:9px !important; }
     @media (max-width:380px) { nav[aria-label="Main navigation"] span { font-size:8px !important; } }
 
-  </style>
+  
+    /* Explicit home layout: challenge banner, then the complete dashboard. */
+    #tab-home > .home-dashboard-content {
+      display:flex !important; visibility:visible !important;
+      flex:1 1 auto !important; min-height:0 !important;
+      overflow:hidden !important; flex-direction:column !important;
+      gap:7px !important; padding:0 12px 8px !important;
+    }
+    #tab-home .missions-card { flex:1 1 auto !important; min-height:215px !important; }
+    #tab-home #mission-grid {
+      display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+      grid-template-rows:repeat(3,minmax(56px,1fr)) !important;
+      grid-auto-rows:minmax(56px,1fr) !important; gap:6px !important;
+      flex:1 1 auto !important; min-height:0 !important;
+    }
+    #tab-home #mission-grid .mission-tile { min-height:56px !important; height:100% !important; }
+    #tab-home .rank-card {
+      display:flex !important; flex:0 0 51px !important; min-height:51px !important;
+      background:linear-gradient(110deg,#FFFFFF,#FFF8E8) !important;
+      border:1px solid #F0E0B9 !important;
+    }
+    #screen-main .glass-card .text-white { color:#254B36 !important; }
+    #screen-main .glass-card .text-slate-300,
+    #screen-main .glass-card .text-slate-400 { color:#64756A !important; }
+    #screen-main .glass-card .text-gold-300,
+    #screen-main .glass-card .text-gold-400 { color:#A45A11 !important; }
+    #screen-main .glass-card .mission-name { color:#FFFFFF !important; }
+    #screen-main .glass-card .mission-xp { color:#4B310C !important; }
+    #tab-home .stats-strip span[id] { color:#2E6743 !important; }
+    #tab-leaderboard .leaderboard-row {
+      display:flex; align-items:center; gap:9px; padding:9px 10px;
+      border:1px solid #DDEBDD; border-radius:15px;
+      background:linear-gradient(110deg,#FFFFFF,#F5FAF3);
+      box-shadow:0 3px 10px rgba(42,87,52,.06);
+    }
+    #tab-leaderboard .leaderboard-row.leaderboard-me {
+      border:2px solid #E9B84E; background:linear-gradient(110deg,#FFF8E4,#EFF9EF);
+    }
+    #tab-leaderboard .leaderboard-rank {
+      width:26px; height:26px; flex:0 0 26px; border-radius:9px;
+      display:flex; align-items:center; justify-content:center;
+      background:#E8F4E8; color:#275D3B; font-size:11px; font-weight:1000;
+    }
+    @media (max-height:760px) {
+      #tab-home > .home-dashboard-content { gap:5px !important; }
+      #tab-home .missions-card { min-height:195px !important; }
+      #tab-home #mission-grid { grid-template-rows:repeat(3,minmax(51px,1fr)) !important; grid-auto-rows:minmax(51px,1fr) !important; }
+      #tab-home #mission-grid .mission-tile { min-height:51px !important; }
+    }
+</style>
 </head>
 <body class="flex justify-center">
 
@@ -956,7 +990,7 @@
       <main id="tab-leaderboard" class="hidden flex-1 px-3 py-3 space-y-3">
         <!-- Header & Filter Pills -->
         <div class="flex items-center justify-between">
-          <div><h2 class="text-base font-extrabold text-white flex items-center gap-1.5"><span>🏁</span> Team Race</h2><p class="text-[9px] text-amber-200 font-bold">Healthy competition. Grow together.</p></div>
+          <div><h2 class="text-base font-extrabold text-white flex items-center gap-1.5"><span>🏆</span> Team Leaderboard</h2><p class="text-[9px] text-amber-200 font-bold">Celebrate progress. Grow together.</p></div>
           <div class="flex bg-navy-950/80 p-0.5 rounded-lg border border-white/10">
             <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="px-2.5 py-1 rounded-md text-[11px] font-bold gold-gradient text-navy-950">Today</button>
             <button id="lb-filter-all" onclick="setLeaderboardFilter('all')" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-300">All Time</button>
@@ -2259,8 +2293,8 @@
       state.tvWatchTimer = null;
       await saveTVWatchProgress(true);
       const count = Object.values(state.profile.tvWatchProgress || {}).filter(item => item?.completed).length;
-      const vehicle = getRaceVehicle(state.profile.totalXP || 0);
-      const gapText = vehicle.next ? `${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}` : 'Top ride unlocked!';
+      const level = getChampionLevel(state.profile);
+      const gapText = level.next ? `${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days to ${level.next.name}.` : 'All Champion levels unlocked!';
       const title = currentActivity.option.label || 'this resource';
       const ranked = getRankedTeam();
       const position = ranked.findIndex(member => member.uid === state.user?.uid);
@@ -2781,18 +2815,17 @@
     function renderLeaderboard() {
       const ranked = getRankedTeam();
       const key = state.lbFilter === 'today' ? 'todayXP' : 'totalXP';
-      const maxXP = Math.max(1, ranked[0]?.[key] || 1);
+      const maxXP = Math.max(1,ranked[0]?.[key] || 1);
       const podiumOrder = [ranked[1],ranked[0],ranked[2]];
-      const podiumLabels = ['🥈 P2','👑 P1','🥉 P3'];
+      const podiumLabels = ['🥈 2nd','👑 1st','🥉 3rd'];
+      const podiumColors = ['#EEF2F6','#FFF0C2','#F5DDC8'];
       document.getElementById('lb-podium').innerHTML = podiumOrder.map((member,index) => {
-        if (!member) return '<div></div>';
-        const bike = getRaceVehicle(member.totalXP || 0);
+        if(!member) return '<div></div>';
         return `
-          <div class="flex flex-col items-center gap-1 rounded-xl bg-white/70 border border-emerald-100 p-2">
-            <span class="text-[9px] font-black text-emerald-800">${podiumLabels[index]}</span>
-            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-11 h-11 rounded-full object-cover border-2 border-amber-300" alt="" />
-            <span class="text-[10px] font-extrabold text-emerald-950 truncate max-w-full">${escapeHtml(member.name || 'Rider')}</span>
-            <span class="text-[9px] font-black" style="color:${bike.color}">${bike.emoji} ${bike.name}</span>
+          <div class="flex flex-col items-center gap-1 rounded-xl border border-amber-100 p-2" style="background:${podiumColors[index]}">
+            <span class="text-[10px] font-black text-emerald-900">${podiumLabels[index]}</span>
+            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-11 h-11 rounded-full object-cover border-2 border-amber-300 shadow-sm" alt="" />
+            <span class="text-[10px] font-extrabold text-emerald-950 truncate max-w-full">${escapeHtml(member.name || 'Member')}</span>
             <span class="text-[10px] font-black text-amber-800">${member[key] || 0} XP</span>
           </div>
         `;
@@ -2800,27 +2833,24 @@
 
       document.getElementById('lb-list').innerHTML = ranked.map((member,index) => {
         const isMe = state.user && member.uid === state.user.uid;
-        const bike = getRaceVehicle(member.totalXP || 0);
         const value = Number(member[key] || 0);
-        const barW = Math.max(5,Math.round(value/maxXP*100));
+        const barW = Math.max(3,Math.round(value/maxXP*100));
         return `
-          <div class="race-lane ${isMe ? 'race-me' : ''}">
-            <div class="race-rank">${index+1}</div>
-            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-10 h-10 rounded-full object-cover border-2 border-white shadow" alt="" />
+          <div class="leaderboard-row ${isMe ? 'leaderboard-me' : ''}">
+            <div class="leaderboard-rank">${index+1}</div>
+            <img src="${escapeHtml(member.avatar || PRESET_AVATARS[0])}" class="w-10 h-10 rounded-full object-cover border-2 border-amber-100 shadow-sm" alt="" />
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-black text-emerald-950 truncate">${escapeHtml(member.name || 'Rider')} ${isMe ? '<small>(You)</small>' : ''}</span>
+                <span class="text-xs font-black text-emerald-950 truncate">${escapeHtml(member.name || 'Member')} ${isMe ? '<small>(You)</small>' : ''}</span>
                 <span class="text-[10px] font-black text-amber-800">${value} XP</span>
               </div>
-              <div class="relative mt-1 h-3 rounded-full bg-emerald-100 border border-emerald-200 overflow-hidden">
-                <div class="absolute inset-y-0 left-0 rounded-full" style="width:${bike.progress}%;background:linear-gradient(90deg,#9DD9A7,${bike.color})"></div>
-                <span class="absolute top-[-5px] text-base leading-none" style="left:calc(min(${bike.progress}%, 90%) )">${bike.emoji}</span>
+              <div class="mt-1 h-2.5 rounded-full bg-emerald-100 overflow-hidden border border-emerald-100">
+                <div class="h-full rounded-full" style="width:${barW}%;background:linear-gradient(90deg,#8DD9A0,#F8C65D,#F28C28)"></div>
               </div>
-              <div class="mt-0.5 text-[9px] font-bold text-emerald-700">${bike.name} · ${(bike.next ? bike.remaining + ' XP to ' + bike.next.name : 'Top stage')}</div>
             </div>
           </div>
         `;
-      }).join('') || '<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">No riders yet. Your team race starts when members join.</div>';
+      }).join('') || '<div class="rounded-xl bg-white p-4 text-center text-xs text-slate-500">No team members yet. Invite your team to start the leaderboard.</div>';
     }
 
     // ---------- Navigation ----------
@@ -3585,7 +3615,6 @@
       const myXP = Number(state.profile.totalXP || 0);
       const leaderXP = Number(ranked[0]?.totalXP || 0);
       const gap = Math.max(0,leaderXP-myXP);
-      const vehicle = getRaceVehicle(myXP);
       const words = [
         `Small actions compound. One useful idea today can change your next week. 📈`,
         `You're building momentum. Keep learning, then put one idea into action. 🌱`,
@@ -3593,8 +3622,9 @@
       ];
       const nudge = words[new Date().getDate()%words.length];
       const ahead = mine > 0 ? Number(state.teamUsers.find(member => member.uid === ranked[mine-1]?.uid)?.totalXP || ranked[mine-1]?.totalXP || 0) : 0;
-      const catchUp = mine > 0 ? ` ${Math.max(0,ahead-myXP)} XP to catch the rider ahead.` : ' You are leading the race!';
-      const nextText = vehicle.next ? ` ${vehicle.remaining} XP to ${vehicle.next.name} ${vehicle.next.emoji}.` : ' Top vehicle stage reached!';
+      const catchUp = mine > 0 ? ` ${Math.max(0,ahead-myXP)} XP to overtake the member above you.` : ' You are leading the leaderboard!';
+      const level = getChampionLevel(state.profile);
+      const nextText = level.next ? ` ${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days to ${level.next.name}.` : ' All Champion levels unlocked!';
       const level = getChampionLevel(state.profile);
       const levelText = level.next
         ? ` Next level: ${Math.max(0,level.next.contacts-level.contacts)} contacts, ${Math.max(0,level.next.dtms-level.dtms)} DTMs and ${Math.max(0,level.next.days-level.days)} full-mission days.`
