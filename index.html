@@ -498,69 +498,26 @@
         </div>
       </header>
 
-      <!-- 15-day team challenge banner -->
-      <section id="challenge-banner" class="mx-3 mt-2 mb-1 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2" aria-label="15-day consistency challenge">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="text-lg" aria-hidden="true">🏆</span>
-            <span class="font-extrabold text-sm leading-tight">15-Day Consistency Champions</span>
-          </div>
-          <p class="text-[11px] font-semibold mt-0.5 opacity-80">17–31 December 2026 · 15 days</p>
-        </div>
-        <div class="shrink-0 rounded-xl px-2.5 py-1.5 text-center" style="background:#FFF0C2;color:#80500B">
-          <div class="text-[10px] font-bold uppercase tracking-wide">Challenge</div>
-          <div class="text-sm font-black">15 DAYS</div>
-        </div>
-      </section>
-
       <!-- ==================== TAB 1: HOME DASHBOARD ==================== -->
       <main id="tab-home" class="flex-1 flex flex-col">
-        <!-- Dynamic Eagle Altitude Hero -->
-        <div class="relative h-36 w-full overflow-hidden rounded-b-2xl">
-          <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=900&q=80"
-               onerror="this.src='https://placehold.co/900x300/0F1A30/F5A623?text=ALTITUDE'"
-               alt="Mountain Sunset" class="w-full h-full object-cover object-center brightness-90" />
-          <div class="absolute inset-0 bg-gradient-to-b from-navy-900/50 via-transparent to-navy-900"></div>
-
-          <!-- Greeting Overlay -->
-          <div class="absolute top-2.5 left-3 z-10">
-            <h2 class="text-lg font-extrabold text-white drop-shadow-md">Hi, <span id="home-name">Eagle</span>! 👋</h2>
-            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-navy-950/70 border border-gold-500/30 text-[10px] font-bold text-gold-300 mt-0.5">
-              <span>Altitude:</span>
-              <span id="home-altitude-pct">0%</span>
-            </div>
+        <!-- Single admin-configurable challenge theme strip -->
+        <section id="challenge-banner" aria-label="Current challenge theme">
+          <div class="challenge-copy">
+            <div id="challenge-banner-title">15-Day Consistency Champions</div>
+            <div id="challenge-banner-dates">17–31 Dec 2026 · 15 days</div>
+            <div id="challenge-banner-status">Starts tomorrow</div>
           </div>
-
-          <!-- Dynamic Soaring Eagle (Rises vertically & horizontally with completion %) -->
-          <div id="flying-eagle" onclick="openAltitudeModal()" class="eagle-float absolute z-10 cursor-pointer" style="bottom: 10%; right: 8%;">
-            <svg class="w-20 h-14 drop-shadow-[0_4px_12px_rgba(245,166,35,0.65)]" viewBox="0 0 120 75" fill="none">
-              <!-- Wings -->
-              <path d="M60 36C45 14 20 8 4 14C15 24 22 33 36 40C24 41 16 44 10 49C26 49 42 46 56 42L60 36Z" fill="url(#wingL)"/>
-              <path d="M60 36C75 14 100 8 116 14C105 24 98 33 84 40C96 41 104 44 110 49C94 49 78 46 64 42L60 36Z" fill="url(#wingR)"/>
-              <!-- Tail & Body -->
-              <path d="M52 40L60 66L68 40H52Z" fill="#78350F"/>
-              <ellipse cx="60" cy="39" rx="9" ry="12" fill="#451A03"/>
-              <!-- White Eagle Head -->
-              <circle cx="60" cy="27" r="6.5" fill="#F8FAFC"/>
-              <!-- Golden Beak -->
-              <path d="M60 28L66 30L60 33V28Z" fill="#F5A623"/>
-              <defs>
-                <linearGradient id="wingL" x1="4" y1="12" x2="58" y2="46" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#F5A623"/><stop offset="0.5" stop-color="#92400E"/><stop offset="1" stop-color="#451A03"/>
-                </linearGradient>
-                <linearGradient id="wingR" x1="116" y1="12" x2="62" y2="46" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#F5A623"/><stop offset="0.5" stop-color="#92400E"/><stop offset="1" stop-color="#451A03"/>
-                </linearGradient>
-              </defs>
-            </svg>
+          <div class="challenge-photo">
+            <img id="challenge-banner-image" src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=80" alt="Challenge theme" />
           </div>
-        </div>
+        </section>
 
+        <!-- Compact dashboard: everything stays above bottom navigation -->
         <!-- Compact Dashboard Content -->
-        <div class="px-2.5 -mt-5 relative z-20 space-y-2">
+        <div class="home-dashboard-content">
 
           <!-- Level Progress Card -->
-          <div onclick="openAltitudeModal()" class="glass-card rounded-2xl px-3 py-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
+          <div onclick="openAltitudeModal()" class="level-card glass-card rounded-2xl px-3 py-2 flex items-center gap-2.5 cursor-pointer active:scale-[0.99] transition">
             <!-- Shield Badge -->
             <div class="w-11 h-12 shrink-0 rounded-xl gold-gradient p-0.5 flex items-center justify-center shadow-lg">
               <div class="w-full h-full rounded-[10px] bg-navy-900 flex flex-col items-center justify-center">
@@ -571,7 +528,7 @@
             <!-- Bar -->
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between mb-1">
-                <span id="level-title" class="text-sm font-extrabold text-white truncate">Eaglet</span>
+                <span id="level-title" class="text-sm font-extrabold text-white truncate">Rising Champion</span>
                 <span id="level-xp-text" class="text-[11px] font-bold text-gold-300">0 / 50 XP ›</span>
               </div>
               <div class="w-full h-2.5 rounded-full bg-navy-950 border border-white/10 overflow-hidden">
@@ -581,7 +538,7 @@
           </div>
 
           <!-- Compact 3-Stat Strip -->
-          <div class="glass-card rounded-xl py-1.5 px-2 grid grid-cols-3 divide-x divide-white/10 text-center">
+          <div class="stats-strip glass-card rounded-xl py-1.5 px-2 grid grid-cols-3 divide-x divide-white/10 text-center">
             <div class="flex items-center justify-center gap-1.5">
               <span class="text-sm">📅</span>
               <span id="stat-tasks" class="text-xs font-extrabold text-white">0/8</span>
@@ -598,12 +555,12 @@
           </div>
 
           <!-- Today's Mission Section -->
-          <div class="glass-card rounded-2xl p-2.5 relative overflow-hidden">
+          <div class="missions-card glass-card rounded-2xl p-2.5 relative overflow-hidden">
             <div class="absolute -top-8 -right-6 w-24 h-24 rounded-full bg-amber-400/5 blur-2xl pointer-events-none"></div>
-            <div class="flex items-center justify-between mb-2">
+            <div class="missions-heading flex items-center justify-between mb-2">
               <div class="flex items-center gap-1.5">
                 <span class="text-base">🎯</span>
-                <h3 class="text-sm font-extrabold text-white tracking-tight">Today's Missions <span class="text-[10px] font-semibold text-slate-400">· Let's soar!</span></h3>
+                <h3 class="text-sm font-extrabold text-white tracking-tight">Today's Missions</h3>
               </div>
               <div class="px-2 py-0.5 rounded-lg bg-navy-950/80 border border-gold-500/30 text-[10px] font-bold text-gold-300 flex items-center gap-1">
                 <span>🗓️</span>
@@ -611,14 +568,14 @@
               </div>
             </div>
 
-            <!-- 4-Column x 2-Row Compact Visual Grid -->
+            <!-- Four-column mission grid -->
             <div id="mission-grid" class="grid grid-cols-4 gap-1.5">
               <!-- Rendered dynamically -->
             </div>
           </div>
 
           <!-- Today Rank Banner -->
-          <div class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between">
+          <div class="rank-card glass-card rounded-2xl px-3 py-2 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
               <span class="text-2xl drop-shadow">🏆</span>
               <div>
@@ -634,19 +591,6 @@
           </div>
         </div>
 
-        <!-- Scenic Summit Footer Visual -->
-        <div class="relative h-28 w-full mt-2 overflow-hidden">
-          <img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80"
-               onerror="this.src='https://placehold.co/900x200/070E1D/F5A623?text=SUMMIT'"
-               alt="Summit Peak" class="w-full h-full object-cover object-center opacity-80" />
-          <div class="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-900"></div>
-          <div class="absolute inset-0 flex items-center justify-center">
-            <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-navy-950/60 border border-gold-500/30 backdrop-blur-sm">
-              <span class="text-sm">🚩</span>
-              <span class="text-[11px] font-bold text-gold-300 tracking-wide">SOAR ABOVE THE STORM</span>
-            </div>
-          </div>
-        </div>
       </main>
 
       <!-- ==================== TAB 2: TASKS & ADMIN ==================== -->
@@ -859,10 +803,11 @@
           <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
         </div>
 
-        <div class="grid grid-cols-3 gap-1.5 mb-3">
-          <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="py-2 px-1 rounded-lg bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-[10px] font-extrabold">📊 Overview</button>
-          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">🎯 Missions</button>
-          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-1 rounded-lg bg-white/10 text-slate-200 text-[10px] font-bold">🎧 SM Audio</button>
+        <div class="grid grid-cols-4 gap-1 mb-3">
+          <button id="admin-tab-overview" onclick="switchAdminSection('overview')" class="py-2 px-0.5 rounded-lg bg-gradient-to-r from-cyan-300 to-emerald-300 text-slate-950 text-[9px] font-extrabold">📊 Overview</button>
+          <button id="admin-tab-tasks" onclick="switchAdminSection('tasks')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[9px] font-bold">🎯 Missions</button>
+          <button id="admin-tab-audio" onclick="switchAdminSection('audio')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[9px] font-bold">🎧 Audio</button>
+          <button id="admin-tab-theme" onclick="switchAdminSection('theme')" class="py-2 px-0.5 rounded-lg bg-white/10 text-slate-200 text-[9px] font-bold">🖼️ Theme</button>
         </div>
         <div id="admin-overview-panel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
           <div class="flex items-center justify-between gap-2">
@@ -914,6 +859,39 @@
           <div id="sm-audio-import-status" class="text-[10px] text-slate-300"></div>
           <button id="sm-audio-save-btn" onclick="saveSMAudioSchedule()" class="hidden w-full py-2 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">Save Daily Audio Schedule</button>
           <div id="sm-audio-preview" class="space-y-1"></div>
+        </div>
+
+        <div id="admin-theme-panel" class="hidden flex-1 min-h-0 overflow-y-auto no-scrollbar">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 space-y-3">
+            <div>
+              <div class="text-sm font-extrabold text-emerald-900">Challenge theme</div>
+              <div class="text-[10px] text-emerald-700">Set the banner everyone sees on Home.</div>
+            </div>
+            <div>
+              <label for="challenge-title-input" class="block text-[10px] font-bold text-emerald-900 mb-1">Theme name</label>
+              <input id="challenge-title-input" type="text" maxlength="64" placeholder="15-Day Consistency Champions" class="w-full rounded-xl px-3 py-2 text-xs border border-emerald-200 bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="challenge-start-input" class="block text-[10px] font-bold text-emerald-900 mb-1">From</label>
+                <input id="challenge-start-input" type="date" class="w-full rounded-xl px-2 py-2 text-xs border border-emerald-200 bg-white" />
+              </div>
+              <div>
+                <label for="challenge-end-input" class="block text-[10px] font-bold text-emerald-900 mb-1">To</label>
+                <input id="challenge-end-input" type="date" class="w-full rounded-xl px-2 py-2 text-xs border border-emerald-200 bg-white" />
+              </div>
+            </div>
+            <div>
+              <label for="challenge-image-input" class="block text-[10px] font-bold text-emerald-900 mb-1">Right-side picture URL</label>
+              <input id="challenge-image-input" type="url" placeholder="https://..." class="w-full rounded-xl px-3 py-2 text-xs border border-emerald-200 bg-white" />
+            </div>
+            <div id="challenge-theme-preview" class="h-20 rounded-xl overflow-hidden border border-emerald-200 bg-white flex items-center justify-between px-3">
+              <span id="challenge-theme-preview-title" class="text-sm font-extrabold text-emerald-900 max-w-[60%]">15-Day Consistency Champions</span>
+              <img id="challenge-theme-preview-image" class="h-full w-[38%] object-cover" alt="Theme preview" />
+            </div>
+            <button onclick="saveChallengeTheme()" class="w-full py-3 rounded-xl bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save challenge theme</button>
+            <div id="challenge-theme-status" class="text-[10px] text-emerald-800 text-center"></div>
+          </div>
         </div>
 
         <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
