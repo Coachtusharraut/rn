@@ -2917,6 +2917,12 @@
           state.tasks = [...DEFAULT_TASKS];
         }
         state.tasks = applyMissionDisplaySettings(normalizeSMAudioTasks(state.tasks));
+        const missionSchemaVersion = Number((snap.data() || {}).schemaVersion || 0);
+        if (missionSchemaVersion < 2 && !state.tasks.some(task => task.id === 'calls')) {
+          const callsTask = DEFAULT_TASKS.find(task => task.id === 'calls');
+          const messageIndex = state.tasks.findIndex(task => task.id === 'message');
+          state.tasks.splice(messageIndex >= 0 ? messageIndex + 1 : state.tasks.length,0,{...callsTask});
+        }
         renderAll();
       }, (err) => console.error('Tasks listener error:', err));
 
@@ -4270,6 +4276,13 @@
 
     function getOrderedMissionTasks() {
       const ordered = [...(state.tasks || [])];
+      if (ordered.length && ordered.some(task => Number.isFinite(Number(task.missionOrder)))) {
+        return ordered.map((task,index)=>({task,index})).sort((a,b) => {
+          const orderA = Number.isFinite(Number(a.task.missionOrder)) ? Number(a.task.missionOrder) : a.index;
+          const orderB = Number.isFinite(Number(b.task.missionOrder)) ? Number(b.task.missionOrder) : b.index;
+          return orderA - orderB;
+        }).map(item => item.task);
+      }
       const drBergIndex = ordered.findIndex(task => task.id === 'drberg');
       if (drBergIndex < 0) return ordered;
       const [drBergTask] = ordered.splice(drBergIndex,1);
@@ -4279,7 +4292,7 @@
       return ordered;
     }
 
-    function renderMissionGrid() {
+        function renderMissionGrid() {
       const grid = document.getElementById('mission-grid');
       grid.innerHTML = getOrderedMissionTasks().map(task => {
         const quantityProgress = getQuantityMissionProgress(task.id);
@@ -4623,7 +4636,7 @@
         );
         return;
       }
-      draftTasks = state.tasks.map(t => ({ ...t, options: Array.isArray(t.options) ? t.options.map(o => ({...o})) : [] }));
+      draftTasks = getOrderedMissionTasks().map(t => ({ ...t, options: Array.isArray(t.options) ? t.options.map(o => ({...o})) : [] }));
       draftTvLibrary = state.tvLibrary.map(item => ({...item}));
       draftTvCategories = [...(state.tvCategories || DEFAULT_TV_CATEGORIES)];
       draftTvWatchMinutes = Number(state.tvWatchMinutes || 10);
@@ -5784,13 +5797,13 @@
         showToast('Only the administrator can edit missions', '🔒');
         return;
       }
-      const nextTasks = applyMissionDisplaySettings(draftTasks.filter(t => t.title.trim() !== ''));
+      const nextTasks = applyMissionDisplaySettings(draftTasks.filter(t => String(t.title || '').trim() !== '')).map((task,index) => ({ ...task, missionOrder:index }));
       if (!db || !state.user) {
         showToast('Please sign in to save team tasks', '⚠️');
         return;
       }
       try {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks'), { items: nextTasks });
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_config', 'tasks'), { items: nextTasks, schemaVersion:2, updatedAt:Date.now(), updatedBy:ADMIN_EMAIL });
       } catch (err) {
         console.error('Save tasks error:', err);
         showToast(err.code === 'permission-denied'
