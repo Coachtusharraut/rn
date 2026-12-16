@@ -862,7 +862,10 @@
       unsubUsers: null,
       unsubTasks: null,
       unsubBlock: null,
-      unsubAudioSchedule: null
+      unsubAudioSchedule: null,
+      dailyProgress: [],
+      unsubDailyProgress: null,
+      adminProgressDays: 7
     };
 
     function getTodayKey() {
@@ -1061,8 +1064,11 @@
       if (state.unsubPrivateMeta) state.unsubPrivateMeta();
       if (state.unsubBlock) state.unsubBlock();
       if (state.unsubAudioSchedule) state.unsubAudioSchedule();
+      if (state.unsubDailyProgress) state.unsubDailyProgress();
       state.unsubBlock = null;
       state.unsubAudioSchedule = null;
+      state.unsubDailyProgress = null;
+      state.dailyProgress = [];
       if (auth) await signOut(auth);
       state.user = null;
       showScreen('auth');
@@ -1161,6 +1167,26 @@
           messageLink: state.profile.messageLink || '',
           lastSeenAt: Date.now()
         }, { merge: true });
+
+        // One dated snapshot per member per day. Repeated updates refresh that day's totals.
+        const date = getTodayKey();
+        const completedTaskIds = Object.keys(state.profile.completedTasks || {}).filter(id => state.profile.completedTasks[id]);
+        const dailyRef = doc(db, 'artifacts', appId, 'public', 'data', 'daily_progress', `${state.user.uid}_${date}`);
+        await setDoc(dailyRef, {
+          uid: state.user.uid,
+          date,
+          name: state.profile.name || 'Member',
+          avatar: state.profile.avatar || '',
+          completedTasks: { ...(state.profile.completedTasks || {}) },
+          completedTaskIds,
+          completedCount: completedTaskIds.length,
+          totalTasks: state.tasks.length,
+          todayXP: state.profile.todayXP || 0,
+          totalXP: state.profile.totalXP || 0,
+          streak: state.profile.streak || 0,
+          dailyNote: state.profile.dailyNote || '',
+          updatedAt: Date.now()
+        }, { merge: true });
       } catch (err) {
         console.error('Sync error:', err);
       }
@@ -1188,6 +1214,13 @@
           snap.forEach(d => state.teamPrivateMeta.push(d.data()));
           renderAdminMembers();
         }, (err) => console.error('Admin member details listener error:', err));
+
+        const progressCol = collection(db, 'artifacts', appId, 'public', 'data', 'daily_progress');
+        state.unsubDailyProgress = onSnapshot(progressCol, (snap) => {
+          state.dailyProgress = [];
+          snap.forEach(d => state.dailyProgress.push(d.data()));
+          renderAdminOverview();
+        }, (err) => console.error('Admin daily progress listener error:', err));
       }
 
       // 2. Live Admin Tasks Listener
@@ -1307,12 +1340,12 @@
       }
       const options = getTaskOptions(task);
       const available = options.filter(option => option.url && /^https?:\/\//i.test(option.url));
-      if (available.length === 1 && taskId.startsWith('sm_audio_')) {
-        window.openActivityMedia(taskId, available[0].id, available[0]);
-      } else if (options.length || taskId.startsWith('sm_audio_')) {
-        window.openTaskOptions(taskId);
-      } else {
+      if (!available.length) {
         window.toggleTask(taskId, ev);
+      } else if (available.length === 1) {
+        window.openActivityMedia(taskId, available[0].id, available[0]);
+      } else {
+        window.openTaskOptions(taskId);
       }
     };
 
@@ -1342,7 +1375,9 @@
           <div class="text-[10px] text-slate-400 mt-1">${taskId.startsWith('sm_audio_') ? 'The admin will upload today’s audio in the SM Audio sheet.' : 'Your admin will add the resources for this mission.'}</div>
         </div>`;
       }
-      document.getElementById('task-manual-complete').textContent = state.profile.completedTasks[taskId] ? '↶ Undo mission completion' : '✓ Mark mission done manually';
+      const manualBtn = document.getElementById('task-manual-complete');
+      manualBtn.classList.toggle('hidden', usable.length > 0);
+      manualBtn.textContent = state.profile.completedTasks[taskId] ? '↶ Undo mission' : '✓ Mark done';
       document.getElementById('modal-task-options').classList.remove('hidden');
     };
 
@@ -1379,7 +1414,7 @@
       document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
       document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
       document.getElementById('media-completion-hint').textContent = 'Finish the video or audio to mark this mission complete. You can also mark it manually.';
-      document.getElementById('media-manual-complete').textContent = state.profile.completedTasks[taskId] ? '↶ Undo mission completion' : '✓ Mark mission done manually';
+      document.getElementById('media-manual-complete').classList.add('hidden');
       document.getElementById('modal-media').classList.remove('hidden');
 
       const url = option.url.trim();
@@ -2100,9 +2135,12 @@
           if (state.unsubPrivateMeta) state.unsubPrivateMeta();
           if (state.unsubBlock) state.unsubBlock();
           if (state.unsubAudioSchedule) state.unsubAudioSchedule();
+          if (state.unsubDailyProgress) state.unsubDailyProgress();
           state.unsubPrivateMeta = null;
           state.unsubBlock = null;
           state.unsubAudioSchedule = null;
+          state.unsubDailyProgress = null;
+          state.dailyProgress = [];
           state.teamPrivateMeta = [];
           showScreen('auth');
           return;
@@ -2159,6 +2197,7 @@
               messageLink: privateSnap.exists() ? (privateSnap.data().messageLink || '') : ''
             };
             enterMainDashboard();
+            syncUserProfile().catch(err => console.error('Initial daily snapshot error:', err));
           } else {
             renderPresets();
             showScreen('onboarding');
