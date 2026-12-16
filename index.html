@@ -2688,6 +2688,19 @@
           renderAdminMembers();
         }, (err) => console.error('Admin member details listener error:', err));
 
+        const blockedEmailsCol = collection(db,'artifacts',appId,'public','data','blocked_emails');
+        state.unsubBlockedEmails = onSnapshot(blockedEmailsCol,(snap) => {
+          state.blockedEmails = [];
+          snap.forEach(d => state.blockedEmails.push({ id:d.id, ...d.data() }));
+          renderAdminAccess();
+        },(err) => console.error('Blocked email listener error:',err));
+
+        const blockedUsersCol = collection(db,'artifacts',appId,'public','data','blocked_users');
+        state.unsubBlockedUsers = onSnapshot(blockedUsersCol,(snap) => {
+          state.blockedUsers = [];
+          snap.forEach(d => state.blockedUsers.push({ id:d.id, ...d.data() }));
+          renderAdminAccess();
+        },(err) => console.error('Blocked user listener error:',err));
         state.unsubDailyProgress = onSnapshot(progressCol, (snap) => {
           state.dailyProgress = [];
           snap.forEach(d => state.dailyProgress.push(d.data()));
@@ -4482,6 +4495,121 @@
       const key = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       return { start:key(start), end:key(end) };
     }
+
+    function renderAdminAccess() {
+      if (!isAdminUser()) return;
+      const emailList = document.getElementById('admin-blocked-emails');
+      const userList = document.getElementById('admin-blocked-users');
+      const emailCount = document.getElementById('admin-blocked-email-count');
+      const userCount = document.getElementById('admin-blocked-user-count');
+      const blockedEmails = [...(state.blockedEmails || [])].sort((a,b) => Number(b.blockedAt || 0)-Number(a.blockedAt || 0));
+      const emailBlockedUids = new Set(blockedEmails.map(item => String(item.uid || '')).filter(Boolean));
+      const legacyBlocks = [...(state.blockedUsers || [])].filter(item => {
+        const uid = String(item.uid || item.id || '');
+        return !item.email || !emailBlockedUids.has(uid);
+      }).sort((a,b) => Number(b.blockedAt || 0)-Number(a.blockedAt || 0));
+      if (emailCount) emailCount.textContent = blockedEmails.length + ' blocked';
+      if (userCount) userCount.textContent = legacyBlocks.length + ' locked';
+      if (emailList) {
+        emailList.innerHTML = blockedEmails.length ? blockedEmails.map(item => {
+          const email = String(item.email || item.id || '');
+          const when = item.blockedAt ? new Date(Number(item.blockedAt)).toLocaleDateString('en-IN') : '';
+          const detail = item.reason || item.name || 'Access blocked';
+          return '<div class="flex items-center gap-2 rounded-lg border border-rose-300/15 bg-rose-950/30 p-2">' +
+            '<div class="min-w-0 flex-1"><div class="break-all text-[10px] font-bold text-white">' + escapeHtml(email) + '</div>' +
+            '<div class="text-[9px] text-slate-400">' + escapeHtml(detail) + (when ? ' · ' + when : '') + '</div></div>' +
+            '<button type="button" data-email="' + escapeHtml(email) + '" onclick="unblockEmailAccess(this.dataset.email)" class="shrink-0 rounded-lg bg-emerald-500 px-2.5 py-2 text-[9px] font-black text-slate-950">Unblock</button>' +
+            '</div>';
+        }).join('') : '<div class="py-3 text-center text-[10px] text-slate-400">No blocked email addresses.</div>';
+      }
+      if (userList) {
+        userList.innerHTML = legacyBlocks.length ? legacyBlocks.map(item => {
+          const uid = String(item.uid || item.id || '');
+          const label = String(item.email || item.name || 'Removed account');
+          return '<div class="flex items-center gap-2 rounded-lg border border-amber-300/15 bg-amber-950/25 p-2">' +
+            '<div class="min-w-0 flex-1"><div class="break-all text-[10px] font-bold text-white">' + escapeHtml(label) + '</div>' +
+            '<div class="break-all text-[9px] text-slate-400">' + escapeHtml(uid) + '</div></div>' +
+            '<button type="button" data-uid="' + escapeHtml(uid) + '" onclick="unblockTeamMember(this.dataset.uid)" class="shrink-0 rounded-lg bg-emerald-500 px-2.5 py-2 text-[9px] font-black text-slate-950">Restore</button>' +
+            '</div>';
+        }).join('') : '<div class="py-3 text-center text-[10px] text-slate-400">No separate account locks.</div>';
+      }
+    }
+
+    window.blockEmailAccess = async () => {
+      if (!isAdminUser() || !db) return;
+      const input = document.getElementById('admin-block-email-input');
+      const reasonInput = document.getElementById('admin-block-reason-input');
+      const status = document.getElementById('admin-access-status');
+      const email = String(input?.value || '').trim().toLowerCase();
+      const reason = String(reasonInput?.value || '').trim().slice(0,140);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (status) status.textContent = 'Enter a valid email address.';
+        input?.focus();
+        return;
+      }
+      if (email === ADMIN_EMAIL.toLowerCase()) {
+        if (status) status.textContent = 'The administrator account cannot be blocked here.';
+        return;
+      }
+      const knownMeta = (state.teamPrivateMeta || []).find(item => String(item.email || '').trim().toLowerCase() === email);
+      const knownMember = (state.teamUsers || []).find(item => String(item.uid || '') === String(knownMeta?.uid || '')) || null;
+      const uid = String(knownMeta?.uid || knownMember?.uid || '');
+      const memberName = String(knownMember?.name || knownMeta?.displayName || '');
+      try {
+        await setDoc(doc(db,'artifacts',appId,'public','data','blocked_emails',email),{
+          email,uid,name:memberName,reason,blockedAt:Date.now(),blockedBy:ADMIN_EMAIL,source:'admin_email_block'
+        },{merge:true});
+        if (uid) await setDoc(doc(db,'artifacts',appId,'public','data','blocked_users',uid),{
+          uid,email,name:memberName,blockedAt:Date.now(),blockedBy:ADMIN_EMAIL
+        },{merge:true});
+        if (input) input.value = '';
+        if (reasonInput) reasonInput.value = '';
+        if (status) status.textContent = email + ' is blocked. You can unblock it below.';
+        showToast('Email access blocked','🔒');
+        renderAdminAccess();
+      } catch (err) {
+        console.error('Block email error:',err);
+        if (status) status.textContent = 'Could not block this email. Check admin permissions and Firestore rules.';
+      }
+    };
+
+    window.unblockEmailAccess = async (emailValue) => {
+      if (!isAdminUser() || !db) return;
+      const email = String(emailValue || '').trim().toLowerCase();
+      if (!email || email === ADMIN_EMAIL.toLowerCase()) return;
+      const item = (state.blockedEmails || []).find(row => String(row.email || row.id || '').toLowerCase() === email);
+      if (!item) return;
+      if (!window.confirm('Restore app access for ' + email + '? This removes the email block and its linked account lock.')) return;
+      try {
+        await deleteDoc(doc(db,'artifacts',appId,'public','data','blocked_emails',email));
+        const uid = String(item.uid || '');
+        if (uid) await deleteDoc(doc(db,'artifacts',appId,'public','data','blocked_users',uid));
+        showToast('Email access restored','✅');
+        renderAdminAccess();
+      } catch (err) {
+        console.error('Unblock email error:',err);
+        showToast('Could not restore this email','⚠️');
+      }
+    };
+
+    window.unblockTeamMember = async (uidValue) => {
+      if (!isAdminUser() || !db) return;
+      const uid = String(uidValue || '').trim();
+      if (!uid || uid === state.user?.uid) return;
+      const item = (state.blockedUsers || []).find(row => String(row.uid || row.id || '') === uid);
+      if (!item) return;
+      if (!window.confirm('Restore app access for this account?')) return;
+      try {
+        await deleteDoc(doc(db,'artifacts',appId,'public','data','blocked_users',uid));
+        const email = String(item.email || '').trim().toLowerCase();
+        if (email) await deleteDoc(doc(db,'artifacts',appId,'public','data','blocked_emails',email));
+        showToast('Account access restored','✅');
+        renderAdminAccess();
+      } catch (err) {
+        console.error('Restore account error:',err);
+        showToast('Could not restore this account','⚠️');
+      }
+    };
 
     function renderAdminMembers() {
       renderAdminOverview();
