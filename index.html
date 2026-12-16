@@ -3161,6 +3161,14 @@
 
       // SM Audio is a shortcut to the full TV audio collection, not a
       // one-tap completion. Members choose the audio they want to play there.
+      // Dr Berg opens the TV library's dedicated Dr Berg video collection.
+      if (taskId === 'drberg') {
+        document.getElementById('modal-task-options')?.classList.add('hidden');
+        window.setTVCollection('drberg');
+        window.switchTab('tv');
+        return;
+      }
+
       if (taskId === 'sm_audio_1') {
         document.getElementById('modal-task-options')?.classList.add('hidden');
         state.tvCollectionFilter = 'audio';
@@ -4032,9 +4040,20 @@
       renderMyProgressCalendar();
     }
 
+    function getOrderedMissionTasks() {
+      const ordered = [...(state.tasks || [])];
+      const drBergIndex = ordered.findIndex(task => task.id === 'drberg');
+      if (drBergIndex < 0) return ordered;
+      const [drBergTask] = ordered.splice(drBergIndex,1);
+      const smAudioIndex = ordered.findIndex(task => task.id === 'sm_audio_1');
+      if (smAudioIndex >= 0) ordered.splice(smAudioIndex,0,drBergTask);
+      else ordered.push(drBergTask);
+      return ordered;
+    }
+
     function renderMissionGrid() {
       const grid = document.getElementById('mission-grid');
-      grid.innerHTML = state.tasks.map(task => {
+      grid.innerHTML = getOrderedMissionTasks().map(task => {
         const quantityProgress = getQuantityMissionProgress(task.id);
         const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[task.id];
         const hasLinks = getTaskOptions(task).some(option => option.url);
@@ -4064,7 +4083,7 @@
 
     function renderTasksList() {
       const el = document.getElementById('tasks-list');
-      el.innerHTML = state.tasks.map(t => {
+      el.innerHTML = getOrderedMissionTasks().map(t => {
         const quantityProgress = getQuantityMissionProgress(t.id);
         const done = quantityProgress ? quantityProgress.complete : !!state.profile.completedTasks[t.id];
         const countLabel = quantityProgress ? quantityProgress.count + '/' + quantityProgress.target : t.countLabel || '';
@@ -5198,7 +5217,7 @@
       const items = getTVItems().filter(item => item.url);
       if (state.tvCollectionFilter === 'audio') return items.filter(item => getTVCollectionKey(item) === 'audio');
       if (state.tvCollectionFilter === 'video') return items.filter(item => getTVCollectionKey(item) === 'video');
-      if (state.tvCollectionFilter === 'drberg') return items.filter(item => getTVCollectionKey(item) === 'drberg');
+      if (state.tvCollectionFilter === 'drberg') return items.filter(item => getTVCollectionKey(item) === 'drberg' && (item.type === 'video' || !item.type));
       return items;
     }
 
@@ -5331,7 +5350,7 @@
         } else if (!state.tvSeedLoaded && !allItems.length) {
           el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center text-xs text-slate-500">Loading your learning resources…</div>';
         } else if (state.tvCollectionFilter === 'drberg') {
-          el.innerHTML = '<div class="rounded-2xl border border-emerald-100 bg-white p-5 text-center"><div class="text-3xl mb-2">🩺</div><div class="text-sm font-extrabold text-emerald-950">Dr Berg video library is ready</div><div class="mx-auto mt-1 max-w-[260px] text-[10px] leading-relaxed text-slate-500">The collection is set up. Add the Doctor Berg video links in Admin → TV Library and tag each one with a topic such as Thyroid.</div></div>';
+          el.innerHTML = '<div class="rounded-2xl border border-emerald-100 bg-white p-5 text-center"><div class="text-3xl mb-2">🩺</div><div class="text-sm font-extrabold text-emerald-950">No Dr Berg videos yet</div><div class="mx-auto mt-1 max-w-[280px] text-[10px] leading-relaxed text-slate-500">Add video links in Admin → TV Library. Set Collection to Dr Berg, Type to Video, and add a topic such as Thyroid.</div></div>';
         } else {
           el.innerHTML = '<div class="rounded-2xl bg-white border border-emerald-100 p-5 text-center"><div class="text-3xl mb-2">📺</div><div class="text-sm font-extrabold text-emerald-950">No match found</div><div class="text-[10px] text-slate-500 mt-1">Try another category or search word.</div></div>';
         }
