@@ -2207,7 +2207,6 @@
       profile.messagesCountedCycleId = '';
       profile.consistencyDays = [];
       profile.contactsCountedCycleId = '';
-      profile.messagesCountedCycleId = '';
       return true;
     }
 
@@ -3958,11 +3957,13 @@
       const today = getTodayKey();
       if (state.profile?.todayDate === today) {
         const ids = Object.keys(state.profile.completedTasks || {}).filter(id => state.profile.completedTasks[id]);
-        map.set(today,{uid:uid,date:today,name:state.profile.name,avatar:state.profile.avatar,completedTasks:{...(state.profile.completedTasks||{})},dailyMissionCounts:{...(state.profile.dailyMissionCounts||{})},completedTaskIds:ids,completedCount:ids.length,totalTasks:state.tasks.length,todayXP:Number(state.profile.todayXP||0),totalXP:Number(state.profile.totalXP||0),streak:Number(state.profile.streak||0),dailyNote:state.profile.dailyNote||'',newContacts:Number(state.profile.newContacts||0),dtmCount:Number(state.profile.dtmCount||0),consistencyDays:Array.isArray(state.profile.consistencyDays)?state.profile.consistencyDays.slice(-365):[]});
+        map.set(today,{uid:uid,date:today,name:state.profile.name,avatar:state.profile.avatar,completedTasks:{...(state.profile.completedTasks||{})},dailyMissionCounts:{...(state.profile.dailyMissionCounts||{})},completedTaskIds:ids,completedCount:ids.length,totalTasks:state.tasks.length,todayXP:Number(state.profile.todayXP||0),totalXP:Number(state.profile.totalXP||0),streak:Number(state.profile.streak||0),dailyNote:state.profile.dailyNote||'',newContacts:Number(state.profile.newContacts||0),dailyMessages:Number(state.profile.dailyMissionCounts?.message||0),consistencyDays:Array.isArray(state.profile.consistencyDays)?state.profile.consistencyDays.slice(-365):[]});
       }
       return map;
     }
     function getProgressRecordActivity(record) {
+       return !!record && (Number(record.completedCount||0)>0 || Number(record.todayXP||0)>0 || Number(record.newContacts||0)>0 || Number(record.dailyMessages||record.dailyMissionCounts?.message||0)>0 || !!String(record.dailyNote||'').trim());
+     }
       return !!record && (Number(record.completedCount||0)>0 || Number(record.todayXP||0)>0 || Number(record.newContacts||0)>0 || Number(record.dtmCount||0)>0 || !!String(record.dailyNote||'').trim());
     }
     window.openMyProgressCalendar = () => {
@@ -4008,7 +4009,7 @@
       const doneIds=Array.isArray(record.completedTaskIds)?record.completedTaskIds:Object.keys(record.completedTasks||{}).filter(id=>record.completedTasks[id]);
       const taskRows=doneIds.map(id=>{const task=state.tasks.find(item=>item.id===id), label=task?((task.emoji||'')+' '+task.title):id;return '<div class="progress-task-chip"><span class="text-emerald-600">✓</span><span class="flex-1">'+escapeHtml(label)+'</span></div>';}).join('')||'<div class="text-[9px] text-slate-500">No completed mission recorded.</div>';
       detail.innerHTML='<div class="flex items-start justify-between gap-2"><div><div class="text-[9px] font-black tracking-[.12em] text-emerald-700">DAILY PROGRESS</div><div class="mt-1 text-sm font-black text-emerald-950">'+dateLabel+'</div></div><div class="rounded-lg bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-900">'+Number(record.todayXP||0)+' XP</div></div>' +
-        '<div class="grid grid-cols-3 gap-1.5 mt-2"><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.completedCount||doneIds.length)+'</div><div class="progress-summary-label">MISSIONS</div></div><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.newContacts||0)+'</div><div class="progress-summary-label">CONTACTS</div></div><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.streak||0)+'</div><div class="progress-summary-label">STREAK</div></div></div>' +
+        '<div class="grid grid-cols-4 gap-1.5 mt-2"><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.completedCount||doneIds.length)+'</div><div class="progress-summary-label">MISSIONS</div></div><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.newContacts||0)+'</div><div class="progress-summary-label">CONTACTS</div></div><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.dailyMessages||record.dailyMissionCounts?.message||0)+'</div><div class="progress-summary-label">MESSAGES</div></div><div class="progress-summary-card"><div class="progress-summary-value">'+Number(record.streak||0)+'</div><div class="progress-summary-label">STREAK</div></div></div>' +
         '<div class="mt-3 text-[9px] font-black text-emerald-900">MISSIONS COMPLETED</div><div class="mt-1 grid grid-cols-2 gap-1.5">'+taskRows+'</div>' +
         (record.dailyNote?'<div class="mt-3 rounded-lg border border-amber-100 bg-white p-2.5"><div class="text-[9px] font-black text-amber-800">📝 YOUR NOTE</div><div class="mt-1 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">'+escapeHtml(record.dailyNote)+'</div></div>':'');
     }
