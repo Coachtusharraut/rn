@@ -656,7 +656,6 @@
           <button onclick="closeTaskOptions()" class="w-8 h-8 rounded-full bg-white/10 text-white">✕</button>
         </div>
         <div id="task-options-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 no-scrollbar"></div>
-        <button id="task-manual-complete" onclick="markSelectedTaskDone()" class="mt-3 w-full py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">✓ Mark mission done manually</button>
       </div>
     </div>
 
@@ -668,7 +667,7 @@
             <div id="media-title" class="text-sm font-extrabold text-white truncate">Activity</div>
             <div id="media-subtitle" class="text-[10px] text-gold-300">Watch or listen</div>
           </div>
-          <button onclick="closeActivityMedia()" class="w-8 h-8 shrink-0 rounded-full bg-white/10 text-white">✕</button>
+          <button onclick="closeActivityMedia(true)" class="w-8 h-8 shrink-0 rounded-full bg-white/10 text-white">✕</button>
         </div>
         <div id="activity-player-wrap" class="w-full rounded-xl overflow-hidden flex items-center justify-center"></div>
         <div class="flex items-center justify-between gap-2">
@@ -676,7 +675,6 @@
           <button onclick="openActivityExternal()" class="px-3 py-2 rounded-lg bg-white/10 text-white text-[10px] font-bold">↗ Open link</button>
         </div>
         <p id="media-completion-hint" class="text-[10px] text-slate-400 text-center">Finishing the video or audio marks this mission complete. You can also mark it manually.</p>
-        <button id="media-manual-complete" onclick="markCurrentActivityDone()" class="w-full py-2.5 rounded-xl gold-gradient text-navy-950 font-extrabold text-xs">✓ Mark mission done manually</button>
       </div>
     </div>
 
@@ -1396,9 +1394,6 @@
           <div class="text-[10px] text-slate-400 mt-1">${taskId.startsWith('sm_audio_') ? 'The admin will upload today’s audio in the SM Audio sheet.' : 'Your admin will add the resources for this mission.'}</div>
         </div>`;
       }
-      const manualBtn = document.getElementById('task-manual-complete');
-      manualBtn.classList.toggle('hidden', usable.length > 0);
-      manualBtn.textContent = state.profile.completedTasks[taskId] ? '↶ Undo mission' : '✓ Mark done';
       document.getElementById('modal-task-options').classList.remove('hidden');
     };
 
@@ -1434,7 +1429,7 @@
       document.getElementById('media-title').textContent = option.label || getMissionDisplayTitle(task);
       document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
       document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
-      document.getElementById('media-completion-hint').textContent = 'Finish the video or audio to mark this mission complete. You can also mark it manually.';
+      document.getElementById('media-completion-hint').textContent = 'Finish the video or audio to complete this mission.';
       document.getElementById('media-manual-complete').classList.add('hidden');
       document.getElementById('modal-media').classList.remove('hidden');
 
@@ -1456,7 +1451,7 @@
           });
         } else if (drivePreview && (option.type === 'audio' || option.type === 'link')) {
           wrap.innerHTML = `<iframe id="activity-drive-player" src="${drivePreview}" title="${escapeHtml(option.label || 'Google Drive resource')}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-          document.getElementById('media-completion-hint').textContent = 'Google Drive preview is playing inside the app. When you finish listening or reading, mark this mission done manually.';
+          document.getElementById('media-completion-hint').textContent = 'Close this preview when you finish. The mission will be marked complete.';
         } else if (option.type === 'audio' || isDirectAudio(url)) {
           wrap.innerHTML = `<div class="w-full p-4 flex flex-col items-center gap-3">
             <div class="text-5xl">🎧</div>
@@ -1468,13 +1463,13 @@
           audio.play().catch(() => {});
         } else if (getVimeoEmbed(url)) {
           wrap.innerHTML = `<iframe id="activity-vimeo-player" src="${getVimeoEmbed(url)}" title="${escapeHtml(option.label || 'Video')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
-          document.getElementById('media-completion-hint').textContent = 'Use the video player controls. If the embedded player does not report completion, mark the mission done manually.';
+          document.getElementById('media-completion-hint').textContent = 'Close this preview when finished. The mission will be marked complete.';
         } else if (isDirectVideo(url)) {
           wrap.innerHTML = `<video id="activity-video-player" controls playsinline onended="markCurrentActivityDone(true)" class="w-full h-full object-contain"><source src="${escapeHtml(url)}"></video>`;
           document.getElementById('activity-video-player').play().catch(() => {});
         } else {
           wrap.innerHTML = `<iframe id="activity-iframe-player" src="${escapeHtml(url)}" title="${escapeHtml(option.label || 'Resource')}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-          document.getElementById('media-completion-hint').textContent = 'Read or use the resource, then mark this mission complete. Some websites may block embedding; use Open link if needed.';
+          document.getElementById('media-completion-hint').textContent = 'Close this resource when finished. Some websites may block embedding; use Open link if needed.';
         }
       } catch (err) {
         console.error('Media player error:', err);
@@ -1494,32 +1489,33 @@
       else element.requestFullscreen?.();
     };
 
-    window.closeActivityMedia = () => {
+    window.closeActivityMedia = (finishedByMember = false) => {
+      const activity = currentActivity;
       try { currentYoutubePlayer?.destroy?.(); } catch (_) {}
       currentYoutubePlayer = null;
       currentActivity = null;
       document.getElementById('activity-player-wrap').innerHTML = '';
       document.getElementById('modal-media').classList.add('hidden');
+      // Reading, Drive and Vimeo embeds do not report completion to this page.
+      // Closing their in-app viewer counts as finishing the resource.
+      if (finishedByMember && activity && (
+          activity.option.type === 'link' ||
+          getGoogleDrivePreview(activity.option.url) ||
+          getVimeoEmbed(activity.option.url)
+      ) && !state.profile.completedTasks[activity.taskId]) {
+        window.toggleTask(activity.taskId);
+        showToast('Mission completed', '✅');
+      }
     };
 
-    window.markCurrentActivityDone = (automatic = false) => {
+    window.markCurrentActivityDone = () => {
       if (!currentActivity) return;
       const taskId = currentActivity.taskId;
-      const wasDone = !!state.profile.completedTasks[taskId];
-      if (automatic) {
-        if (!wasDone) window.toggleTask(taskId);
-        if (!wasDone) showToast('Completed! XP added', '🎉');
-      } else {
+      if (!state.profile.completedTasks[taskId]) {
         window.toggleTask(taskId);
+        showToast('Completed! XP added', '🎉');
       }
-      window.closeActivityMedia();
-      window.closeTaskOptions();
-    };
-
-    window.markSelectedTaskDone = () => {
-      if (!selectedTaskId) return;
-      const taskId = selectedTaskId;
-      window.toggleTask(taskId);
+      window.closeActivityMedia(false);
       window.closeTaskOptions();
     };
 
