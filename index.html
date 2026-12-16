@@ -1074,11 +1074,11 @@
               </label>
             </div>
             <div class="rounded-xl bg-white/80 p-2 flex items-center justify-between">
-              <span class="text-[11px] font-semibold text-emerald-900">Challenge days with missions done</span>
+              <span class="text-[11px] font-semibold text-emerald-900">Days with all missions done</span>
               <strong id="level-days-progress" class="text-sm text-emerald-800">0 / 15</strong>
             </div>
             <button onclick="saveLevelProgress()" class="w-full rounded-xl py-2.5 bg-gradient-to-r from-lime-300 to-amber-300 text-emerald-950 text-xs font-extrabold">Save my progress</button>
-            <p class="text-[9px] text-emerald-700">Contacts and DTMs are self-reported. Mission days update automatically when you complete a mission.</p>
+            <p class="text-[9px] text-emerald-700">Contacts and DTMs are self-reported. Full mission days update automatically when you complete a mission.</p>
             <div id="level-save-status" class="text-[10px] text-emerald-800 text-center"></div>
           </div>
         </div>
@@ -2262,20 +2262,21 @@
       const wasDone = !!state.profile.completedTasks[taskId];
       if (wasDone) {
         delete state.profile.completedTasks[taskId];
-        if (!Object.values(state.profile.completedTasks).some(Boolean)) {
-          state.profile.missionDays = (state.profile.missionDays || []).filter(day => day !== today);
-        }
         state.profile.todayXP = Math.max(0, state.profile.todayXP - Number(task.xp));
         state.profile.totalXP = Math.max(0, state.profile.totalXP - Number(task.xp));
       } else {
         state.profile.completedTasks[taskId] = true;
-        state.profile.missionDays = Array.isArray(state.profile.missionDays) ? state.profile.missionDays : [];
-        if (!state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
         state.profile.todayXP += Number(task.xp);
         state.profile.totalXP += Number(task.xp);
         if (ev) spawnSparks(ev.clientX || window.innerWidth / 2, ev.clientY || 300);
         showToast(`+${task.xp} XP • ${task.title} Done!`, '🦅');
       }
+
+      // A challenge day counts only when every daily mission is complete.
+      state.profile.missionDays = Array.isArray(state.profile.missionDays) ? state.profile.missionDays : [];
+      const fullDayDone = state.tasks.length > 0 && state.tasks.every(item => !!state.profile.completedTasks[item.id]);
+      if (fullDayDone && !state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
+      if (!fullDayDone) state.profile.missionDays = state.profile.missionDays.filter(day => day !== today);
 
       renderAll();
       await syncUserProfile();
