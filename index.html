@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RN Champs</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -1512,7 +1512,9 @@
     // ---------- Admin Identity ----------
     const ADMIN_EMAIL = 'tusharraut2001@gmail.com';
     function isAdminUser() {
-      return !!state.user && String(state.user.email || '').trim().toLowerCase() === ADMIN_EMAIL;
+      return !!state.user
+        && String(state.user.email || '').trim().toLowerCase() === ADMIN_EMAIL
+        && state.user.emailVerified === true;
     }
     function refreshAdminControls() {
       const admin = isAdminUser();
@@ -1538,7 +1540,7 @@
         avatar: PRESET_AVATARS[0],
         todayXP: 0,
         totalXP: 0,
-        streak: 1,
+        streak: 0,
         todayDate: getTodayKey(),
         completedTasks: {},
         dailyNote: '',
@@ -1588,6 +1590,27 @@
     function getTodayShort() {
       const d = new Date();
       return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    }
+
+    // A streak counts consecutive days on which every daily mission was completed.
+    // An unfinished current day preserves yesterday's streak until the day ends.
+    function getCurrentStreak(missionDays = [], todayKey = getTodayKey()) {
+      const completed = new Set(
+        (Array.isArray(missionDays) ? missionDays : [])
+          .filter(day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day))
+      );
+      const [year, month, date] = todayKey.split('-').map(Number);
+      const cursor = new Date(year, month - 1, date);
+      if (!completed.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
+
+      let streak = 0;
+      while (streak < 365) {
+        const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+        if (!completed.has(key)) break;
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      return streak;
     }
 
     function getLevelInfo(xp) {
@@ -2531,6 +2554,7 @@
       const fullDayDone = state.tasks.length > 0 && state.tasks.every(item => !!state.profile.completedTasks[item.id]);
       if (fullDayDone && !state.profile.missionDays.includes(today)) state.profile.missionDays.push(today);
       if (!fullDayDone) state.profile.missionDays = state.profile.missionDays.filter(day => day !== today);
+      state.profile.streak = getCurrentStreak(state.profile.missionDays, today);
 
       renderAll();
       await syncUserProfile();
@@ -2749,12 +2773,12 @@
 
       // 3-Stat Strip
       document.getElementById('stat-tasks').textContent = `${doneCount}/${totalCount}`;
-      document.getElementById('stat-streak').textContent = `${p.streak || 1} Day${Number(p.streak || 1) === 1 ? '' : 's'}`;
+      document.getElementById('stat-streak').textContent = `${Number(p.streak || 0)} Day${Number(p.streak || 0) === 1 ? '' : 's'}`;
       document.getElementById('stat-xp').textContent = `${p.totalXP} XP`;
 
       // Profile Badges
       document.getElementById('profile-level-badge').textContent = `${lvl.current.code} ${lvl.current.name}`;
-      document.getElementById('profile-streak-badge').textContent = `${p.streak || 1} Day${Number(p.streak || 1) === 1 ? '' : 's'} 🔥`;
+      document.getElementById('profile-streak-badge').textContent = `${Number(p.streak || 0)} Day${Number(p.streak || 0) === 1 ? '' : 's'} 🔥`;
       document.getElementById('profile-xp-badge').textContent = `${p.totalXP} XP`;
 
       renderMissionGrid();
@@ -3303,7 +3327,7 @@
 
     function normalizeSheetDate(value) {
       const raw = String(value || '').trim();
-      if (!raw) return getTodayKey();
+      if (!raw) return '';
       let match = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
       if (match) return `${match[1]}-${match[2].padStart(2,'0')}-${match[3].padStart(2,'0')}`;
       match = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
@@ -3829,18 +3853,22 @@
         if (!user) {
           state.user = null;
           refreshAdminControls();
-          if (state.unsubPrivateMeta) state.unsubPrivateMeta();
-          if (state.unsubBlock) state.unsubBlock();
-          if (state.unsubAudioSchedule) state.unsubAudioSchedule();
-      if (state.unsubChallenge) state.unsubChallenge();
-          if (state.unsubDailyProgress) state.unsubDailyProgress();
-          state.unsubPrivateMeta = null;
-          state.unsubBlock = null;
-          state.unsubAudioSchedule = null;
-      state.unsubChallenge = null;
-          state.unsubDailyProgress = null;
+          [
+            'unsubUsers',
+            'unsubTasks',
+            'unsubPrivateMeta',
+            'unsubBlock',
+            'unsubAudioSchedule',
+            'unsubChallenge',
+            'unsubTvLibrary',
+            'unsubDailyProgress'
+          ].forEach(key => {
+            if (typeof state[key] === 'function') state[key]();
+            state[key] = null;
+          });
           state.dailyProgress = [];
           state.teamPrivateMeta = [];
+          state.teamUsers = [];
           showScreen('auth');
           return;
         }
@@ -3889,7 +3917,7 @@
               avatar: data.avatar || PRESET_AVATARS[0],
               todayXP: data.todayDate === today ? (data.todayXP || 0) : 0,
               totalXP: data.totalXP || 0,
-              streak: data.streak || 1,
+              streak: getCurrentStreak(Array.isArray(data.missionDays) ? data.missionDays : [], today),
               todayDate: today,
               completedTasks: data.todayDate === today ? (data.completedTasks || {}) : {},
               dailyNote: data.dailyNote || '',
