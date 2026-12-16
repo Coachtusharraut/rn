@@ -3247,10 +3247,16 @@
       // The contact count also contributes to the 15-day challenge's contacts total.
       if (taskId === 'contacts') {
         const cycleId = getConsistencyCycleId();
-        const alreadyCountedThisCycle = state.profile.contactsCountedCycleId === cycleId;
-        const contactDelta = alreadyCountedThisCycle ? count - previousCount : count;
-        state.profile.newContacts = Math.max(0, Number(state.profile.newContacts || 0) + contactDelta);
-        state.profile.contactsCountedCycleId = cycleId;
+        const startDate = String(state.challengeTheme?.startDate || DEFAULT_CHALLENGE_THEME.startDate);
+        const endDate = String(state.challengeTheme?.endDate || DEFAULT_CHALLENGE_THEME.endDate);
+        const today = getTodayKey();
+        // Only contacts added during the active challenge count toward its badge.
+        if (today >= startDate && today <= endDate) {
+          const alreadyCountedThisCycle = state.profile.contactsCountedCycleId === cycleId;
+          const contactDelta = alreadyCountedThisCycle ? count - previousCount : count;
+          state.profile.newContacts = Math.max(0, Number(state.profile.newContacts || 0) + contactDelta);
+          state.profile.contactsCountedCycleId = cycleId;
+        }
       }
 
       state.profile.completedTasks = state.profile.completedTasks || {};
@@ -3262,8 +3268,13 @@
       renderAll();
       closeQuantityMissionModal();
       const saved = await syncUserProfile();
+      const xpToast = xpDelta > 0
+        ? '+' + xpDelta + ' XP added'
+        : xpDelta < 0
+          ? Math.abs(xpDelta) + ' XP adjusted'
+          : 'No XP change';
       if (!saved) showToast('Count saved on this device. Cloud sync will retry.', '☁️');
-      else showToast('Progress saved · +' + nextXP + ' XP for today', '✅');
+      else showToast('Progress saved · ' + xpToast, '✅');
 
       const newBadge = getChampionLevel().achieved;
       if (newBadge > previousBadge) showToast(CHAMPION_LEVELS[newBadge].name + ' unlocked!', '🏆');
