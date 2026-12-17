@@ -1111,6 +1111,20 @@ async function getQuizAIModel() {
   return quizAIModelPromise;
 }
 
+async function generateQuizContentWithRetry(model, contents, taskLabel) {
+  const waits = [2500, 6000];
+  for (let attempt = 0; ; attempt++) {
+    try { return await model.generateContent(contents); }
+    catch (err) {
+      const detail = String(err?.message || err || "");
+      const code = String(err?.code || "");
+      const overloaded = /429|RESOURCE_EXHAUSTED|overloaded|rate.?limit|503|UNAVAILABLE/i.test(code + " " + detail);
+      if (!overloaded) throw err;
+      if (attempt >= waits.length) throw new Error("Gemini is temporarily overloaded while " + (taskLabel || "processing this video") + ". Nothing was lost. Please wait 30–60 seconds, then tap the same button again. (Temporary API capacity limit: 429)");
+      await new Promise(function (resolve) { setTimeout(resolve, waits[attempt]); });
+    }
+  }
+}
 function normalizeQuizYouTubeUrl(raw) {
   const value = String(raw || "").trim();
   if (!value) return "";
@@ -1212,7 +1226,7 @@ window.runAdminQuizSetupCheck = async function () {
       label: "Firestore access",
       status: "pass",
       detail: "Can read the selected video's summary and its question queue (" + draftsSnap.size + " draft question(s)). " +
-        (summarySnap.exists() ? "A saved video summary already exists." : "No summary is saved yet; generating it is the next step.") +
+        (summarySnap.exists() ? "A saved video summary already exists." : "No summary is saved yet; summary creation is optional.") +
         " No database records were changed."
     };
     renderQuizSetupChecks(rows, "Checking Gemini connection…");
@@ -1221,8 +1235,7 @@ window.runAdminQuizSetupCheck = async function () {
     const appCheckSdk = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-app-check.js");
     const token = await appCheckSdk.getToken(quizAIAppCheck, false);
     if (!token || !token.token) throw new Error("App Check returned no token during the fresh-token test.");
-    const ping = await model.generateContent(
-      'Return valid JSON only with exactly these values: {"status":"ok","check":"rn_quiz_preflight"}. Do not add any other fields.'
+    const ping = await generateQuizContentWithRetry(model,       'Return valid JSON only with exactly these values: {"status":"ok","check":"rn_quiz_preflight"}. Do not add any other fields.'
     );
     const pingData = parseAIJsonObject(ping.response.text());
     if (pingData.status !== "ok" || pingData.check !== "rn_quiz_preflight") {
@@ -1322,7 +1335,7 @@ window.createAdminQuizSummary = async function () {
       "Return valid JSON only in this exact shape: { \"summary\": string }. Use short headings and bullet points where appropriate. If the video is inaccessible or unclear, return { \"error\": \"brief reason\" }. Do not include markdown fences or text outside JSON.",
       "Video title: " + String(item?.title || resourceId).slice(0,200)
     ].join("\n\n");
-    const response = await model.generateContent([{ fileData: { mimeType: "video/mp4", fileUri: videoUrl } }, summaryPrompt]);
+    const response = await generateQuizContentWithRetry(model, [{ fileData: { mimeType: "video/mp4", fileUri: videoUrl } }, summaryPrompt], "creating the video summary");
     const data = parseAIJsonObject(response.response.text());
     const summary = String(data.summary || "").trim();
     if (!summary) throw new Error(String(data.error || "Gemini did not return a usable summary. Try again."));
@@ -1421,7 +1434,7 @@ window.generateAdminQuizQuestion = async function () {
 
     setQuizGenerationProgress("Step 3 of 4 · Gemini is analysing the video and drafting one question…", "analyze", true);
     await new Promise(function (resolve) { requestAnimationFrame(resolve); });
-    const response = await model.generateContent([{ fileData: { mimeType: "video/mp4", fileUri: videoUrl } }, prompt]);
+    const response = await generateQuizContentWithRetry(model, [{ fileData: { mimeType: "video/mp4", fileUri: videoUrl } }, prompt], "generating a quiz question");
     const question = parseAIQuestion(JSON.stringify(parseAIJsonObject(response.response.text())));
     const questionKey = question.question.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
     if (matching.some(function (d) {
@@ -1515,7 +1528,7 @@ async function renderAdminQuizWorkspace(resourceId) {
 
     const summaryHtml = selectedQuizSummary
       ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><div class="text-[10px] font-black text-sky-950">📘 Video summary</div><span class="rounded-full bg-white px-2 py-1 text-[8px] font-bold text-sky-800">Saved</span></div><div class="mt-2 flex flex-wrap items-center gap-2"><button type="button" id="hub-quiz-save-summary-button" onclick="saveAdminQuizSummaryToNotes()" class="rounded-lg border border-sky-300 bg-white px-3 py-2 text-[9px] font-extrabold text-sky-900">Save summary to my notes</button><span id="hub-quiz-summary-note-status" aria-live="polite" class="text-[9px] text-sky-800">Optional · adds to your existing private RN TV notes.</span></div><div class="mt-2 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">' + safe(selectedQuizSummary) + '</div></div>'
-      : '<div class="rounded-xl border border-dashed border-sky-200 bg-white p-3 text-[10px] text-slate-600">First step: generate and review the video summary. Gemini will analyse the selected video once and save the summary here.</div>';
+      : '<div class="rounded-xl border border-dashed border-sky-200 bg-white p-3 text-[10px] text-slate-600">No video summary yet. That’s optional — you can generate questions directly from the selected video, or create a summary separately.</div>';
 
     const approvedHtml = '<div class="rounded-lg border border-emerald-100 bg-white p-2"><div class="text-[10px] font-black text-emerald-900">Approved / published questions · ' + approvedCount + '</div>' +
       (approved.map(function (d,i) {
