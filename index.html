@@ -2377,6 +2377,9 @@
       progressCalendarSelectedDate: getTodayKey()
     };
 
+    const RN_CHALLENGE_START_DATE = '2026-12-17';
+    const RN_PRE_CHALLENGE_DATE_TO_REMOVE = '2026-12-16';
+    let adminLaunchCleanupState = { uid:'', teamLoaded:false, progressLoaded:false, running:false, completed:false };
     let communityModule = null;
     function communityContext() {
       return { db: db, storage: storage, state: state, appId: appId, firebaseConfig: firebaseConfig,
@@ -3068,6 +3071,9 @@
 
     function attachFirestoreListeners() {
       if (!db || !state.user) return;
+      adminLaunchCleanupState = isAdminUser()
+        ? { uid:state.user.uid, teamLoaded:false, progressLoaded:false, running:false, completed:false }
+        : { uid:'', teamLoaded:false, progressLoaded:false, running:false, completed:false };
 
       // 1. Live Team Leaderboard Listener
       const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'eagle_users');
@@ -3075,6 +3081,27 @@
         const list = [];
         snap.forEach(d => list.push(d.data()));
         state.teamUsers = list;
+        if (isAdminUser() && adminLaunchCleanupState.uid === state.user?.uid) {
+          adminLaunchCleanupState.teamLoaded = true;
+          maybeRunAdminLaunchCleanup();
+        }
+        const ownProfile = list.find(member => member.uid === state.user?.uid);
+        if (ownProfile) {
+          state.profile.missionDays = Array.isArray(ownProfile.missionDays) ? ownProfile.missionDays : [];
+          state.profile.consistencyDays = Array.isArray(ownProfile.consistencyDays) ? ownProfile.consistencyDays : [];
+          state.profile.streak = Number(ownProfile.streak || getCurrentStreak(state.profile.missionDays, getTodayKey()));
+          state.profile.weeklyXPByDate = ownProfile.weeklyXPByDate || {};
+          state.profile.totalXP = Number(ownProfile.totalXP || 0);
+          state.profile.tvWatchProgress = ownProfile.tvWatchProgress || {};
+          if (ownProfile.todayDate === RN_PRE_CHALLENGE_DATE_TO_REMOVE) {
+            state.profile.todayXP = 0;
+            state.profile.completedTasks = {};
+            state.profile.dailyMissionCounts = {};
+            state.profile.dailyNote = '';
+            state.profile.todayDate = getTodayKey();
+          }
+          saveLocalProfileCache();
+        }
         renderLeaderboard();
         updateHomeRank();
         if (isAdminUser()) renderAdminMembers();
@@ -3106,6 +3133,10 @@
         state.unsubDailyProgress = onSnapshot(progressCol, (snap) => {
           state.dailyProgress = [];
           snap.forEach(d => state.dailyProgress.push(d.data()));
+          if (adminLaunchCleanupState.uid === state.user?.uid) {
+            adminLaunchCleanupState.progressLoaded = true;
+            maybeRunAdminLaunchCleanup();
+          }
           renderAdminOverview();
           renderMyProgressCalendar();
         }, (err) => console.error('Admin daily progress listener error:', err));
@@ -4484,7 +4515,7 @@
 
     function getMyProgressRecords() {
       const uid = state.user?.uid;
-      const records = (state.dailyProgress || []).filter(row => row && row.uid === uid);
+      const records = (state.dailyProgress || []).filter(row => row && row.uid === uid && row.date !== RN_PRE_CHALLENGE_DATE_TO_REMOVE);
       const map = new Map(records.map(row => [row.date,row]));
       const today = getTodayKey();
       if (state.profile?.todayDate === today) {
@@ -5006,6 +5037,7 @@
         const date = new Date(); date.setDate(date.getDate() - 14);
         start = dateToKey(date); end = today;
       }
+      if (start < RN_CHALLENGE_START_DATE) start = RN_CHALLENGE_START_DATE;
       return { start, end };
     }
 
@@ -5056,7 +5088,7 @@
       } finally { if (button) button.disabled = false; }
     };
 
-    window.clearTeamProgressForDate = async (dateKey) => {
+    window.clearTeamProgressForDate = async (dateKey, options = {}) => {
       if (!isAdminUser() || !db || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return;
       const date = String(dateKey);
       const datedRows = (state.dailyProgress || []).filter(row => row && row.date === date && row.uid);
@@ -5089,8 +5121,8 @@
         (Array.isArray(member.clearedProgressDates) && member.clearedProgressDates.includes(date))
       ) && datedRows.length === 0 && cleanSnapshotRows.length === 0;
       if (alreadyDone || (!profiles.length && !datedRows.length && !cleanSnapshotRows.length)) {
-        showToast(formatAdminDate(date) + ' is already clear', '✅');
-        return;
+        if (!options.silent) showToast(formatAdminDate(date) + ' is already clear', '✅');
+        return true;
       }
       const dayXpPreview = profiles.reduce((sum,member) => {
         if ((member.clearedProgressDates || []).includes(date)) return sum;
@@ -5098,7 +5130,7 @@
         const value = row ? row.todayXP : member.weeklyXPByDate?.[date];
         return sum + Math.max(0, Number(value || 0));
       },0);
-      const ok = window.confirm(
+      const ok = options.silent || window.confirm(
         'Remove ' + formatAdminDate(date) + ' for everyone?\n\n' +
         '• Delete ' + datedRows.length + ' daily progress record(s)\n' +
         '• Remove this date from streak histories and recalculate streaks\n' +
@@ -5106,7 +5138,7 @@
         '• Remove this date from other saved daily snapshots and video-watch sessions\n\n' +
         'Other days and challenge contact/message totals will stay unchanged. This cannot be undone.'
       );
-      if (!ok) return;
+      if (!ok) return false;
       const button = document.getElementById('admin-clear-dec16');
       if (button) button.disabled = true;
       try {
@@ -5121,8 +5153,9 @@
           const consistencyDays = (Array.isArray(member.consistencyDays) ? member.consistencyDays : []).filter(day => day !== date);
           const weeklyXPByDate = { ...(member.weeklyXPByDate || {}) };
           const row = datedRows.find(item => item.uid === uid);
-          const dayXP = Math.max(0, Number(row ? row.todayXP : weeklyXPByDate[date] || 0));
+          const dayXP = Math.max(0, Number((row && row.todayXP) || weeklyXPByDate[date] || 0));
           delete weeklyXPByDate[date];
+          const hadDatedProfileActivity = member.todayDate === date;
           const totalXP = Math.max(0, Number(member.totalXP || 0) - dayXP);
           const tvWatchProgress = { ...(member.tvWatchProgress || {}) };
           Object.keys(tvWatchProgress).forEach(resourceId => {
@@ -5154,6 +5187,10 @@
             streak: getCurrentStreak(missionDays, getTodayKey()),
             weeklyXPByDate,
             totalXP,
+            todayXP: hadDatedProfileActivity ? 0 : Number(member.todayXP || 0),
+            completedTasks: hadDatedProfileActivity ? {} : (member.completedTasks || {}),
+            dailyMissionCounts: hadDatedProfileActivity ? {} : (member.dailyMissionCounts || {}),
+            dailyNote: hadDatedProfileActivity ? '' : (member.dailyNote || ''),
             tvWatchProgress,
             clearedProgressDates: [...clearedDates, date].slice(-60)
           };
@@ -5163,6 +5200,7 @@
             streak: nextProfile.streak,
             weeklyXPByDate: nextProfile.weeklyXPByDate,
             totalXP: nextProfile.totalXP,
+            ...(hadDatedProfileActivity ? { todayXP:0, completedTasks:{}, dailyMissionCounts:{}, dailyNote:'' } : {}),
             tvWatchProgress: nextProfile.tvWatchProgress,
             clearedProgressDates: nextProfile.clearedProgressDates
           }, { merge: true });
@@ -5174,6 +5212,13 @@
             state.profile.streak = getCurrentStreak(missionDays, getTodayKey());
             state.profile.weeklyXPByDate = weeklyXPByDate;
             state.profile.totalXP = totalXP;
+            if (hadDatedProfileActivity) {
+              state.profile.todayXP = 0;
+              state.profile.completedTasks = {};
+              state.profile.dailyMissionCounts = {};
+              state.profile.dailyNote = '';
+              state.profile.todayDate = getTodayKey();
+            }
             state.profile.tvWatchProgress = tvWatchProgress;
             saveLocalProfileCache();
           }
@@ -5194,14 +5239,38 @@
         renderAdminOverview();
         renderLeaderboard();
         updateHomeRank();
-        showToast(formatAdminDate(date) + ' removed · ' + totalXpRemoved + ' XP adjusted', '🧹');
+        if (!options.silent) showToast(formatAdminDate(date) + ' removed · ' + totalXpRemoved + ' XP adjusted', '🧹');
+        return true;
       } catch (err) {
         console.error('Dated team progress cleanup failed:', err);
         showToast('Cleanup could not finish. Some records may already be cleared; retry is safe.', '⚠️');
+        return false;
       } finally {
         if (button) button.disabled = false;
       }
     };
+
+    async function maybeRunAdminLaunchCleanup() {
+      const session = adminLaunchCleanupState;
+      if (!isAdminUser() || !state.user || session.uid !== state.user.uid ||
+          !session.teamLoaded || !session.progressLoaded || session.running || session.completed) return;
+      session.running = true;
+      try {
+        const done = await window.clearTeamProgressForDate(RN_PRE_CHALLENGE_DATE_TO_REMOVE, { silent:true });
+        session.completed = done === true;
+        if (session.completed) {
+          renderAdminOverview();
+          renderLeaderboard();
+          updateHomeRank();
+          showToast('Challenge history now starts from 17 Dec', '✅');
+        }
+      } catch (err) {
+        console.error('Automatic challenge launch cleanup failed:', err);
+        session.completed = false;
+      } finally {
+        session.running = false;
+      }
+    }
 
     function getAdminDoneCount(row) {
       if (!row) return 0;
@@ -5225,7 +5294,7 @@
         root.innerHTML = '<button type="button" onclick="closeAdminMemberDetail()" class="rounded-xl bg-emerald-100 px-3 py-2 text-xs font-extrabold text-emerald-900">← Team</button><div class="rounded-xl bg-white p-4 text-center text-sm text-emerald-800">Member details are no longer available.</div>';
         return;
       }
-      const allRows = (state.dailyProgress || []).filter(row => row && row.uid === uid).sort((a,b) => String(b.date).localeCompare(String(a.date)));
+      const allRows = (state.dailyProgress || []).filter(row => row && row.uid === uid && row.date !== RN_PRE_CHALLENGE_DATE_TO_REMOVE).sort((a,b) => String(b.date).localeCompare(String(a.date)));
       const today = getTodayKey();
       const yDate = new Date(); yDate.setDate(yDate.getDate() - 1);
       const yesterday = dateToKey(yDate);
@@ -5306,7 +5375,7 @@
         button.className = 'admin-range-btn rounded-xl px-2 py-2 text-[10px] ' + (active ? 'bg-emerald-100 font-extrabold text-emerald-950 border border-emerald-200' : 'bg-white font-bold text-emerald-800 border border-emerald-100');
       });
       const range = getAdminProgressWindow(mode);
-      const rows = (state.dailyProgress || []).filter(row => row && row.date >= range.start && row.date <= range.end);
+      const rows = (state.dailyProgress || []).filter(row => row && row.date !== RN_PRE_CHALLENGE_DATE_TO_REMOVE && row.date >= range.start && row.date <= range.end);
       const today = getTodayKey();
       const members = (state.teamUsers || []).slice();
       const activeRows = rows.filter(getAdminRowActivity);
@@ -5327,7 +5396,11 @@
       let chartStart, chartEnd;
       if (mode === 'today') { chartStart = today; chartEnd = today; }
       else if (mode === 'challenge') { chartStart = range.start; chartEnd = range.end; }
-      else { const date = new Date(); date.setDate(date.getDate() - 14); chartStart = dateToKey(date); chartEnd = today; }
+      else {
+        const date = new Date(); date.setDate(date.getDate() - 14);
+        chartStart = dateToKey(date) < RN_CHALLENGE_START_DATE ? RN_CHALLENGE_START_DATE : dateToKey(date);
+        chartEnd = today;
+      }
       const startParts = chartStart.split('-').map(Number);
       const endParts = chartEnd.split('-').map(Number);
       const dateCursor = new Date(startParts[0], startParts[1]-1, startParts[2]);
@@ -5354,7 +5427,7 @@
       if (memberCount) memberCount.textContent = members.length;
       const memberRows = members.map(member => {
         const ownRows = rows.filter(row => row.uid === member.uid).sort((a,b) => String(a.date).localeCompare(String(b.date)));
-        const allOwnRows = (state.dailyProgress || []).filter(row => row.uid === member.uid);
+        const allOwnRows = (state.dailyProgress || []).filter(row => row.uid === member.uid && row.date !== RN_PRE_CHALLENGE_DATE_TO_REMOVE);
         const taskDone = ownRows.reduce((sum,row) => sum + getAdminDoneCount(row),0);
         const activeDays = ownRows.filter(getAdminRowActivity).length;
         const todayRow = allOwnRows.find(row => row.date === today);
