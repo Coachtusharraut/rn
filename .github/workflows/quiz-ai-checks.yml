@@ -1,0 +1,35 @@
+name: AI Quiz Regression Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "community.js"
+      - "index.html"
+      - ".github/scripts/check-quiz-ai.mjs"
+      - ".github/workflows/quiz-ai-checks.yml"
+  pull_request:
+    paths:
+      - "community.js"
+      - "index.html"
+      - ".github/scripts/check-quiz-ai.mjs"
+      - ".github/workflows/quiz-ai-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quiz-ai-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: node --input-type=module --check < community.js
+      - name: Check AI quiz configuration and flow
+        run: node .github/scripts/check-quiz-ai.mjs
