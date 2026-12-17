@@ -92,6 +92,7 @@ service cloud.firestore {
         && isNotBlocked(appId, userId)
         && isEmailNotBlocked(appId);
 
+      allow update: if isAdmin();
       allow create, update: if signedIn()
         && request.auth.uid == userId
         && isNotBlocked(appId, userId)
