@@ -106,7 +106,7 @@ must(
 );
 must(
   community.includes('id="hub-quiz-save-summary-button"') &&
-  index.includes("one question, two, ten, fifty or any number"),
+  index.includes("any number you approve"),
   "The admin UI must explain arbitrary question counts and offer optional summary saving."
 );
 
