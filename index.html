@@ -2381,7 +2381,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.19').then((module) => {
+    import('./community.js?v=20261217.20').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
