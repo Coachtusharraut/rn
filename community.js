@@ -133,7 +133,7 @@ function formatDate(value) {
   return n ? new Date(n).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Just now";
 }
 function hasPromotion(text) {
-  return /https?:\/\/|www\.|bit\.ly|t\.me\/|wa\.me\/|buy now|limited offer|discount code|affiliate link/i.test(String(text || ""));
+  return /https?:\/\/|www\.|bit\.ly|t\.me\/|wa\.me\/|buy now|limited offer|discount code|affiliate link|promo code|promotion|advertis|join my (team|business|program)|dm me for (details|price|joining)|message me to (join|buy)|referral link|commission/i.test(String(text || ""));
 }
 window.communityPhotoSelected = function (file) {
   selectedPhoto = file || null;
@@ -524,10 +524,28 @@ window.saveCommunityGameSettings = async function () {
     if (currentView === "games") renderCurrent();
   } catch (err) { const status = document.getElementById("hub-game-status"); if (status) status.textContent = "Could not save game settings."; }
 };
-function renderModeration() {
+async function renderModeration() {
   const root = document.getElementById("community-admin-moderation");
   if (!root || !isAdmin()) return;
-  root.innerHTML = posts.slice(0,20).map(function (p) {
-    return '<div class="flex items-center justify-between gap-2 rounded-lg bg-white p-2 border border-emerald-100"><div class="min-w-0"><div class="text-[10px] font-bold text-emerald-950 truncate">' + safe(p.name || "Member") + '</div><div class="text-[9px] text-slate-500 truncate">' + safe(p.text || "Photo post") + '</div></div><button onclick="deleteCommunityPost(\'' + p.id + '\')" class="text-[9px] font-black text-rose-600">Remove</button></div>';
-  }).join("") || '<div class="text-[10px] text-slate-500">No posts to moderate.</div>';
+  const postRows = posts.slice(0,20).map(function (p) {
+    return '<div class="flex items-center justify-between gap-2 rounded-lg bg-white p-2 border border-emerald-100"><div class="min-w-0"><div class="text-[10px] font-bold text-emerald-950 truncate">' + safe(p.name || "Member") + '</div><div class="text-[9px] text-slate-500 truncate">' + safe(p.text || "Photo post") + '</div></div><button onclick="deleteCommunityPost(\'' + p.id + '\')" class="text-[9px] font-black text-rose-600">Remove post</button></div>';
+  }).join("") || '<div class="text-[10px] text-slate-500">No recent posts.</div>';
+  root.innerHTML = '<div class="text-[10px] font-black text-white">Recent posts</div>' + postRows + '<div class="mt-3 text-[10px] font-black text-white">Member reports</div><div id="community-report-queue" class="space-y-2"><div class="text-[9px] text-slate-300">Loading reports…</div></div>';
+  try {
+    const snap = await getDocs(query(baseCol("community_reports"), limit(60)));
+    const reports = snap.docs.map(function (d) { return Object.assign({ id:d.id }, d.data()); }).filter(function (r) { return r.status === "open"; }).sort(function (a,b) { return Number(b.createdAt||0)-Number(a.createdAt||0); });
+    const queue = document.getElementById("community-report-queue");
+    if (queue) queue.innerHTML = reports.map(function (r) {
+      const post = posts.find(function (p) { return p.id === r.postId; });
+      return '<div class="rounded-lg border border-rose-200 bg-white p-2"><div class="text-[9px] font-bold text-slate-800">Reported post · ' + safe(post?.name || r.postId) + '</div><div class="mt-1 flex gap-3"><button onclick="deleteCommunityPost(\'' + safe(r.postId) + '\')" class="text-[9px] font-black text-rose-600">Remove post</button><button onclick="dismissCommunityReport(\'' + r.id + '\')" class="text-[9px] font-bold text-emerald-700">Dismiss report</button></div></div>';
+    }).join("") || '<div class="text-[9px] text-slate-300">No open reports.</div>';
+  } catch (err) {
+    const queue = document.getElementById("community-report-queue");
+    if (queue) queue.textContent = "Could not load reports.";
+  }
 }
+window.dismissCommunityReport = async function (reportId) {
+  if (!isAdmin()) return;
+  try { await deleteDoc(baseDoc("community_reports", reportId)); renderModeration(); }
+  catch (err) { console.error("Could not dismiss report:", err); }
+};
