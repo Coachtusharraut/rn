@@ -205,6 +205,25 @@ console.log("PASS: Admin-only historical progress cleanup rules");
 console.log("PASS: 16 December cleanup and rule checks included in this suite");
 console.log("PASS: Variable-count publishing and member quiz scoring");
 console.log("PASS: Optional summary-to-private-notes saving");
+must(
+  community.includes("window.backCommunityQuizQuestion") &&
+  community.includes("← Back") &&
+  community.includes("Next →") &&
+  community.includes("Finish quiz →"),
+  "Quiz questions must have Back, Next and Finish navigation with Back disabled only on the first question."
+);
+must(
+  community.includes("tap to clear") &&
+  community.includes("delete activeQuiz.answers[activeQuiz.index]") &&
+  community.includes("activeQuiz.answers[activeQuiz.index] = optionIndex") &&
+  community.includes("activeQuiz.selected === optionIndex"),
+  "Members must be able to change an answer or tap the selected answer to clear it."
+);
+must(
+  community.includes("Number.isInteger(activeQuiz.answers[activeQuiz.index])"),
+  "Navigating backward and forward must restore each previously selected answer."
+);
+console.log("PASS: Quiz Back/Next navigation and editable answer selections");
 console.log("PASS: Quiz video timestamps and in-quiz review playback");
 console.log("PASS: End-only quiz results and unlimited attempt history");
 console.log("PASS: Private overall and question-wise quiz notes");
