@@ -2381,7 +2381,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.18').then((module) => {
+    import('./community.js?v=20261217.19').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
@@ -2557,7 +2557,7 @@
       const cutoffDate = new Date(); cutoffDate.setDate(cutoffDate.getDate()-34);
       const cutoff = dateToKey(cutoffDate);
       Object.keys(history).forEach(date => {
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date<cutoff) delete history[date];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date<cutoff) delete history[date];
       });
       state.profile.weeklyXPByDate = history;
     }
@@ -4940,6 +4940,8 @@
       draftTvWatchMinutes = Number(state.tvWatchMinutes || 10);
       renderAdminEditor();
       renderTVAdminEditor();
+      state.adminSelectedMemberUid = '';
+      state.adminProgressMode = 'today';
       renderAdminOverview();
       renderAdminAccess();
       switchAdminSection('overview');
@@ -4986,7 +4988,7 @@
       const theme = { ...DEFAULT_CHALLENGE_THEME, ...(state.challengeTheme || {}) };
       let start = String(theme.startDate || '').slice(0,10);
       let end = String(theme.endDate || '').slice(0,10);
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(start) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(end) || end < start) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) {
         const date = new Date(); date.setDate(date.getDate() - 14);
         start = dateToKey(date); end = today;
       }
