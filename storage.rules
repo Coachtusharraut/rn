@@ -19,5 +19,17 @@ service firebase.storage {
         && request.resource.size < 200 * 1024 * 1024;
       allow delete: if isAdmin();
     }
+
+    // Member-uploaded Community post photos. Keep uploads private to signed-in members
+    // and cap the image type and size to reduce abuse and storage costs.
+    match /rnchamps/community/{userId}/{allPaths=**} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == userId);
+    }
   }
 }
