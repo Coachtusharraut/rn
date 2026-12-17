@@ -208,6 +208,25 @@ console.log("PASS: Optional summary-to-private-notes saving");
 console.log("PASS: Quiz video timestamps and in-quiz review playback");
 console.log("PASS: End-only quiz results and unlimited attempt history");
 console.log("PASS: Private overall and question-wise quiz notes");
+console.log("PASS: Compact quiz note icons and collapsed note editors");
+must(
+  community.includes('title="My quiz notes"') &&
+  community.includes('title="Question note"') &&
+  community.includes('title="Overall quiz notes"') &&
+  community.includes("toggleCommunityQuizQuestionNote") &&
+  community.includes("toggleCommunityQuizGeneralNote") &&
+  community.includes("toggleCommunityQuizResultNote") &&
+  community.includes("if (activeQuiz.questionNoteOpen)") &&
+  community.includes("if (activeQuiz.generalNoteOpen)") &&
+  community.includes("activeQuiz.questionNoteOpen: false") === false,
+  "Quiz notes must be opened with compact icon controls and stay collapsed until requested."
+);
+must(
+  !community.includes("📝 My quiz notes</button>") &&
+  !community.includes("📝 Note for this question</div>"),
+  "Quiz notes entry points must not use large text buttons or permanently visible note panels."
+);
+
 console.log("PASS: Repeat-view playback XP and quiz return navigation");
 console.log("PASS: Variable-length attempts and private quiz-notes Firestore rules");
 console.log("PASS: Community module cache version");
