@@ -866,8 +866,40 @@ window.saveAdminRoadmapDay = async function () {
 function populateQuizResourceSelect() {
   const select = document.getElementById("hub-quiz-resource");
   if (!select) return;
-  const items = (ctx.getTVItems ? ctx.getTVItems() : []).filter(function (x) { return x && x.url && x.type === "video"; });
-  select.innerHTML = '<option value="">Choose a video…</option>' + items.map(function (x) { return '<option value="' + safe(x.id) + '">' + safe(x.title || x.id) + '</option>'; }).join("");
+  // Quiz creation is currently limited to the Dr Berg collection. Keep the
+  // original RN TV records untouched; use their existing IDs for notes/quizzes.
+  const items = (ctx.getTVItems ? ctx.getTVItems() : []).filter(function (x) {
+    return x && x.url && x.type === "video" &&
+      (String(x.source || "").toLowerCase().includes("dr berg") ||
+       String(x.speaker || "").toLowerCase().includes("dr. berg") ||
+       String(x.speaker || "").toLowerCase().includes("dr berg") ||
+       String(x.id || "").toLowerCase().startsWith("drberg_"));
+  });
+  const categoryOrder = [
+    "Basics", "Understanding The Rootcause", "Liver Type", "Adrenal Type",
+    "Thyroid Type", "Ovary Type", "Understanding Ketosis and Diet Basics",
+    "Keto Foods", "Keto Side Effects", "Keto Plateau", "Exercise in HWL diet",
+    "Keto and Intermittent Fasting", "Understanding Insulin Resistance",
+    "Benefits of the Diet", "Common Q&A and Misc"
+  ];
+  const groups = new Map();
+  items.forEach(function (item) {
+    const category = String(item.subcategory || "Other").trim() || "Other";
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(item);
+  });
+  const orderedGroups = categoryOrder.filter(function (category) { return groups.has(category); });
+  groups.forEach(function (_, category) { if (!orderedGroups.includes(category)) orderedGroups.push(category); });
+  let options = '<option value="">Choose a Dr Berg video (' + items.length + ')…</option>';
+  orderedGroups.forEach(function (category) {
+    options += '<optgroup label="' + safe(category) + '">';
+    groups.get(category).forEach(function (item) {
+      options += '<option value="' + safe(item.id) + '">' + safe(item.title || item.id) + '</option>';
+    });
+    options += '</optgroup>';
+  });
+  if (!items.length) options = '<option value="">No Dr Berg videos found in RN TV</option>';
+  select.innerHTML = options;
   if (selectedQuizResourceId && items.some(function (x) { return x.id === selectedQuizResourceId; })) select.value = selectedQuizResourceId;
   else selectedQuizResourceId = "";
 }
