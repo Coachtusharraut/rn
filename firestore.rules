@@ -157,5 +157,127 @@ service cloud.firestore {
       allow read: if signedIn() && isEmailNotBlocked(appId);
       allow write: if isAdmin();
     }
+
+    // Community member feed: published posts are readable by the signed-in team.
+    match /artifacts/{appId}/public/data/community_posts/{postId} {
+      allow read: if signedIn() && isEmailNotBlocked(appId);
+      allow create: if signedIn()
+        && isNotBlocked(appId, request.auth.uid)
+        && isEmailNotBlocked(appId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','name','avatar','text','category','imageUrl','imagePath','likes','likeCount','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.avatar is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.category is string
+        && request.resource.data.category.size() <= 40
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() <= 2000
+        && request.resource.data.imagePath is string
+        && request.resource.data.imagePath.size() <= 500
+        && request.resource.data.likes is list
+        && request.resource.data.likes.size() == 0
+        && request.resource.data.likeCount == 0
+        && request.resource.data.createdAt is number;
+      allow update: if signedIn()
+        && isEmailNotBlocked(appId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','likeCount','updatedAt'])
+        && request.resource.data.likes is list
+        && request.resource.data.likes.size() <= 500
+        && request.resource.data.likeCount is number
+        && request.resource.data.likeCount >= 0;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+
+      match /comments/{commentId} {
+        allow read: if signedIn() && isEmailNotBlocked(appId);
+        allow create: if signedIn()
+          && isNotBlocked(appId, request.auth.uid)
+          && isEmailNotBlocked(appId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid','name','avatar','text','createdAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 80
+          && request.resource.data.avatar is string
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt is number;
+        allow update: if false;
+        allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      }
+    }
+
+    // A member can receive, read and mark only their own community notifications.
+    match /artifacts/{appId}/public/data/community_notifications/{recipientUid}/items/{notificationId} {
+      allow read: if signedIn() && request.auth.uid == recipientUid && isEmailNotBlocked(appId);
+      allow create: if signedIn()
+        && isNotBlocked(appId, request.auth.uid)
+        && isEmailNotBlocked(appId)
+        && recipientUid != request.auth.uid
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['actorUid','actorName','type','postId','title','body','createdAt','read'])
+        && request.resource.data.type in ['like','comment']
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.createdAt is number
+        && request.resource.data.read == false;
+      allow update: if signedIn()
+        && request.auth.uid == recipientUid
+        && isEmailNotBlocked(appId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == recipientUid);
+    }
+
+    // Reports can be submitted by members and reviewed only by the administrator.
+    match /artifacts/{appId}/public/data/community_reports/{reportId} {
+      allow create: if signedIn()
+        && isEmailNotBlocked(appId)
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['postId','reporterUid','createdAt','status'])
+        && request.resource.data.postId is string
+        && request.resource.data.createdAt is number
+        && request.resource.data.status == 'open';
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Per-video quizzes are published only by the verified administrator.
+    match /artifacts/{appId}/public/data/video_quizzes/{resourceId} {
+      allow read: if signedIn() && isEmailNotBlocked(appId);
+      allow write: if isAdmin();
+    }
+
+    // Personal quiz attempts are visible to their owner and administrator.
+    match /artifacts/{appId}/public/data/quiz_attempts/{attemptId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && isEmailNotBlocked(appId));
+      allow create: if signedIn()
+        && isNotBlocked(appId, request.auth.uid)
+        && isEmailNotBlocked(appId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.resourceId is string
+        && request.resource.data.score is number
+        && request.resource.data.total == 5
+        && request.resource.data.answers is list
+        && request.resource.data.answers.size() == 5
+        && request.resource.data.createdAt is number;
+      allow update, delete: if isAdmin();
+    }
+
+    // Demo game scores are visible to signed-in team members; only a player can add their own score.
+    match /artifacts/{appId}/public/data/game_attempts/{attemptId} {
+      allow read: if signedIn() && isEmailNotBlocked(appId);
+      allow create: if signedIn()
+        && isNotBlocked(appId, request.auth.uid)
+        && isEmailNotBlocked(appId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.game == 'memory_match'
+        && request.resource.data.moves is number
+        && request.resource.data.seconds is number
+        && request.resource.data.score is number
+        && request.resource.data.createdAt is number;
+      allow update, delete: if isAdmin();
+    }
   }
 }
