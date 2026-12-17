@@ -214,11 +214,11 @@ window.recoverCommunityAvatar = async function(img) {
 };
 function renderFeed() {
   let html = '<section class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
-  html += '<div class="flex items-center gap-2 mb-2"><div class="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-lg">🦅</div><div><div class="text-xs font-black text-emerald-950">Share your progress</div><div class="text-[9px] text-emerald-700">A workout, a learning, a small win…</div></div></div>';
+  html += '<div class="flex items-center gap-2 mb-2"><div class="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-lg">🦅</div><div class="text-xs font-black text-emerald-950">Share your progress</div></div>';
   html += '<textarea id="community-post-text" rows="3" maxlength="1000" placeholder="What did you learn or achieve today?" class="w-full rounded-xl border border-emerald-100 bg-[#FCFDF9] p-3 text-xs text-slate-800 outline-none focus:border-emerald-400"></textarea>';
   html += '<div class="mt-2 flex items-center gap-2"><select id="community-post-category" class="min-w-0 flex-1 rounded-lg border border-emerald-100 bg-white p-2 text-[10px] text-emerald-900"><option>Progress</option><option>Workout</option><option>Learning</option><option>Client Work</option><option>Personal Growth</option><option>Achievement</option></select><label class="relative overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-800">📷 Photo<input id="community-post-photo" type="file" accept="image/*" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" onchange="communityPhotoSelected(this.files[0])"></label><button onclick="publishCommunityPost()" class="rounded-lg bg-emerald-700 px-4 py-2 text-[10px] font-black text-white">Post</button></div>';
   html += '<div id="community-photo-status" class="mt-1 text-[9px] text-emerald-700"></div><div id="community-post-status" class="mt-1 text-[9px] text-rose-600"></div></section>';
-  if (!posts.length) html += '<div class="rounded-2xl border border-dashed border-emerald-200 bg-white p-6 text-center"><div class="text-3xl mb-2">🌱</div><div class="text-sm font-extrabold text-emerald-950">Your team feed starts here</div><div class="mt-1 text-[10px] text-slate-500">Share a useful learning or a small win with the team.</div></div>';
+  if (!posts.length) html += '<div class="rounded-2xl border border-dashed border-emerald-200 bg-white p-6 text-center"><div class="text-3xl mb-2">🌱</div><div class="text-sm font-extrabold text-emerald-950">Your team feed starts here</div></div>';
   posts.forEach(function(post) {
     const liked=(post.likes || []).includes(uid), likeCount=(post.likes || []).length;
     const commentCount=commentCountCache.has(post.id)?commentCountCache.get(post.id):"…";
@@ -746,7 +746,7 @@ function renderQuizNotesView() {
     return '<div class="flex items-center justify-between mb-3"><div class="text-sm font-black text-emerald-950">📝 My quiz notes</div><button type="button" onclick="closeCommunityQuizNotes()" class="rounded-lg bg-emerald-50 px-3 py-2 text-[10px] font-extrabold text-emerald-800">← Quizzes</button></div>' +
       (saved.length ? saved.map(function (note) {
         return '<button type="button" onclick="openCommunityQuizNotes(\'' + safe(note.resourceId) + '\')" class="mb-2 flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-white p-3 text-left"><span class="min-w-0"><b class="block truncate text-xs text-emerald-950">' + safe(note.resourceTitle || note.resourceId) + '</b><span class="text-[9px] text-emerald-700">' + (String(note.generalNotes || "").trim() ? 'General notes' : 'Question notes') + ' · ' + safe(new Date(Number(note.updatedAt || Date.now())).toLocaleDateString("en-IN")) + '</span></span><span class="text-amber-600">›</span></button>';
-      }).join("") : '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-5 text-center text-[10px] text-slate-500">Your quiz notes will appear here. Add a note while taking a quiz or open a quiz to write general notes.</div>');
+      }).join("") : '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-5 text-center text-[10px] text-slate-500">No quiz notes yet.</div>');
   }
   const resourceId = quizNotesOpenResourceId;
   const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x.id === resourceId; });
@@ -839,12 +839,12 @@ function renderActiveQuiz() {
   html += '<div class="mt-3 flex items-start justify-between gap-2"><h3 class="min-w-0 flex-1 text-sm font-black leading-relaxed text-emerald-950">' + safe(q.question) + '</h3><div class="flex shrink-0 items-center gap-1"><button type="button" title="Question note" aria-label="Question note" onclick="toggleCommunityQuizQuestionNote()" class="h-8 w-8 rounded-full border border-amber-200 bg-amber-50 text-sm text-amber-900">📝</button><button type="button" title="Overall quiz notes" aria-label="Overall quiz notes" onclick="toggleCommunityQuizGeneralNote()" class="h-8 w-8 rounded-full border border-emerald-200 bg-white text-sm text-emerald-800">📒</button><button type="button" title="' + watchLabel + '" aria-label="' + watchLabel + '" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',' + (timestamp === null ? '0' : timestamp) + ',true)" class="h-8 w-8 rounded-full border border-emerald-200 bg-emerald-50 text-sm text-emerald-800">▶</button></div></div><div class="mt-3 space-y-2">';
   (q.options || []).forEach(function (opt, i) {
     const selected = chosen === i;
-    html += '<button type="button" aria-pressed="' + (selected ? 'true' : 'false') + '" onclick="selectCommunityAnswer(' + i + ')" class="w-full rounded-xl border p-3 text-left text-xs font-semibold transition ' + (selected ? 'border-amber-400 bg-amber-50 text-amber-950 ring-1 ring-amber-200' : 'border-slate-200 bg-white text-slate-800') + '">' + String.fromCharCode(65+i) + '. ' + safe(opt) + (selected ? ' ✓ Selected · tap to clear' : '') + '</button>';
+    html += '<button type="button" aria-pressed="' + (selected ? 'true' : 'false') + '" onclick="selectCommunityAnswer(' + i + ')" class="w-full rounded-xl border p-3 text-left text-xs font-semibold transition ' + (selected ? 'border-amber-400 bg-amber-50 text-amber-950 ring-1 ring-amber-200' : 'border-slate-200 bg-white text-slate-800') + '">' + String.fromCharCode(65+i) + '. ' + safe(opt) + '</button>';
   });
   html += '</div>';
   if (activeQuiz.questionNoteOpen) html += '<div class="mt-3 rounded-xl border border-amber-100 bg-amber-50/60 p-2.5"><div class="text-[10px] font-extrabold text-amber-900">Question note</div><textarea id="community-quiz-current-note" rows="2" maxlength="3000" class="mt-1 w-full rounded-lg border border-amber-100 bg-white p-2 text-[10px] text-slate-800" placeholder="Write a quick note…">' + safe(activeQuiz.questionNotes[String(activeQuiz.index)] || "") + '</textarea><div class="mt-1 flex items-center justify-between"><button type="button" onclick="saveCommunityQuizQuestionNote()" class="rounded-lg bg-white px-3 py-1.5 text-[9px] font-extrabold text-amber-900 border border-amber-200">Save</button><span id="community-quiz-current-note-status" class="text-[9px] text-amber-800"></span></div></div>';
   if (activeQuiz.generalNoteOpen) html += '<div class="mt-2 rounded-xl border border-emerald-100 bg-white p-2"><div class="text-[10px] font-extrabold text-emerald-800">Overall quiz notes</div><textarea id="community-quiz-general-note" rows="2" maxlength="12000" class="mt-2 w-full rounded-lg border border-emerald-100 bg-emerald-50 p-2 text-[10px] text-slate-800" placeholder="Your key learnings…">' + safe(activeQuiz.generalNotes || "") + '</textarea><button type="button" onclick="saveCommunityQuizGeneralNote()" class="mt-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[9px] font-extrabold text-white">Save</button></div>';
-  html += '<div class="mt-3 grid grid-cols-2 gap-2"><button type="button" ' + (activeQuiz.index === 0 || activeQuiz.saving ? 'disabled' : 'onclick="backCommunityQuizQuestion()"') + ' class="rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-extrabold text-emerald-800 disabled:opacity-35">← Back</button><button type="button" ' + (chosen === null || activeQuiz.saving ? 'disabled' : 'onclick="nextCommunityQuizQuestion()"') + ' class="rounded-xl gold-gradient px-4 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">' + (activeQuiz.index === total - 1 ? 'Finish quiz →' : 'Next →') + '</button></div><div class="mt-1 text-center text-[9px] text-slate-500">Your answer can be changed until you finish.</div>';
+  html += '<div class="mt-3 grid grid-cols-2 gap-2"><button type="button" ' + (activeQuiz.index === 0 || activeQuiz.saving ? 'disabled' : 'onclick="backCommunityQuizQuestion()"') + ' class="rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-extrabold text-emerald-800 disabled:opacity-35">← Back</button><button type="button" ' + (chosen === null || activeQuiz.saving ? 'disabled' : 'onclick="nextCommunityQuizQuestion()"') + ' class="rounded-xl gold-gradient px-4 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">' + (activeQuiz.index === total - 1 ? 'Finish quiz →' : 'Next →') + '</button></div>';
   root.innerHTML = html;
 }
 window.toggleCommunityQuizQuestionNote = function () {
@@ -1786,7 +1786,7 @@ async function renderAdminQuizWorkspace(resourceId) {
   if (!root || !isAdmin()) return;
   if (summaryButton) summaryButton.disabled = !resourceId || quizGenerationBusy;
   if (!resourceId) {
-    root.innerHTML = '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">Choose a video to generate and review its questions.</div>';
+    root.innerHTML = "";
     if (generateButton) { generateButton.disabled = true; generateButton.textContent = "Generate Questions Directly"; }
     const summaryButton = document.getElementById("hub-quiz-summary-button");
     if (summaryButton) summaryButton.disabled = true;
@@ -1818,16 +1818,16 @@ async function renderAdminQuizWorkspace(resourceId) {
       if (quizGenerationBusy) generateButton.disabled = true;
       else if (pending) {
         generateButton.disabled = true;
-        generateButton.textContent = "Review the current question first";
+        generateButton.textContent = "Review question first";
       } else {
         generateButton.disabled = false;
-        generateButton.textContent = "Generate Question " + (approvedCount + 1) + " Directly";
+        generateButton.textContent = "Generate Question " + (approvedCount + 1);
       }
     }
 
     const summaryHtml = selectedQuizSummary
-      ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><div class="text-[10px] font-black text-sky-950">📘 Video summary</div><span class="rounded-full bg-white px-2 py-1 text-[8px] font-bold text-sky-800">Saved</span></div><div class="mt-2 flex flex-wrap items-center gap-2"><button type="button" id="hub-quiz-save-summary-button" onclick="saveAdminQuizSummaryToNotes()" class="rounded-lg border border-sky-300 bg-white px-3 py-2 text-[9px] font-extrabold text-sky-900">Save summary to my notes</button><span id="hub-quiz-summary-note-status" aria-live="polite" class="text-[9px] text-sky-800">Optional · adds to your existing private RN TV notes.</span></div><div class="mt-2 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">' + safe(selectedQuizSummary) + '</div></div>'
-      : '<div class="rounded-xl border border-dashed border-sky-200 bg-white p-3 text-[10px] text-slate-600">No video summary yet. That’s optional — you can generate questions directly from the selected video, or create a summary separately.</div>';
+      ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><div class="text-[10px] font-black text-sky-950">📘 Video summary</div><span class="rounded-full bg-white px-2 py-1 text-[8px] font-bold text-sky-800">Saved</span></div><div class="mt-2 flex flex-wrap items-center gap-2"><button type="button" id="hub-quiz-save-summary-button" onclick="saveAdminQuizSummaryToNotes()" class="rounded-lg border border-sky-300 bg-white px-3 py-2 text-[9px] font-extrabold text-sky-900">Save summary to my notes</button><span id="hub-quiz-summary-note-status" aria-live="polite" class="text-[9px] text-sky-800"></span></div><div class="mt-2 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">' + safe(selectedQuizSummary) + '</div></div>'
+      : '<div class="rounded-xl border border-dashed border-sky-200 bg-white p-3 text-[10px] text-slate-600">No video summary yet.</div>';
 
     const approvedHtml = '<div class="rounded-lg border border-emerald-100 bg-white p-2"><div class="text-[10px] font-black text-emerald-900">Approved / published questions · ' + approvedCount + '</div>' +
       (approved.map(function (d,i) {
@@ -1853,10 +1853,10 @@ async function renderAdminQuizWorkspace(resourceId) {
         '</div></div>' + approvedHtml;
     } else {
       const queueMessage = awaitingPublishCount > 0
-        ? awaitingPublishCount + (awaitingPublishCount === 1 ? " question is approved and ready to publish." : " questions are approved and ready to publish.") + " You can publish now or generate more."
+        ? "Ready to publish."
         : approvedCount > 0
-          ? "Your " + approvedCount + (approvedCount === 1 ? "-question quiz is published." : "-question quiz is published.") + " Generate another question to expand it, then publish the update."
-          : "You can generate questions directly from this video, with or without creating a summary.";
+          ? "Published. Generate more to expand."
+          : "Generate questions from this video.";
       root.innerHTML = summaryHtml + approvedHtml +
         '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">' + queueMessage + '</div>';
     }
