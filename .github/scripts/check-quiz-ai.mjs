@@ -159,8 +159,10 @@ must(
 );
 must(
   community.includes('id="hub-quiz-save-summary-button"') &&
-  index.includes("Review each question, then publish.") || community.includes("publish any number"),
-  "The admin UI must explain arbitrary question counts and offer optional summary saving."
+  index.includes('id="hub-quiz-publish-button"') &&
+  index.includes("Generate Questions Directly") &&
+  community.includes('"Publish / update quiz · "'),
+  "The admin UI must offer optional summary saving, direct question generation, and publishing."
 );
 
 must(
@@ -170,7 +172,8 @@ must(
   "Quiz questions must support linked study playback at a video timestamp when available."
 );
 must(
-  community.includes("Your answer can be changed until you finish.") &&
+  community.includes("if (activeQuiz.selected === optionIndex)") &&
+  community.includes("window.nextCommunityQuizQuestion") &&
   community.includes("renderCommunityQuizResult") &&
   !community.includes("Correct answer: ' + safe(q.options[Number(q.correctIndex)])"),
   "Quiz feedback and the score must be revealed after the final question, not after each answer."
@@ -262,7 +265,8 @@ must(
   "Quiz questions must have Back, Next and Finish navigation with Back disabled only on the first question."
 );
 must(
-  community.includes("tap to clear") &&
+  community.includes("aria-pressed=\"' + (selected ? 'true' : 'false') + '\"") &&
+  community.includes("border-amber-400 bg-amber-50") &&
   community.includes("delete activeQuiz.answers[activeQuiz.index]") &&
   community.includes("activeQuiz.answers[activeQuiz.index] = optionIndex") &&
   community.includes("activeQuiz.selected === optionIndex"),
