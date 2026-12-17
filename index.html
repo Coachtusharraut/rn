@@ -10,12 +10,12 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          fontFamily: { sans: ['Nunito', 'sans-serif'] },
           colors: {
             navy: { 950: '#050A15', 900: '#070E1D', 800: '#0F1A30', 700: '#162442' },
             gold: { 300: '#FFE08A', 400: '#FFD166', 500: '#F5A623', 600: '#D4840B' }
@@ -29,7 +29,7 @@
     body {
       background: #030711;
       color: #F8FAFC;
-      font-family: 'Inter', sans-serif;
+      font-family: 'Nunito', sans-serif;
       margin: 0;
       padding: 0;
       overflow-x: hidden;
@@ -1021,6 +1021,40 @@
     .book-reader-footer button:disabled { opacity:.4; }
     .book-reader-footer input { width:48px; border:1px solid #DDEBDD; border-radius:8px; padding:6px; text-align:center; color:#254B36; font-size:10px; }
     @media (max-height:650px) { .book-reader-footer { padding-top:5px; } .book-reader-header { padding-top:6px; padding-bottom:6px; } }
+  
+    /* Friendly, compact admin workspace */
+    #modal-admin { background:rgba(27,54,39,.42) !important; padding:8px !important; }
+    #modal-admin > .glass-card {
+      max-width:520px !important; max-height:92dvh !important;
+      background:#FFFDF7 !important; border:1px solid #DDEBDD !important;
+      color:#244A35 !important; backdrop-filter:none !important;
+      -webkit-backdrop-filter:none !important; box-shadow:0 18px 55px rgba(35,64,43,.2) !important;
+    }
+    #modal-admin h3 { color:#214B34 !important; }
+    #modal-admin .admin-tab-btn {
+      background:#F0F6EC !important; color:#58735D !important;
+      border:1px solid #E2EBDD !important; font-size:10px !important;
+      font-weight:800 !important; padding:8px 3px !important; border-radius:12px !important;
+    }
+    #modal-admin .admin-tab-btn.active {
+      color:#244A31 !important; background:linear-gradient(110deg,#D7F4A7,#FFE39A) !important;
+      border-color:#E7D58A !important; box-shadow:0 2px 8px rgba(100,130,65,.12) !important;
+    }
+    #modal-admin [class*="bg-slate-900"], #modal-admin [class*="bg-slate-950"], #modal-admin [class*="bg-navy-950"] {
+      background:#FFFFFF !important; border-color:#E1EBDD !important;
+    }
+    #modal-admin [class*="text-white"] { color:#254B36 !important; }
+    #modal-admin [class*="text-slate-300"], #modal-admin [class*="text-slate-400"], #modal-admin [class*="text-slate-500"] { color:#6D806F !important; }
+    #modal-admin [class*="border-white"] { border-color:#E2EBDD !important; }
+    #modal-admin [class*="bg-white/"] { background:#F6FAF3 !important; }
+    #modal-admin input, #modal-admin textarea, #modal-admin select {
+      font-family:'Nunito',sans-serif !important; border-color:#DDE8D8 !important;
+    }
+    #modal-admin .admin-progress-card { background:linear-gradient(145deg,#FFFFFF,#F4F9EF); border:1px solid #E1EBDD; }
+    #modal-admin .admin-member-row { background:#FFFFFF; border:1px solid #E1EBDD; }
+    #modal-admin .admin-member-row:active { transform:scale(.99); }
+    #modal-admin .admin-soft-panel { background:#F7FAF3; border:1px solid #E4ECDD; }
+
   </style>
 </head>
 <body class="flex justify-center">
@@ -1784,9 +1818,9 @@
 
     <!-- ==================== MODAL: ADMIN TASK EDITOR ==================== -->
     <div id="modal-admin" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="glass-card w-full max-w-[390px] max-h-[85vh] rounded-2xl p-4 flex flex-col shadow-2xl">
+      <div class="glass-card w-full max-w-[520px] max-h-[92dvh] rounded-2xl p-3 flex flex-col shadow-2xl">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5"><span>⚙️</span> ReshapeNation Admin Console</h3>
+          <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5"><span>⚙️</span> RN Champs Admin</h3>
           <button onclick="closeAdminModal()" class="w-7 h-7 rounded-full bg-white/10 text-slate-200 flex items-center justify-center text-xs font-bold">✕</button>
         </div>
 
@@ -1801,36 +1835,37 @@
           <button id="admin-tab-hub" onclick="switchAdminSection('hub')" class="admin-tab-btn">🌐 Hub</button>
         </div>
         <div id="admin-overview-panel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-[11px] font-extrabold text-white">TEAM ACTIVITY</div>
-            <div class="flex gap-1">
-              <button id="admin-range-1" onclick="setAdminProgressDays(1)" class="px-2 py-1 rounded-lg bg-cyan-300 text-slate-950 text-[10px] font-extrabold">Today</button>
-              <button id="admin-range-7" onclick="setAdminProgressDays(7)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-bold">7 days</button>
-              <button id="admin-range-30" onclick="setAdminProgressDays(30)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-bold">30 days</button>
+          <div id="admin-overview-dashboard" class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-emerald-950">🦅 Team progress</div>
+              <button id="admin-clear-yesterday" type="button" onclick="clearYesterdayTeamProgress()" title="Delete yesterday's saved team progress only" aria-label="Clear yesterday" class="rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-sm">🧹</button>
             </div>
-          </div>
-          <div id="admin-overview-stats" class="grid grid-cols-2 gap-2"></div>
-          <div class="rounded-xl bg-slate-900/75 border border-white/10 p-3">
-            <div class="flex items-center justify-between mb-2">
-              <div class="text-xs font-extrabold text-white">Daily activity</div>
-              <div class="text-[9px] text-slate-400">Tasks completed</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="admin-range-today" onclick="setAdminProgressMode('today')" class="admin-range-btn rounded-xl bg-emerald-100 px-2 py-2 text-[10px] font-extrabold text-emerald-900">Today</button>
+              <button id="admin-range-challenge" onclick="setAdminProgressMode('challenge')" class="admin-range-btn rounded-xl bg-white px-2 py-2 text-[10px] font-bold text-emerald-800">15-Day</button>
+              <button id="admin-range-all" onclick="setAdminProgressMode('all')" class="admin-range-btn rounded-xl bg-white px-2 py-2 text-[10px] font-bold text-emerald-800">All time</button>
             </div>
-            <div id="admin-daily-trend" class="overflow-x-auto"></div>
+            <div id="admin-overview-stats" class="grid grid-cols-2 gap-2"></div>
+            <section class="admin-soft-panel rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
+                <div class="text-xs font-extrabold text-emerald-950">📈 Daily activity</div>
+                <div id="admin-chart-caption" class="text-[9px] text-emerald-700"></div>
+              </div>
+              <div id="admin-daily-trend" class="overflow-x-auto"></div>
+            </section>
+            <section class="admin-soft-panel rounded-xl p-3">
+              <div class="text-xs font-extrabold text-emerald-950 mb-2">🎯 Mission progress</div>
+              <div id="admin-task-breakdown" class="space-y-2"></div>
+            </section>
+            <section class="admin-soft-panel rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
+                <div class="text-xs font-extrabold text-emerald-950">👥 Members</div>
+                <div id="admin-member-count" class="text-[9px] text-emerald-700"></div>
+              </div>
+              <div id="admin-members-list" class="space-y-2"></div>
+            </section>
           </div>
-          <div class="rounded-xl bg-slate-900/75 border border-white/10 p-3">
-            <div class="flex items-center justify-between mb-2">
-              <div class="text-xs font-extrabold text-white">Mission completion</div>
-              <div id="admin-chart-caption" class="text-[9px] text-slate-400"></div>
-            </div>
-            <div id="admin-task-breakdown" class="space-y-2"></div>
-          </div>
-          <div class="rounded-xl bg-slate-900/75 border border-white/10 p-3">
-            <div class="flex items-center justify-between mb-2">
-              <div class="text-xs font-extrabold text-white">Member progress</div>
-              <div id="admin-member-count" class="text-[9px] text-slate-400"></div>
-            </div>
-            <div id="admin-members-list" class="space-y-2"></div>
-          </div>
+          <div id="admin-member-detail" class="hidden space-y-3"></div>
         </div>
         <div id="admin-tasks-panel" class="hidden flex-1 min-h-0 flex flex-col">
           <div id="admin-tasks-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 no-scrollbar"></div>
@@ -1892,7 +1927,7 @@
         <div id="admin-tv-panel" class="hidden flex-1 min-h-0 flex flex-col gap-2">
           <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3">
             <div class="text-sm font-black text-emerald-950">📺 TV Library</div>
-            <div class="text-[10px] text-emerald-800 mt-0.5">Paste a link or upload a resource.</div>
+            <div class="text-[10px] text-emerald-800 mt-0.5"></div>
             <button onclick="addTVResource()" class="mt-2 px-3 py-2 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">+ Add resource</button>
           </div>
           <div id="admin-tv-editor" class="flex-1 min-h-0 overflow-y-auto space-y-2 no-scrollbar"></div>
@@ -1904,7 +1939,7 @@
           <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2.5">
             <div>
               <div class="text-sm font-black text-emerald-950">📣 Send a team announcement</div>
-              <div class="mt-0.5 text-[10px] leading-relaxed text-emerald-800">Everyone signed in to RN Champions will receive this update in their notification bell.</div>
+              <div class="mt-0.5 text-[10px] leading-relaxed text-emerald-800"></div>
             </div>
             <label class="block text-[10px] font-extrabold text-emerald-950">Announcement title
               <input id="admin-notice-title" type="text" maxlength="70" placeholder="e.g. Important team meeting" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-emerald-950" />
@@ -1923,7 +1958,7 @@
 
         <div id="admin-access-panel" class="hidden flex-1 min-h-0 overflow-y-auto space-y-3 no-scrollbar">
           <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
-            <div><div class="text-sm font-black text-emerald-950">🔒 Block an email address</div><div class="text-[10px] leading-relaxed text-emerald-800">Blocked emails cannot enter RN Champions, including if they try to create a new app account with the same email.</div></div>
+            <div><div class="text-sm font-black text-emerald-950">🔒 Block an email address</div><div class="text-[10px] leading-relaxed text-emerald-800"></div></div>
             <label class="block text-[10px] font-extrabold text-emerald-950">Email address<input id="admin-block-email-input" type="email" maxlength="254" autocomplete="off" placeholder="person@example.com" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-emerald-950" /></label>
             <label class="block text-[10px] font-extrabold text-emerald-950">Reason (optional)<input id="admin-block-reason-input" type="text" maxlength="140" placeholder="Reason for blocking" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-emerald-950" /></label>
             <button type="button" onclick="blockEmailAccess()" class="w-full rounded-xl bg-rose-600 py-2.5 text-xs font-black text-white">Block this email</button>
@@ -1960,23 +1995,20 @@
           </section>
           <section class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
             <div class="text-sm font-black text-emerald-950">🧠 AI Quiz Builder · approval required</div>
-            <p class="text-[9px] leading-relaxed text-emerald-800">Select a Dr Berg video. Creating a summary is optional. You can create a summary separately or generate questions directly from the video. Approve, reject or delete each question, then publish any number you approve.</p>
+            <p class="text-[9px] leading-relaxed text-emerald-800">Choose a video. A summary is optional. Review each question, then publish.</p>
             <select id="hub-quiz-resource" onchange="loadAdminQuizWorkspace(this.value)" class="w-full rounded-lg border border-emerald-200 bg-white p-2 text-xs text-slate-800"><option value="">Choose a Dr Berg video…</option></select>
-            <div class="rounded-lg border border-emerald-100 bg-white p-2 text-[9px] leading-relaxed text-slate-600">Supported: public or unlisted YouTube videos in RN TV. Private videos and non-YouTube file links are not supported by this direct video route.</div>
+            <div class="rounded-lg border border-emerald-100 bg-white p-2 text-[9px] leading-relaxed text-slate-600">Public or unlisted YouTube videos only.</div>
             <div class="rounded-lg border border-emerald-200 bg-white p-2 space-y-1.5">
               <div class="text-[10px] font-extrabold text-emerald-950">📝 Your saved RN TV notes · optional</div>
               <div id="hub-quiz-notes-status" class="text-[9px] text-slate-500">Choose a video to check whether you have saved RN TV notes.</div>
               <textarea id="hub-quiz-saved-notes" rows="4" readonly placeholder="Your private notes for the selected video will appear here…" class="w-full resize-y rounded-lg border border-emerald-100 bg-emerald-50 p-2 text-[10px] leading-relaxed text-slate-700"></textarea>
               <label class="flex items-start gap-2 text-[10px] font-bold text-emerald-900"><input id="hub-quiz-include-saved-notes" type="checkbox" disabled class="mt-0.5"><span>Include my saved notes when generating questions</span></label>
-              <p class="text-[9px] text-slate-500">Your existing notes stay read-only here. You can optionally append the generated video summary to them without replacing your notes.</p>
+              <p class="text-[9px] text-slate-500">Optional: include your notes or save the summary to them.</p>
             </div>
             <label class="block text-[10px] font-extrabold text-emerald-950">➕ Additional context for this quiz · optional
               <textarea id="hub-quiz-extra-context" rows="3" maxlength="6000" placeholder="Add extra points, examples or concepts you want the quiz to cover…" class="mt-1 w-full rounded-lg border border-emerald-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea>
             </label>
-            <p class="text-[9px] text-slate-500">Additional context is separate from your saved video notes. Leave it blank when you do not need it.</p>
-            <button type="button" id="hub-quiz-check-button" onclick="runAdminQuizSetupCheck()" class="w-full rounded-lg border border-emerald-300 bg-white py-2 text-[10px] font-black text-emerald-800 disabled:opacity-50">✓ Test AI &amp; Firestore setup</button>
-            <div class="text-[9px] leading-relaxed text-slate-500">Fast, text-only test. It checks admin access, this video's Firestore reads, App Check and Gemini. It does not create questions or analyse the video.</div>
-            <div id="hub-quiz-diagnostics" aria-live="polite" class="hidden rounded-xl border border-emerald-200 bg-white p-3"></div>
+            <p class="text-[9px] text-slate-500">Optional extra context.</p>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" id="hub-quiz-summary-button" onclick="createAdminQuizSummary()" class="rounded-lg border border-sky-300 bg-sky-50 py-2.5 text-xs font-black text-sky-900 disabled:opacity-50">📘 Create Video Summary</button>
               <button type="button" id="hub-quiz-generate-button" onclick="generateAdminQuizQuestion()" class="rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white disabled:opacity-50">🧠 Generate Questions Directly</button>
@@ -2335,7 +2367,9 @@
       unsubDailyProgress: null,
       tvWatchTimer: null,
       tvLastProgressSync: 0,
-      adminProgressDays: 7,
+      adminProgressMode: 'today',
+      adminSelectedMemberUid: '',
+      adminMemberRange: 'challenge',
       progressCalendarMonth: getTodayKey().slice(0,7),
       progressCalendarSelectedDate: getTodayKey()
     };
