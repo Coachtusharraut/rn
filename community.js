@@ -183,7 +183,6 @@ window.toggleCommunityLike = async function (postId) {
   try {
     await updateDoc(baseDoc("community_posts", postId), {
       likes: liked ? arrayRemove(uid) : arrayUnion(uid),
-      likeCount: Math.max(0, Number(post.likeCount || 0) + (liked ? -1 : 1)),
       updatedAt: Date.now()
     });
     if (!liked && post.uid && post.uid !== uid) await sendCommunityNotification(post.uid, "like", postId, "liked your post");
