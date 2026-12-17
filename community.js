@@ -907,7 +907,9 @@ function normalizeQuizYouTubeUrl(raw) {
   if (!value) return "";
   try {
     const parsed = new URL(value);
-    const host = parsed.hostname.toLowerCase().replace(/^www\\./, "").replace(/^m\\./, "");
+    let host = parsed.hostname.toLowerCase();
+    if (host.startsWith("www.")) host = host.slice(4);
+    if (host.startsWith("m.")) host = host.slice(2);
     let videoId = "";
     if (host === "youtu.be") videoId = parsed.pathname.split("/").filter(Boolean)[0] || "";
     else if (host === "youtube.com" || host === "youtube-nocookie.com") {
@@ -922,8 +924,14 @@ function normalizeQuizYouTubeUrl(raw) {
   } catch (_) { return ""; }
 }
 function parseAIQuestionBatch(raw, expectedCount) {
-  const source = String(raw || "").trim().replace(/^\\x60\\x60\\x60(?:json)?/i, "").replace(/\\x60\\x60\\x60$/i, "").trim();
-  const data = JSON.parse(source);
+  const fence = String.fromCharCode(96).repeat(3);
+  let source = String(raw || "").trim();
+  if (source.startsWith(fence)) {
+    source = source.slice(3);
+    if (source.slice(0,4).toLowerCase() === "json") source = source.slice(4);
+  }
+  if (source.endsWith(fence)) source = source.slice(0,-3);
+  const data = JSON.parse(source.trim());
   if (data && data.error) throw new Error(String(data.error).slice(0, 300));
   const rows = Array.isArray(data.questions) ? data.questions : [];
   if (rows.length !== expectedCount) throw new Error("AI returned " + rows.length + " questions; expected " + expectedCount + ". Try again.");
