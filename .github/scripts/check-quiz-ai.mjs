@@ -139,7 +139,7 @@ must(
   "Quiz questions must support linked study playback at a video timestamp when available."
 );
 must(
-  community.includes("Results at the end") &&
+  community.includes("Your answer can be changed until you finish.") &&
   community.includes("renderCommunityQuizResult") &&
   !community.includes("Correct answer: ' + safe(q.options[Number(q.correctIndex)])"),
   "Quiz feedback and the score must be revealed after the final question, not after each answer."
