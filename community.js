@@ -690,7 +690,7 @@ function renderQuizzes() {
       '<button type="button" onclick="openCommunityQuizVideo(\'' + safe(item.id) + '\',0,false)" title="Watch video" aria-label="Watch video" class="h-8 w-8 shrink-0 rounded-lg bg-emerald-50 flex items-center justify-center text-base text-emerald-800">▶</button>' +
       '<div class="min-w-0 flex-1"><div title="' + safe(item.title) + '" class="text-[11px] font-extrabold text-emerald-950 truncate">' + safe(item.title) + '</div>' +
       '<div class="text-[8px] text-emerald-700 truncate">' + safe(meta) + '</div></div>' +
-      '<button type="button" onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" title="' + (attempts.length ? 'Try again' : 'Start quiz') + '" aria-label="' + (attempts.length ? 'Try again' : 'Start quiz') + '" class="h-8 w-9 shrink-0 rounded-lg gold-gradient text-sm font-black text-amber-950">🧠</button>' +
+      '<button type="button" onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" title="' + (attempts.length ? 'Try again' : 'Start quiz') + '" aria-label="' + (attempts.length ? 'Try again' : 'Start quiz') + '" class="h-8 w-9 shrink-0 rounded-lg gold-gradient text-sm font-black text-amber-950">▶</button>' +
       '<button type="button" title="Quiz notes" aria-label="Quiz notes" onclick="openCommunityQuizNotes(\'' + safe(item.id) + '\')" class="h-8 w-8 shrink-0 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">📝</button>' +
       '</div>' + renderQuizAttemptHistory(item.id) + '</article>';
   });
