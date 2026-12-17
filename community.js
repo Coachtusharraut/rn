@@ -1288,7 +1288,7 @@ window.loadAdminQuizWorkspace = async function (resourceId) {
   }
   selectedQuizResourceId = nextResourceId;
   const status = document.getElementById("hub-quiz-ai-status");
-  if (status) status.textContent = selectedQuizResourceId ? "Video selected. Generate its summary first." : "Select a Dr Berg video to begin."; 
+  if (status) status.textContent = selectedQuizResourceId ? "Video selected. A summary is optional. You can generate questions directly or create a summary." : "Select a Dr Berg video to begin."; 
   const notesLoad = loadAdminQuizNotes(selectedQuizResourceId);
   quizNotesLoadPromise = notesLoad;
   await Promise.all([renderAdminQuizWorkspace(selectedQuizResourceId), notesLoad]);
@@ -1530,6 +1530,46 @@ function parseAIQuestion(raw) {
   return { question: question.slice(0,300), options: options.map(function (x) { return x.slice(0,180); }), correctIndex: correctIndex, explanation: explanation.slice(0,400), videoTimestamp: Number.isInteger(timestamp) && timestamp >= 0 && timestamp <= 86400 ? timestamp : null };
 }
 
+function setQuizGenerationProgress(message, stage, busy) {
+  const active = busy === true;
+  quizGenerationBusy = active;
+
+  const status = document.getElementById("hub-quiz-ai-status");
+  if (status && message) status.textContent = String(message);
+
+  const panel = document.getElementById("hub-quiz-progress");
+  if (panel) {
+    if (active) {
+      const stageLabels = {
+        prepare: "Preparing the selected video",
+        analyze: "AI is analysing the video",
+        save: "Saving your result"
+      };
+      const label = stageLabels[String(stage || "")] || "Working on your video";
+      panel.classList.remove("hidden");
+      panel.innerHTML =
+        '<div class="flex items-center gap-2 text-[10px] font-black text-emerald-900">' +
+          '<span aria-hidden="true" class="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700"></span>' +
+          '<span>' + safe(label) + '…</span>' +
+        '</div>' +
+        '<div class="mt-2 h-1.5 overflow-hidden rounded-full bg-emerald-100">' +
+          '<div class="h-full w-1/2 animate-pulse rounded-full bg-emerald-600"></div>' +
+        '</div>' +
+        '<div class="mt-1 text-[9px] text-slate-500">Please keep this window open. Your progress will appear here.</div>';
+    } else {
+      panel.classList.add("hidden");
+      panel.textContent = "";
+    }
+  }
+
+  if (active) {
+    ["hub-quiz-summary-button", "hub-quiz-generate-button", "hub-quiz-publish-button"].forEach(function (id) {
+      const button = document.getElementById(id);
+      if (button) button.disabled = true;
+    });
+  }
+}
+
 function renderQuizSetupChecks(rows, heading) {
   const panel = document.getElementById("hub-quiz-diagnostics");
   if (!panel) return;
@@ -1548,7 +1588,19 @@ function renderQuizSetupChecks(rows, heading) {
 }
 
 window.createAdminQuizSummary = async function () {
-  if (!isAdmin() || !db() || quizGenerationBusy) return;
+  const status = document.getElementById("hub-quiz-ai-status");
+  if (!isAdmin()) {
+    if (status) status.textContent = "Verified administrator access is required to generate a summary.";
+    return;
+  }
+  if (!db()) {
+    if (status) status.textContent = "Firebase is not ready. Refresh the app and try again.";
+    return;
+  }
+  if (quizGenerationBusy) {
+    if (status) status.textContent = "Another AI task is already running. Please let it finish first.";
+    return;
+  }
   const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
   const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x && x.id === resourceId; });
   const videoUrl = normalizeQuizYouTubeUrl(item?.url || "");
@@ -1599,7 +1651,19 @@ window.createAdminQuizSummary = async function () {
 };
 
 window.generateAdminQuizQuestion = async function () {
-  if (!isAdmin() || !db() || quizGenerationBusy) return;
+  const status = document.getElementById("hub-quiz-ai-status");
+  if (!isAdmin()) {
+    if (status) status.textContent = "Verified administrator access is required to generate questions.";
+    return;
+  }
+  if (!db()) {
+    if (status) status.textContent = "Firebase is not ready. Refresh the app and try again.";
+    return;
+  }
+  if (quizGenerationBusy) {
+    if (status) status.textContent = "Another AI task is already running. Please let it finish first.";
+    return;
+  }
   const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
   const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x.id === resourceId; });
   const videoUrl = normalizeQuizYouTubeUrl(item?.url || "");
