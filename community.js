@@ -124,7 +124,7 @@ function renderFeed() {
     html += '</div>';
     if (post.text) html += '<p class="mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-800">' + safe(post.text) + '</p>';
     if (post.imageUrl) html += '<img src="' + safe(post.imageUrl) + '" alt="Community post image" loading="lazy" class="mt-3 max-h-[340px] w-full rounded-xl object-cover border border-emerald-50">';
-    html += '<div class="mt-3 pt-2 border-t border-emerald-50 flex items-center gap-4"><button onclick="toggleCommunityLike(\'' + post.id + '\')" class="text-[11px] font-bold ' + (liked ? 'text-rose-600' : 'text-slate-600') + '">' + (liked ? '♥ Liked' : '♡ Like') + ' · ' + Number(post.likeCount || (post.likes || []).length) + '</button><button onclick="openCommunityComments(\'' + post.id + '\')" class="text-[11px] font-bold text-emerald-800">💬 Comment</button></div></article>';
+    html += '<div class="mt-3 pt-2 border-t border-emerald-50 flex items-center gap-4"><button onclick="toggleCommunityLike(\'' + post.id + '\')" class="text-[11px] font-bold ' + (liked ? 'text-rose-600' : 'text-slate-600') + '">' + (liked ? '♥ Liked' : '♡ Like') + ' · ' + (post.likes || []).length + '</button><button onclick="openCommunityComments(\'' + post.id + '\')" class="text-[11px] font-bold text-emerald-800">💬 Comment</button></div></article>';
   });
   return html;
 }
