@@ -5047,6 +5047,7 @@
       return Array.isArray(row.completedTaskIds) ? row.completedTaskIds.length : Object.values(row.completedTasks || {}).filter(Boolean).length;
     }
     function getAdminRowXP(rows) { return (rows || []).reduce((sum,row) => sum + Number(row.todayXP || 0), 0); }
+    function getAdminRowActivity(row) { return getProgressRecordActivity(row) || Object.values(row?.dailyMissionCounts || {}).some(value => Number(value || 0) > 0); }
     function formatAdminDate(dateKey) {
       const parts = String(dateKey || '').split('-').map(Number);
       if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return String(dateKey || '');
@@ -5073,8 +5074,8 @@
       const todayXP = todayRow ? Number(todayRow.todayXP || 0) : (member.todayDate === today ? Number(member.todayXP || 0) : 0);
       const challengeXP = getAdminRowXP(challengeRows);
       const allXP = Number(member.totalXP || getAdminRowXP(allRows));
-      const activeChallengeDays = challengeRows.filter(row => getProgressRecordActivity(row)).length;
-      const allActiveDays = allRows.filter(row => getProgressRecordActivity(row)).length;
+      const activeChallengeDays = challengeRows.filter(getAdminRowActivity).length;
+      const allActiveDays = allRows.filter(getAdminRowActivity).length;
       const email = (state.teamPrivateMeta || []).find(meta => meta.uid === uid)?.email || '';
       const range = state.adminMemberRange || 'challenge';
       const rows = range === 'today' ? allRows.filter(row => row.date === today)
@@ -5087,9 +5088,7 @@
         const doneIds = Array.isArray(row.completedTaskIds) ? row.completedTaskIds : Object.keys(row.completedTasks || {}).filter(id => row.completedTasks[id]);
         const doneNames = (state.tasks || []).filter(task => doneIds.includes(task.id)).map(task => (task.emoji || '✓') + ' ' + task.title);
         const countParts = [];
-        if (Number(row.newContacts || 0)) countParts.push('Contacts ' + Number(row.newContacts));
-        if (Number(row.dtmCount || 0)) countParts.push('DTMs ' + Number(row.dtmCount));
-        if (Number(row.dailyMessages || row.challengeMessages || 0)) countParts.push('Messages ' + Number(row.dailyMessages || row.challengeMessages));
+        if (Number(row.dailyMessages || 0)) countParts.push('Messages today ' + Number(row.dailyMessages));
         Object.entries(row.dailyMissionCounts || {}).forEach(([key,value]) => {
           const n = Number(value || 0); if (!n) return;
           const task = (state.tasks || []).find(item => item.id === key);
@@ -5116,7 +5115,7 @@
           '<div class="admin-progress-card rounded-xl p-2 text-center"><b class="block text-sm text-emerald-950">' + challengeXP + '</b><span class="text-[8px] text-emerald-700">15-Day XP</span></div>' +
           '<div class="admin-progress-card rounded-xl p-2 text-center"><b class="block text-sm text-emerald-950">' + allXP + '</b><span class="text-[8px] text-emerald-700">All-time XP</span></div>' +
         '</div>' +
-        '<div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3"><div class="flex items-center justify-between text-[10px] text-emerald-800"><b>🏆 Challenge activity</b><b>' + Math.min(15, getChallengeDayCount(member) || activeChallengeDays) + ' / 15 days</b></div><div class="mt-2 h-2 rounded-full bg-white"><div class="h-full rounded-full bg-gradient-to-r from-lime-300 to-amber-300" style="width:' + Math.min(100, (Math.min(15, getChallengeDayCount(member) || activeChallengeDays) / 15) * 100) + '%"></div></div><div class="mt-1 text-[9px] text-emerald-700">' + allActiveDays + ' active day(s) recorded overall</div></div>' +
+        '<div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3"><div class="flex items-center justify-between text-[10px] text-emerald-800"><b>🏆 Challenge activity</b><b>' + Math.min(15, getChallengeDayCount(member) || activeChallengeDays) + ' / 15 days</b></div><div class="mt-2 h-2 rounded-full bg-white"><div class="h-full rounded-full bg-gradient-to-r from-lime-300 to-amber-300" style="width:' + Math.min(100, (Math.min(15, getChallengeDayCount(member) || activeChallengeDays) / 15) * 100) + '%"></div></div><div class="mt-2 flex flex-wrap gap-1"><span class="rounded-full bg-white px-2 py-1 text-[9px] text-emerald-800">Contacts ' + Number(member.newContacts || 0) + '</span><span class="rounded-full bg-white px-2 py-1 text-[9px] text-emerald-800">DTMs ' + Number(member.dtmCount || 0) + '</span><span class="rounded-full bg-white px-2 py-1 text-[9px] text-emerald-800">Messages ' + Number(member.challengeMessages || 0) + '</span></div><div class="mt-1 text-[9px] text-emerald-700">' + allActiveDays + ' active day(s) recorded overall</div></div>' +
         '<div class="grid grid-cols-4 gap-1">' + rangeButtons + '</div>' +
         '<div class="text-xs font-extrabold text-emerald-950">' + (range === 'today' ? 'Today' : range === 'yesterday' ? 'Yesterday' : range === 'all' ? 'All activity' : '15-day challenge') + '</div>' +
         (dailyCards || '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-4 text-center text-[11px] text-emerald-700">' + (range === 'yesterday' ? 'No saved progress for yesterday.' : 'No progress recorded in this period yet.') + '</div>') +
@@ -5149,7 +5148,7 @@
       const rows = (state.dailyProgress || []).filter(row => row && row.date >= range.start && row.date <= range.end);
       const today = getTodayKey();
       const members = (state.teamUsers || []).slice();
-      const activeRows = rows.filter(row => getProgressRecordActivity(row));
+      const activeRows = rows.filter(getAdminRowActivity);
       const activeMembers = new Set(activeRows.map(row => row.uid)).size;
       const completions = rows.reduce((sum,row) => sum + getAdminDoneCount(row), 0);
       const xp = mode === 'all' ? members.reduce((sum,member) => sum + Number(member.totalXP || 0),0) : getAdminRowXP(rows);
@@ -5196,7 +5195,7 @@
         const ownRows = rows.filter(row => row.uid === member.uid).sort((a,b) => String(a.date).localeCompare(String(b.date)));
         const allOwnRows = (state.dailyProgress || []).filter(row => row.uid === member.uid);
         const taskDone = ownRows.reduce((sum,row) => sum + getAdminDoneCount(row),0);
-        const activeDays = ownRows.filter(row => getProgressRecordActivity(row)).length;
+        const activeDays = ownRows.filter(getAdminRowActivity).length;
         const todayRow = allOwnRows.find(row => row.date === today);
         const metricValue = mode === 'all' ? Number(member.totalXP || getAdminRowXP(allOwnRows)) : mode === 'challenge' ? getAdminRowXP(ownRows) : Number(todayRow?.todayXP || (member.todayDate === today ? member.todayXP : 0) || 0);
         const metricLabel = mode === 'all' ? 'all-time XP' : 'XP';
