@@ -950,6 +950,7 @@ window.nextCommunityQuizQuestion = async function () {
     score: score,
     total: total,
     percentage: percentage,
+    xpAwarded: score,
     answers: activeQuiz.answers.slice(),
     questions: activeQuiz.questions.map(function (q) {
       return {
@@ -968,6 +969,10 @@ window.nextCommunityQuizQuestion = async function () {
     result.id = ref.id;
     quizAttempts.push(result);
     saved = true;
+    if (ctx && typeof ctx.awardQuizXP === "function" && score > 0) {
+      try { await ctx.awardQuizXP(score); }
+      catch (xpError) { console.warn("Quiz XP could not be synced:", xpError); }
+    }
   } catch (err) {
     console.warn("Quiz result could not be saved:", err);
   }
@@ -985,6 +990,7 @@ function renderCommunityQuizResult() {
   const score = questions.reduce(function (n, q, i) { return n + (Number(answers[i]) === Number(q.correctIndex) ? 1 : 0); }, 0);
   const total = questions.length;
   const percentage = total ? Math.round(score / total * 100) : 0;
+  const earnedXP = Number(activeQuiz.result?.xpAwarded ?? score) || 0;
   const review = questions.map(function (q,index) {
     const selected = Number(answers[index]);
     const correct = Number(q.correctIndex);
@@ -993,7 +999,7 @@ function renderCommunityQuizResult() {
     return '<article class="rounded-xl border border-rose-100 bg-rose-50 p-3"><div class="text-[10px] font-extrabold text-rose-900">Q' + (index+1) + ' · Review this one</div><div class="mt-1 text-[10px] font-bold text-slate-800">' + safe(q.question) + '</div><div class="mt-1 text-[9px] text-slate-600">Your answer: ' + safe(q.options?.[selected] || "Not answered") + '</div><div class="mt-1 text-[10px] font-extrabold text-emerald-900">Correct: ' + safe(q.options?.[correct] || "") + '</div>' + (q.explanation ? '<div class="mt-1 text-[9px] leading-relaxed text-slate-600">' + safe(q.explanation) + '</div>' : '') + '<button type="button" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',' + timestamp + ',true)" class="mt-2 rounded-lg bg-white px-3 py-2 text-[9px] font-extrabold text-emerald-800 border border-emerald-200">▶ Review video' + (q.videoTimestamp != null ? ' · ' + formatQuizTimestamp(timestamp) : '') + '</button></article>';
   }).join("");
   const notes = getQuizNoteRecord(activeQuiz.resourceId);
-  root.innerHTML = '<div class="py-4 text-center"><div class="text-4xl mb-2">' + (percentage >= 85 ? '🏆' : percentage >= 60 ? '👏' : '🌱') + '</div><div class="text-lg font-black text-emerald-950">' + score + ' / ' + total + ' correct</div><div class="mt-1 text-xs text-emerald-700">' + percentage + '% · ' + safe(activeQuiz.title) + '</div><div class="mt-1 text-[9px] text-slate-500">Attempt ' + activeQuiz.attemptNumber + ' · ' + (activeQuiz.resultSaved ? 'Saved to your history' : 'Could not save history — check connection') + '</div></div>' +
+  root.innerHTML = '<div class="py-4 text-center"><div class="text-4xl mb-2">' + (percentage >= 85 ? '🏆' : percentage >= 60 ? '👏' : '🌱') + '</div><div class="text-lg font-black text-emerald-950">' + score + ' / ' + total + ' correct</div><div class="mt-1 text-xs text-emerald-700">' + percentage + '% · +' + earnedXP + ' XP · ' + safe(activeQuiz.title) + '</div><div class="mt-1 text-[9px] text-slate-500">Attempt ' + activeQuiz.attemptNumber + ' · ' + (activeQuiz.resultSaved ? 'Saved to your history' : 'Could not save history — check connection') + '</div></div>' +
     '<div class="mb-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3"><div class="text-xs font-extrabold text-emerald-950">📖 Review your answers</div><div class="mt-2 space-y-2">' + review + '</div></div>' +
     '<section class="mt-2 flex items-center justify-end gap-2"><button type="button" title="Add final note" aria-label="Add final note" onclick="toggleCommunityQuizResultNote()" class="h-8 w-8 rounded-full border border-amber-200 bg-amber-50 text-sm text-amber-900">📝</button><button type="button" title="All my quiz notes" aria-label="All my quiz notes" onclick="openCommunityQuizNotes(\'' + safe(activeQuiz.resourceId) + '\')" class="h-8 w-8 rounded-full border border-emerald-200 bg-white text-sm text-emerald-800">📒</button></section>' +
     (activeQuiz.resultNoteOpen ? '<section class="mt-2 rounded-xl border border-amber-100 bg-amber-50/60 p-3"><textarea id="community-quiz-result-note" rows="3" maxlength="12000" class="w-full rounded-lg border border-amber-100 bg-white p-2 text-[10px] text-slate-800" placeholder="Add a final learning or reminder…">' + safe(notes.generalNotes || activeQuiz.generalNotes || "") + '</textarea><button type="button" onclick="saveCommunityQuizResultNote()" class="mt-1 rounded-lg bg-amber-500 px-3 py-2 text-[9px] font-extrabold text-amber-950">Save</button></section>' : '') +
