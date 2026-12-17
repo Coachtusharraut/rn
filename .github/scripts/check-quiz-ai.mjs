@@ -131,6 +131,47 @@ must(
   "The admin UI must explain arbitrary question counts and offer optional summary saving."
 );
 
+must(
+  community.includes("videoTimestamp") &&
+  community.includes("openCommunityQuizVideo") &&
+  community.includes("formatQuizTimestamp"),
+  "Quiz questions must support linked study playback at a video timestamp when available."
+);
+must(
+  community.includes("Results at the end") &&
+  community.includes("renderCommunityQuizResult") &&
+  !community.includes("Correct answer: ' + safe(q.options[Number(q.correctIndex)])"),
+  "Quiz feedback and the score must be revealed after the final question, not after each answer."
+);
+must(
+  community.includes("window.reattemptCommunityQuiz") &&
+  community.includes("attemptNumber: attempts.length + 1") &&
+  community.includes("renderQuizAttemptHistory") &&
+  community.includes("quiz_attempts"),
+  "Members must be able to reattempt quizzes and see a saved attempt history."
+);
+must(
+  community.includes('baseCol("quiz_notes")') &&
+  community.includes("window.openCommunityQuizNotes") &&
+  community.includes("window.saveCommunityQuizQuestionNote") &&
+  community.includes("window.saveCommunityQuizResultNote") &&
+  community.includes("My quiz notes"),
+  "Quiz notes must be savable per question and overall, with a notes library in the quiz section."
+);
+must(
+  index.includes("watchSessionId") &&
+  index.includes("secondsDelta") &&
+  index.includes("xpDelta") &&
+  index.includes("quizReturnToQuiz") &&
+  index.includes("startAtSeconds"),
+  "Video playback must reward each new viewing session by minute and return to the active quiz."
+);
+must(
+  !rules.includes("request.resource.data.total == 5") &&
+  rules.includes("request.resource.data.answers.size() == request.resource.data.total") &&
+  rules.includes("quiz_notes/{noteId}"),
+  "Firestore must accept variable-length quiz attempts and private per-user quiz notes."
+);
 console.log("PASS: Gemini 3.x model configuration");
 console.log("PASS: App Check / reCAPTCHA token validation");
 console.log("PASS: Firebase AI Logic backend selection");
@@ -141,5 +182,10 @@ console.log("PASS: Team progress dashboard and member drill-down");
 console.log("PASS: Friendly admin theme and font");
 console.log("PASS: Variable-count publishing and member quiz scoring");
 console.log("PASS: Optional summary-to-private-notes saving");
+console.log("PASS: Quiz video timestamps and in-quiz review playback");
+console.log("PASS: End-only quiz results and unlimited attempt history");
+console.log("PASS: Private overall and question-wise quiz notes");
+console.log("PASS: Repeat-view playback XP and quiz return navigation");
+console.log("PASS: Variable-length attempts and private quiz-notes Firestore rules");
 console.log("PASS: Community module cache version");
 console.log("All static AI quiz checks passed.");
