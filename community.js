@@ -24,6 +24,8 @@ let quizUserDataLoadedUid = "";
 let quizUserDataLoadingUid = "";
 let quizNotesListOpen = false;
 let quizNotesOpenResourceId = "";
+let quizNotesReturnToQuiz = false;
+let quizUserDataLoadPromise = null;
 let activeGame = null;
 let gameConfig = { title: "Eagle Memory Match", description: "Match the pairs. Fewer moves and less time means a better score." };
 let unsubs = [];
@@ -94,6 +96,8 @@ export function mount(context) {
   quizUserDataLoadingUid = "";
   quizNotesListOpen = false;
   quizNotesOpenResourceId = "";
+  quizNotesReturnToQuiz = false;
+  quizUserDataLoadPromise = null;
   if (!uid) return;
   try {
     unsubs.push(onSnapshot(query(baseCol("community_posts"), orderBy("createdAt", "desc"), limit(50)), function (snap) {
@@ -605,30 +609,37 @@ function getQuizNoteRecord(resourceId) {
   };
 }
 async function loadQuizUserData() {
-  if (!uid || quizUserDataLoadedUid === uid || quizUserDataLoadingUid === uid) return;
-  quizUserDataLoadingUid = uid;
+  if (!uid || quizUserDataLoadedUid === uid) return;
+  if (quizUserDataLoadingUid === uid && quizUserDataLoadPromise) return quizUserDataLoadPromise;
   const loadUid = uid;
-  try {
-    const results = await Promise.all([
-      getDocs(query(baseCol("quiz_attempts"), where("uid", "==", loadUid))),
-      getDocs(query(baseCol("quiz_notes"), where("uid", "==", loadUid)))
-    ]);
-    if (uid !== loadUid) return;
-    quizAttempts = results[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
-    quizNotes = results[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
-    quizUserDataLoadedUid = loadUid;
-  } catch (err) {
-    console.warn("Quiz history or notes could not be loaded:", err);
-    quizUserDataLoadedUid = loadUid;
-  } finally {
-    quizUserDataLoadingUid = "";
-    if (uid === loadUid && currentView === "quizzes") renderCurrent();
-  }
+  quizUserDataLoadingUid = loadUid;
+  quizUserDataLoadPromise = (async function () {
+    try {
+      const results = await Promise.all([
+        getDocs(query(baseCol("quiz_attempts"), where("uid", "==", loadUid))),
+        getDocs(query(baseCol("quiz_notes"), where("uid", "==", loadUid)))
+      ]);
+      if (uid !== loadUid) return;
+      quizAttempts = results[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      quizNotes = results[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      quizUserDataLoadedUid = loadUid;
+    } catch (err) {
+      console.warn("Quiz history or notes could not be loaded:", err);
+      quizUserDataLoadedUid = loadUid;
+    } finally {
+      quizUserDataLoadingUid = "";
+      quizUserDataLoadPromise = null;
+      if (uid === loadUid && currentView === "quizzes") renderCurrent();
+    }
+  })();
+  return quizUserDataLoadPromise;
 }
 async function saveQuizNoteRecord(resourceId, changes) {
   if (!uid || !resourceId) throw new Error("Your quiz notes could not be identified. Please sign in again.");
   const previous = getQuizNoteRecord(resourceId);
-  const next = Object.assign({}, previous, changes, {
+  const storedPrevious = Object.assign({}, previous);
+  delete storedPrevious.id;
+  const next = Object.assign({}, storedPrevious, changes, {
     uid: uid,
     resourceId: resourceId,
     resourceTitle: String(changes.resourceTitle || previous.resourceTitle || (ctx.getTVItems?.() || []).find(function (x) { return x.id === resourceId; })?.title || resourceId).slice(0, 200),
@@ -673,6 +684,8 @@ function renderQuizzes() {
   return html;
 }
 window.openCommunityQuizNotes = function (resourceId) {
+  quizNotesReturnToQuiz = !!activeQuiz;
+  if (activeQuiz) document.getElementById("modal-community-quiz")?.classList.add("hidden");
   quizNotesListOpen = true;
   quizNotesOpenResourceId = String(resourceId || "");
   renderCurrent();
@@ -680,7 +693,11 @@ window.openCommunityQuizNotes = function (resourceId) {
 window.closeCommunityQuizNotes = function () {
   quizNotesListOpen = false;
   quizNotesOpenResourceId = "";
-  renderCurrent();
+  if (quizNotesReturnToQuiz && activeQuiz) {
+    quizNotesReturnToQuiz = false;
+    document.getElementById("modal-community-quiz")?.classList.remove("hidden");
+    renderActiveQuiz();
+  } else { quizNotesReturnToQuiz = false; renderCurrent(); }
 };
 window.saveCommunityQuizNotesView = async function () {
   const resourceId = quizNotesOpenResourceId;
@@ -805,7 +822,7 @@ function renderActiveQuiz() {
   const current = activeQuiz.index + 1;
   const progress = Math.round((current / total) * 100);
   const chosen = activeQuiz.selected;
-  const timestamp = Number.isFinite(Number(q.videoTimestamp)) && Number(q.videoTimestamp) >= 0 ? Number(q.videoTimestamp) : null;
+  const timestamp = q.videoTimestamp != null && Number.isFinite(Number(q.videoTimestamp)) && Number(q.videoTimestamp) >= 0 ? Number(q.videoTimestamp) : null;
   const watchLabel = timestamp !== null ? "▶ Review video · " + formatQuizTimestamp(timestamp) : "▶ Watch video";
   let html = '<div class="flex items-center justify-between gap-2"><div class="text-[9px] font-black tracking-wider text-emerald-700">QUESTION ' + current + ' OF ' + total + '</div><div class="text-[9px] text-slate-500">Attempt ' + activeQuiz.attemptNumber + '</div></div><div class="mt-2 h-1.5 rounded-full bg-emerald-100"><div class="h-full rounded-full bg-emerald-500" style="width:' + progress + '%"></div></div>';
   html += '<div class="mt-3 flex items-center justify-between gap-2"><h3 class="text-sm font-black leading-relaxed text-emerald-950">' + safe(q.question) + '</h3><button type="button" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',' + (timestamp === null ? '0' : timestamp) + ',true)" class="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-2 text-[9px] font-extrabold text-emerald-800">' + watchLabel + '</button></div><div class="mt-3 space-y-2">';
@@ -888,7 +905,7 @@ window.nextCommunityQuizQuestion = async function () {
         options: Array.isArray(q.options) ? q.options.map(function (option) { return String(option || "").slice(0, 180); }) : [],
         correctIndex: Number(q.correctIndex),
         explanation: String(q.explanation || "").slice(0, 400),
-        videoTimestamp: Number.isFinite(Number(q.videoTimestamp)) ? Number(q.videoTimestamp) : null
+        videoTimestamp: q.videoTimestamp == null ? null : (Number.isFinite(Number(q.videoTimestamp)) ? Number(q.videoTimestamp) : null)
       };
     }),
     createdAt: Date.now()
@@ -920,7 +937,7 @@ function renderCommunityQuizResult() {
     const selected = Number(answers[index]);
     const correct = Number(q.correctIndex);
     if (selected === correct) return '<details class="rounded-lg border border-emerald-100 bg-emerald-50 p-2"><summary class="cursor-pointer text-[10px] font-bold text-emerald-900">✓ Q' + (index+1) + ' · Correct</summary><div class="mt-1 text-[10px] text-emerald-800">' + safe(q.question) + '</div></details>';
-    const timestamp = Number.isFinite(Number(q.videoTimestamp)) && Number(q.videoTimestamp) >= 0 ? Number(q.videoTimestamp) : 0;
+    const timestamp = q.videoTimestamp != null && Number.isFinite(Number(q.videoTimestamp)) && Number(q.videoTimestamp) >= 0 ? Number(q.videoTimestamp) : 0;
     return '<article class="rounded-xl border border-rose-100 bg-rose-50 p-3"><div class="text-[10px] font-extrabold text-rose-900">Q' + (index+1) + ' · Review this one</div><div class="mt-1 text-[10px] font-bold text-slate-800">' + safe(q.question) + '</div><div class="mt-1 text-[9px] text-slate-600">Your answer: ' + safe(q.options?.[selected] || "Not answered") + '</div><div class="mt-1 text-[10px] font-extrabold text-emerald-900">Correct: ' + safe(q.options?.[correct] || "") + '</div>' + (q.explanation ? '<div class="mt-1 text-[9px] leading-relaxed text-slate-600">' + safe(q.explanation) + '</div>' : '') + '<button type="button" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',' + timestamp + ',true)" class="mt-2 rounded-lg bg-white px-3 py-2 text-[9px] font-extrabold text-emerald-800 border border-emerald-200">▶ Review video' + (q.videoTimestamp != null ? ' · ' + formatQuizTimestamp(timestamp) : '') + '</button></article>';
   }).join("");
   const notes = getQuizNoteRecord(activeQuiz.resourceId);
