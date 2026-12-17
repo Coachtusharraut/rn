@@ -658,7 +658,15 @@ function renderQuizAttemptHistory(resourceId) {
   return '<details class="mt-2 rounded-lg border border-emerald-100 bg-emerald-50/60 p-2"><summary class="cursor-pointer text-[10px] font-extrabold text-emerald-800">📚 Attempt history · ' + rows.length + '</summary>' +
     rows.map(function (attempt,index) {
       const date = Number(attempt.createdAt || 0) ? new Date(Number(attempt.createdAt)).toLocaleString("en-IN", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) : "Saved attempt";
-      return '<div class="mt-2 flex items-center justify-between gap-2 border-t border-emerald-100 pt-2"><span class="text-[9px] text-slate-600">' + (Number(attempt.attemptNumber || index + 1)) + '. ' + safe(date) + '</span><b class="text-[10px] text-emerald-900">' + Number(attempt.score || 0) + '/' + Number(attempt.total || 0) + ' · ' + Number(attempt.percentage || 0) + '%</b></div>';
+      const questions = Array.isArray(attempt.questions) ? attempt.questions : [];
+      const answerReview = questions.map(function (question, questionIndex) {
+        const selected = Number(attempt.answers?.[questionIndex]);
+        const correct = Number(question.correctIndex);
+        const isCorrect = selected === correct;
+        return '<div class="mt-1 border-t border-emerald-100 pt-1"><div class="text-[9px] font-bold ' + (isCorrect ? 'text-emerald-800' : 'text-rose-700') + '">' + (isCorrect ? '✓' : '↻') + ' Q' + (questionIndex+1) + '. ' + safe(question.question || '') + '</div>' +
+          (!isCorrect ? '<div class="text-[9px] text-slate-600">Correct: ' + safe(question.options?.[correct] || '') + '</div>' : '') + '</div>';
+      }).join("");
+      return '<details class="mt-2 rounded-lg border border-emerald-100 bg-white p-2"><summary class="flex items-center justify-between gap-2 cursor-pointer"><span class="text-[9px] font-bold text-slate-600">' + (Number(attempt.attemptNumber || index + 1)) + '. ' + safe(date) + '</span><b class="text-[10px] text-emerald-900">' + Number(attempt.score || 0) + '/' + Number(attempt.total || 0) + ' · ' + Number(attempt.percentage || 0) + '%</b></summary>' + (answerReview || '<div class="mt-1 text-[9px] text-slate-500">Answer review was not saved for this older attempt.</div>') + '</details>';
     }).join("") + '</details>';
 }
 function renderQuizzes() {
