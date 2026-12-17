@@ -5068,8 +5068,8 @@
         getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid))
       ));
       const profiles = snapshots.map((snap,index) => snap.exists()
-        ? { uid: candidateUids[index], ...snap.data() }
-        : { uid: candidateUids[index] }).filter(member => {
+        ? { uid: candidateUids[index], ...snap.data(), _profileExists: true }
+        : { uid: candidateUids[index], _profileExists: false }).filter(member => {
           const row = datedRows.find(item => item.uid === member.uid);
           const sessions = Object.values(member.tvWatchProgress || {}).some(entry =>
             Object.values(entry?.sessions || {}).some(session =>
@@ -5113,6 +5113,7 @@
         let totalXpRemoved = 0;
         const updatedProfiles = new Map();
         const profileWrites = profiles.map(async member => {
+          if (!member._profileExists) return;
           const uid = member.uid;
           const clearedDates = Array.isArray(member.clearedProgressDates) ? member.clearedProgressDates : [];
           if (clearedDates.includes(date)) return;
