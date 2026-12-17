@@ -72,6 +72,36 @@ must(
   index.includes("community.js?v=20261217."),
   "The deployed page must bust the cached community module after a quiz change."
 );
+must(
+  /questions\\.length\\s*>\\s*0/.test(community) &&
+  !/questions\\.length\\s*===?\\s*5/.test(community) &&
+  !/questions\\.length\\s*!==\\s*5/.test(community),
+  "Published member quizzes must accept any non-empty question count."
+);
+must(
+  community.includes("activeQuiz.questions.length - 1") &&
+  community.includes("total: total") &&
+  community.includes("QUESTION ' + current + ' OF ' + total"),
+  "Member quiz navigation and scoring must use the actual question count."
+);
+must(
+  community.includes('filter(function (d) { return d.resourceId === resourceId && (d.status === "approved" || d.status === "published"); })') &&
+  community.includes("if (!approved.length)") &&
+  !community.includes(".slice(0,5)"),
+  "Publishing must include every approved and already-published question without a five-question cap."
+);
+must(
+  community.includes("window.saveAdminQuizSummaryToNotes") &&
+  community.includes("resource_notes") &&
+  community.includes("QUIZ_SUMMARY_START_MARKER") &&
+  community.includes("Your previous notes were preserved."),
+  "The optional summary-to-private-notes action must append/replace only its own marked summary block."
+);
+must(
+  index.includes("Save summary to my notes") &&
+  index.includes("one question, two, ten, fifty or any number"),
+  "The admin UI must explain arbitrary question counts and offer optional summary saving."
+);
 
 console.log("PASS: Gemini 3.x model configuration");
 console.log("PASS: App Check / reCAPTCHA token validation");
@@ -79,5 +109,7 @@ console.log("PASS: Firebase AI Logic backend selection");
 console.log("PASS: YouTube video URL validation and video input path");
 console.log("PASS: Summary-first, one-question-at-a-time flow");
 console.log("PASS: Admin live setup diagnostic UI");
+console.log("PASS: Variable-count publishing and member quiz scoring");
+console.log("PASS: Optional summary-to-private-notes saving");
 console.log("PASS: Community module cache version");
 console.log("All static AI quiz checks passed.");
