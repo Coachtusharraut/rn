@@ -2412,7 +2412,20 @@
     function communityContext() {
       return { db: db, storage: storage, state: state, appId: appId, firebaseConfig: firebaseConfig,
         getUser: () => state.user, isAdmin: () => isAdminUser(),
-        getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
+        getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity,
+        awardQuizXP: async (points) => {
+          const earned = Math.max(0, Math.floor(Number(points) || 0));
+          if (!earned || !state.user) return false;
+          ensureTodayMissionState();
+          state.profile.todayXP = Math.max(0, Number(state.profile.todayXP || 0) + earned);
+          state.profile.totalXP = Math.max(0, Number(state.profile.totalXP || 0) + earned);
+          refreshDailyMissionActivity();
+          saveLocalProfileCache();
+          renderAll();
+          const saved = await syncUserProfile();
+          showToast('+' + earned + ' XP · quiz correct answers', '🧠');
+          return saved;
+        } };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
     import('./community.js?v=20261217.26').then((module) => {
