@@ -332,6 +332,13 @@ function refreshCurrentQuizButton() {
 }
 export function refreshQuizButton() { refreshCurrentQuizButton(); }
 
+export async function markNotificationsRead() {
+  const unread = communityNotifications.filter(function (n) { return !n.read; });
+  await Promise.all(unread.map(async function (n) {
+    try { await updateDoc(doc(notificationsCol(uid), n.id), { read: true }); } catch (_) {}
+  }));
+}
+
 function renderGames() {
   return '<section class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-amber-50 p-3"><div class="flex items-center justify-between"><div><div class="text-sm font-black text-emerald-950">🎮 ' + safe(gameConfig.title || "Eagle Memory Match") + '</div><div class="mt-1 text-[10px] text-emerald-800">' + safe(gameConfig.description || "Match all the pairs.") + '</div></div><span class="rounded-full bg-white px-2 py-1 text-[9px] font-black text-emerald-800">DEMO</span></div><button onclick="startMemoryGame()" class="mt-3 w-full rounded-xl bg-emerald-800 py-2.5 text-xs font-black text-white">Play now</button></section><div id="community-game-stage" class="mt-3"></div><div class="mt-4"><div class="text-xs font-black text-emerald-950 mb-2">Recent scores</div><div id="community-game-scores" class="space-y-2"><div class="text-[10px] text-slate-500">Loading scores…</div></div></div>';
 }
