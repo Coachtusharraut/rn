@@ -1299,6 +1299,57 @@ function setQuizGenerationProgress(message, stage, busy) {
   if (button) button.disabled = !!busy;
 }
 
+window.createAdminQuizSummary = async function () {
+  if (!isAdmin() || !db() || quizGenerationBusy) return;
+  const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
+  const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x && x.id === resourceId; });
+  const videoUrl = normalizeQuizYouTubeUrl(item?.url || "");
+  if (!resourceId || !videoUrl) {
+    setQuizGenerationProgress(resourceId ? "This resource is not a supported public or unlisted YouTube video." : "Choose a Dr Berg video first.", "", false);
+    return;
+  }
+  let finalMessage = "";
+  try {
+    setQuizGenerationProgress("Step 1 of 3 · Preparing the selected video…", "prepare", true);
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+    const model = await getQuizAIModel();
+    setQuizGenerationProgress("Step 2 of 3 · Gemini is analysing the video audio and frames…", "analyze", true);
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+    const summaryPrompt = [
+      "You are preparing a clear study summary for an RN Champions training video.",
+      "Analyze the attached public or unlisted YouTube video itself. Listen to the spoken audio and inspect relevant visual frames. Use only information supported by the video. Do not add outside facts or guess where the video is unclear.",
+      "Write a useful, beginner-friendly summary in simple language. Include the central idea, main teaching points, practical examples or recommendations mentioned, and important terms. Preserve the speaker's intended meaning. Do not create quiz questions.",
+      "Return valid JSON only in this exact shape: { \"summary\": string }. Use short headings and bullet points where appropriate. If the video is inaccessible or unclear, return { \"error\": \"brief reason\" }. Do not include markdown fences or text outside JSON.",
+      "Video title: " + String(item?.title || resourceId).slice(0,200)
+    ].join("\n\n");
+    const response = await model.generateContent([{ fileData: { mimeType: "video/mp4", fileUri: videoUrl } }, summaryPrompt]);
+    const data = parseAIJsonObject(response.response.text());
+    const summary = String(data.summary || "").trim();
+    if (!summary) throw new Error(String(data.error || "Gemini did not return a usable summary. Try again."));
+    setQuizGenerationProgress("Step 3 of 3 · Saving your video summary…", "save", true);
+    await setDoc(baseDoc("quiz_video_summaries", resourceId), {
+      resourceId: resourceId,
+      resourceTitle: String(item?.title || resourceId).slice(0,200),
+      sourceType: "youtube_video",
+      sourceUrl: videoUrl,
+      summary: summary.slice(0,14000),
+      createdAt: Date.now(),
+      createdBy: uid
+    });
+    selectedQuizSummary = summary.slice(0,14000);
+    quizSummaryResourceId = resourceId;
+    finalMessage = "Video summary created and saved. It is optional; you can now save it to your notes or generate questions directly.";
+  } catch (err) {
+    console.error("AI video summary generation failed:", err);
+    finalMessage = "Could not create the summary: " + String(err?.message || "Please try again.");
+  } finally {
+    setQuizGenerationProgress("", "", false);
+    const status = document.getElementById("hub-quiz-ai-status");
+    if (status && finalMessage) status.textContent = finalMessage;
+    await renderAdminQuizWorkspace(resourceId);
+  }
+};
+
 window.generateAdminQuizQuestion = async function () {
   if (!isAdmin() || !db() || quizGenerationBusy) return;
   const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
@@ -1340,45 +1391,6 @@ window.generateAdminQuizQuestion = async function () {
       quizSummaryResourceId = resourceId;
     }
 
-    if (!selectedQuizSummary) {
-      setQuizGenerationProgress("Step 2 of 4 · Connecting to Gemini…", "connect", true);
-      await new Promise(function (resolve) { requestAnimationFrame(resolve); });
-      const model = await getQuizAIModel();
-
-      setQuizGenerationProgress("Step 3 of 4 · Gemini is reading the video audio and frames to create your summary…", "analyze", true);
-      await new Promise(function (resolve) { requestAnimationFrame(resolve); });
-      const summaryPrompt = [
-        "You are preparing a clear study summary for an RN Champions training video.",
-        "Analyze the attached public or unlisted YouTube video itself. Listen to the spoken audio and inspect relevant visual frames. Use only information supported by the video. Do not add outside facts or guess where the video is unclear.",
-        "Write a useful, beginner-friendly summary in simple language. Include the central idea, the main teaching points, practical examples or recommendations mentioned, and important terms. Preserve the speaker's intended meaning. Do not create quiz questions yet.",
-        "Return valid JSON only in this exact shape: { \"summary\": string }. The summary should be structured with short headings and bullet points where appropriate, and should be detailed enough to support multiple distinct quiz questions. If the video is inaccessible or unclear, return { \"error\": \"brief reason\" }. Do not include markdown fences or text outside JSON.",
-        "Video title: " + String(item?.title || resourceId).slice(0,200)
-      ].join("\n\n");
-      const videoPart = { fileData: { mimeType: "video/mp4", fileUri: videoUrl } };
-      const response = await model.generateContent([videoPart, summaryPrompt]);
-      const data = parseAIJsonObject(response.response.text());
-      const summary = String(data.summary || "").trim();
-      if (!summary) throw new Error("Gemini did not return a usable summary. Try again.");
-      
-      setQuizGenerationProgress("Step 4 of 4 · Saving your video summary…", "save", true);
-      await setDoc(baseDoc("quiz_video_summaries", resourceId), {
-        resourceId: resourceId,
-        resourceTitle: String(item?.title || resourceId).slice(0,200),
-        sourceType: "youtube_video",
-        sourceUrl: videoUrl,
-        summary: summary.slice(0,14000),
-        createdAt: Date.now(),
-        createdBy: uid
-      });
-      selectedQuizSummary = summary.slice(0,14000);
-      quizSummaryResourceId = resourceId;
-      finalMessage = "Video summary is ready and saved. Read it below; your next click will generate Question 1.";
-      return;
-    }
-
-    if (quizSummaryResourceId !== resourceId) {
-      throw new Error("The saved summary does not match the selected video. Please select the video again.");
-    }
     if (quizNotesResourceId !== resourceId) {
       quizNotesLoadPromise = loadAdminQuizNotes(resourceId);
     }
@@ -1393,8 +1405,10 @@ window.generateAdminQuizQuestion = async function () {
 
     const prompt = [
       "You are creating a beginner-friendly multiple-choice quiz for an RN Champions training video.",
-      "Use the following saved AI summary of the selected video as the primary source. It represents the video content. Do not add facts that are not supported by the summary.",
-      "VIDEO SUMMARY:\n" + selectedQuizSummary,
+      "Analyze the attached video itself. Listen to its spoken audio and inspect relevant visual frames. Use only information supported by the video. Do not require or assume a pre-created summary. Do not add outside facts.",
+      selectedQuizSummary && quizSummaryResourceId === resourceId
+        ? "OPTIONAL SAVED VIDEO SUMMARY (supplementary context only):\\n" + selectedQuizSummary
+        : "No video summary was created. Analyse the video directly and create the question from its content.",
       savedNotesForQuiz ? "The administrator chose to include these saved private RN TV notes as supplementary learning material. Do not present note-only details as if they appeared in the video:\n" + savedNotesForQuiz : "Do not use saved private RN TV notes; they were not selected.",
       additionalContext ? "Additional admin context for this quiz, separate from saved notes. Use only as supplementary material and do not misattribute it to the video:\n" + additionalContext : "No additional admin context was supplied.",
       "Create exactly ONE distinct multiple-choice question. It must have one clear question, exactly four concise answer options, one correctIndex from 0 to 3, and one short explanation.",
@@ -1405,9 +1419,9 @@ window.generateAdminQuizQuestion = async function () {
       "Video title: " + String(item?.title || resourceId).slice(0,200)
     ].join("\n\n");
 
-    setQuizGenerationProgress("Step 3 of 4 · Gemini is drafting one question from the saved summary…", "analyze", true);
+    setQuizGenerationProgress("Step 3 of 4 · Gemini is analysing the video and drafting one question…", "analyze", true);
     await new Promise(function (resolve) { requestAnimationFrame(resolve); });
-    const response = await model.generateContent(prompt);
+    const response = await model.generateContent([{ fileData: { mimeType: "video/mp4", fileUri: videoUrl } }, prompt]);
     const question = parseAIQuestion(JSON.stringify(parseAIJsonObject(response.response.text())));
     const questionKey = question.question.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
     if (matching.some(function (d) {
@@ -1456,10 +1470,14 @@ async function renderAdminQuizWorkspace(resourceId) {
   const root = document.getElementById("hub-quiz-approval-queue");
   const generateButton = document.getElementById("hub-quiz-generate-button");
   const publishButton = document.getElementById("hub-quiz-publish-button");
+  const summaryButton = document.getElementById("hub-quiz-summary-button");
   if (!root || !isAdmin()) return;
+  if (summaryButton) summaryButton.disabled = !resourceId || quizGenerationBusy;
   if (!resourceId) {
     root.innerHTML = '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">Choose a video to generate and review its questions.</div>';
-    if (generateButton) { generateButton.disabled = true; generateButton.textContent = "1. Generate video summary"; }
+    if (generateButton) { generateButton.disabled = true; generateButton.textContent = "Generate Questions Directly"; }
+    const summaryButton = document.getElementById("hub-quiz-summary-button");
+    if (summaryButton) summaryButton.disabled = true;
     if (publishButton) publishButton.disabled = true;
     return;
   }
@@ -1491,9 +1509,7 @@ async function renderAdminQuizWorkspace(resourceId) {
         generateButton.textContent = "Review the current question first";
       } else {
         generateButton.disabled = false;
-        generateButton.textContent = selectedQuizSummary
-          ? "Generate Question " + (approvedCount + 1)
-          : "1. Generate video summary";
+        generateButton.textContent = "Generate Question " + (approvedCount + 1) + " Directly";
       }
     }
 
@@ -1528,9 +1544,7 @@ async function renderAdminQuizWorkspace(resourceId) {
         ? awaitingPublishCount + (awaitingPublishCount === 1 ? " question is approved and ready to publish." : " questions are approved and ready to publish.") + " You can publish now or generate more."
         : approvedCount > 0
           ? "Your " + approvedCount + (approvedCount === 1 ? "-question quiz is published." : "-question quiz is published.") + " Generate another question to expand it, then publish the update."
-          : selectedQuizSummary
-            ? "Summary saved. Generate the first question when you are ready."
-            : "Generate the video summary first. No questions will be created in the same request.";
+          : "You can generate questions directly from this video, with or without creating a summary.";
       root.innerHTML = summaryHtml + approvedHtml +
         '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">' + queueMessage + '</div>';
     }
