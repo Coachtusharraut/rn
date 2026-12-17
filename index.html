@@ -1384,8 +1384,8 @@
             <p class="text-[9px] text-emerald-700 font-bold">Celebrate progress. Grow together.</p>
           </div>
           <div class="lb-filter-pills" role="group" aria-label="Leaderboard period">
-            <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="lb-filter-btn">Today</button>
-            <button id="lb-filter-weekly" onclick="setLeaderboardFilter('weekly')" class="lb-filter-btn active">Weekly</button>
+            <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="lb-filter-btn active">Today</button>
+            <button id="lb-filter-weekly" onclick="setLeaderboardFilter('weekly')" class="lb-filter-btn">Weekly</button>
             <button id="lb-filter-all" onclick="setLeaderboardFilter('all')" class="lb-filter-btn">All Time</button>
           </div>
         </div>
@@ -2319,7 +2319,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.3').then((module) => {
+    import('./community.js?v=20261217.4').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
