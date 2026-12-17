@@ -1,6 +1,6 @@
 import {
   collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-  onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove
+  onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
 import { DEFAULT_ROADMAP } from "./coach-roadmap.js?v=20261217.2";
@@ -24,6 +24,8 @@ let adminRoadmapDay = 1;
 let quizDrafts = [];
 let selectedQuizResourceId = "";
 let quizAIModelPromise = null;
+let communityPhotoCache = new Map();
+let communityPhotoObserver = null;
 
 const DEFAULT_INFO = {
   videoUrl: "",
@@ -43,6 +45,7 @@ function appId() { return ctx && ctx.appId || "rn-team-app"; }
 function baseCol(name) { return collection(db(), "artifacts", appId(), "public", "data", name); }
 function baseDoc(name, id) { return doc(db(), "artifacts", appId(), "public", "data", name, id); }
 function commentsCol(postId) { return collection(db(), "artifacts", appId(), "public", "data", "community_posts", postId, "comments"); }
+function communityMediaCol(postId) { return collection(db(), "artifacts", appId(), "public", "data", "community_posts", postId, "media"); }
 function notificationsCol(toUid) { return collection(db(), "artifacts", appId(), "public", "data", "community_notifications", toUid, "items"); }
 
 function notifyMain() {
@@ -117,6 +120,7 @@ export function renderCurrent() {
   if (currentView === "quizzes") html += renderQuizzes();
   if (currentView === "games") html += renderGames();
   root.innerHTML = html;
+  if (currentView === "feed") loadCommunityPostImages(root);
   if (currentView === "games") loadGameScores();
 }
 window.showCommunityView = function (view) {
@@ -127,7 +131,7 @@ function renderFeed() {
   let html = '<section class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
   html += '<div class="flex items-center gap-2 mb-2"><div class="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-lg">🦅</div><div><div class="text-xs font-black text-emerald-950">Share your progress</div><div class="text-[9px] text-emerald-700">A workout, a learning, a small win…</div></div></div>';
   html += '<textarea id="community-post-text" rows="3" maxlength="1000" placeholder="What did you learn or achieve today?" class="w-full rounded-xl border border-emerald-100 bg-[#FCFDF9] p-3 text-xs text-slate-800 outline-none focus:border-emerald-400"></textarea>';
-  html += '<div class="mt-2 flex items-center gap-2"><select id="community-post-category" class="min-w-0 flex-1 rounded-lg border border-emerald-100 bg-white p-2 text-[10px] text-emerald-900"><option>Progress</option><option>Workout</option><option>Learning</option><option>Client Work</option><option>Personal Growth</option><option>Achievement</option></select><label class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-800">📷 Photo<input id="community-post-photo" type="file" accept="image/*" class="hidden" onchange="communityPhotoSelected(this.files[0])"></label><button onclick="publishCommunityPost()" class="rounded-lg bg-emerald-700 px-4 py-2 text-[10px] font-black text-white">Post</button></div>';
+  html += '<div class="mt-2 flex items-center gap-2"><select id="community-post-category" class="min-w-0 flex-1 rounded-lg border border-emerald-100 bg-white p-2 text-[10px] text-emerald-900"><option>Progress</option><option>Workout</option><option>Learning</option><option>Client Work</option><option>Personal Growth</option><option>Achievement</option></select><label class="relative overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-800">📷 Photo<input id="community-post-photo" type="file" accept="image/*" capture="environment" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" onchange="communityPhotoSelected(this.files[0])"></label><button onclick="publishCommunityPost()" class="rounded-lg bg-emerald-700 px-4 py-2 text-[10px] font-black text-white">Post</button></div>';
   html += '<div id="community-photo-status" class="mt-1 text-[9px] text-emerald-700"></div><div id="community-post-status" class="mt-1 text-[9px] text-rose-600"></div></section>';
   if (!posts.length) html += '<div class="rounded-2xl border border-dashed border-emerald-200 bg-white p-6 text-center"><div class="text-3xl mb-2">🌱</div><div class="text-sm font-extrabold text-emerald-950">Your team feed starts here</div><div class="mt-1 text-[10px] text-slate-500">Share a useful learning or a small win with the team.</div></div>';
   posts.forEach(function (post) {
@@ -139,6 +143,7 @@ function renderFeed() {
     html += '</div>';
     if (post.text) html += '<p class="mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-800">' + safe(post.text) + '</p>';
     if (post.imageUrl) html += '<img src="' + safe(post.imageUrl) + '" alt="Community post image" loading="lazy" class="mt-3 max-h-[340px] w-full rounded-xl object-cover border border-emerald-50">';
+    else if (post.hasImage) html += '<div data-community-image="' + safe(post.id) + '" class="mt-3 flex min-h-36 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-[10px] font-semibold text-emerald-700">Loading photo…</div>';
     html += '<div class="mt-3 pt-2 border-t border-emerald-50 flex items-center gap-4"><button onclick="toggleCommunityLike(\'' + post.id + '\')" class="text-[11px] font-bold ' + (liked ? 'text-rose-600' : 'text-slate-600') + '">' + (liked ? '♥ Liked' : '♡ Like') + ' · ' + (post.likes || []).length + '</button><button onclick="openCommunityComments(\'' + post.id + '\')" class="text-[11px] font-bold text-emerald-800">💬 Comment</button></div></article>';
   });
   return html;
@@ -156,6 +161,72 @@ function normalizeRoadmap(source) {
       content: String(saved?.content ?? fallback.content)
     };
   });
+}
+async function compressCommunityPhoto(file) {
+  if (!file || !String(file.type || "").startsWith("image/")) throw new Error("Choose a valid image file.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("Choose a photo smaller than 10 MB.");
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise(function (resolve, reject) {
+      const img = new Image(); img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error("This photo could not be opened. Try another image.")); };
+      img.src = objectUrl;
+    });
+    const maxSide = 1280;
+    const scale0 = Math.min(1, maxSide / Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height));
+    const baseWidth = Math.max(1, Math.round((image.naturalWidth || image.width) * scale0));
+    const baseHeight = Math.max(1, Math.round((image.naturalHeight || image.height) * scale0));
+    const qualities = [0.82,0.76,0.70,0.64,0.58,0.52,0.46,0.40];
+    for (let i = 0; i < qualities.length; i++) {
+      const scale = i < 4 ? 1 : Math.pow(0.86, i - 3);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(baseWidth * scale));
+      canvas.height = Math.max(1, Math.round(baseHeight * scale));
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("Photo compression is not supported by this browser.");
+      context.fillStyle = "#ffffff"; context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(image,0,0,canvas.width,canvas.height);
+      const blob = await new Promise(function (resolve) { canvas.toBlob(resolve,"image/jpeg",qualities[i]); });
+      if (blob && blob.size <= 480 * 1024) return blob;
+    }
+    throw new Error("Photo is still too large after compression. Crop it or choose a smaller photo.");
+  } finally { URL.revokeObjectURL(objectUrl); }
+}
+async function blobToBase64(blob) {
+  return new Promise(function (resolve,reject) {
+    const reader = new FileReader();
+    reader.onload = function () { const value=String(reader.result||""); const comma=value.indexOf(","); if(comma<0) reject(new Error("Could not prepare photo.")); else resolve(value.slice(comma+1)); };
+    reader.onerror = function () { reject(new Error("Could not read photo.")); };
+    reader.readAsDataURL(blob);
+  });
+}
+function loadCommunityPostImages(root) {
+  if (communityPhotoObserver) communityPhotoObserver.disconnect();
+  const placeholders = Array.from(root.querySelectorAll("[data-community-image]"));
+  if (!placeholders.length) return;
+  const loadOne = async function (el) {
+    if (!el || !el.isConnected) return;
+    const postId = el.getAttribute("data-community-image");
+    try {
+      let src = communityPhotoCache.get(postId);
+      if (!src) {
+        const snap = await getDoc(doc(communityMediaCol(postId),"photo"));
+        if (!snap.exists()) throw new Error("Photo is unavailable.");
+        const media=snap.data();
+        if(media.mimeType!=="image/jpeg" || typeof media.imageBase64!=="string" || media.imageBase64.length>700000) throw new Error("Invalid photo data.");
+        src="data:image/jpeg;base64,"+media.imageBase64; communityPhotoCache.set(postId,src);
+      }
+      if (!el.isConnected) return;
+      const img=document.createElement("img"); img.src=src; img.alt="Community post photo"; img.loading="lazy";
+      img.className="mt-3 max-h-[340px] w-full rounded-xl border border-emerald-50 object-cover"; el.replaceWith(img);
+    } catch(err) { console.warn("Community photo load failed:",postId,err); if(el.isConnected) el.textContent="Photo unavailable"; }
+  };
+  if ("IntersectionObserver" in window) {
+    communityPhotoObserver=new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){ if(entry.isIntersecting){communityPhotoObserver.unobserve(entry.target);loadOne(entry.target);} });
+    },{root:null,rootMargin:"220px 0px",threshold:0.01});
+    placeholders.forEach(function(el){communityPhotoObserver.observe(el);});
+  } else placeholders.forEach(loadOne);
 }
 function formatDate(value) {
   const n = Number(value || 0);
@@ -178,43 +249,43 @@ window.publishCommunityPost = async function () {
   if (!text && !selectedPhoto) { if (status) status.textContent = "Add a short update or a photo."; return; }
   if (text.length > 1000) { if (status) status.textContent = "Keep your update under 1,000 characters."; return; }
   if (hasPromotion(text)) { if (status) status.textContent = "Promotional links are not allowed in the team feed."; return; }
-  if (selectedPhoto && (!selectedPhoto.type.startsWith("image/") || selectedPhoto.size > 5 * 1024 * 1024)) {
-    if (status) status.textContent = "Choose an image smaller than 5 MB.";
+  if (selectedPhoto && (!String(selectedPhoto.type || "").startsWith("image/") || selectedPhoto.size > 10 * 1024 * 1024)) {
+    if (status) status.textContent = "Choose an image smaller than 10 MB.";
     return;
   }
   try {
-    if (status) status.textContent = "Publishing…";
-    let imageUrl = "", imagePath = "";
-    const postRef = doc(baseCol("community_posts"));
+    if (status) status.textContent = selectedPhoto ? "Compressing photo for free Firestore storage…" : "Publishing…";
+    let imageBase64 = "";
     if (selectedPhoto) {
-      const safeFileName = String(selectedPhoto.name || "community-photo").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
-      imagePath = "rnchamps/community/" + me.uid + "/" + postRef.id + "/" + Date.now() + "_" + safeFileName;
-      const target = storageRef(ctx.storage, imagePath);
-      if (!ctx.storage) throw new Error("Firebase Storage is not initialized in this app session.");
-      if (!ctx.storage.app?.options?.storageBucket) throw new Error("No Firebase Storage bucket is configured for project rnteam.");
-      await uploadBytes(target, selectedPhoto, { contentType: selectedPhoto.type, cacheControl: "public,max-age=3600" });
-      imageUrl = await getDownloadURL(target);
+      const blob=await compressCommunityPhoto(selectedPhoto);
+      imageBase64=await blobToBase64(blob);
+      if(imageBase64.length>700000) throw new Error("Photo could not be compressed enough. Choose a smaller photo.");
     }
-    await setDoc(postRef, {
-      uid: me.uid, name: String(ctx.state.profile.name || me.displayName || "Member").slice(0, 80),
-      avatar: String(ctx.state.profile.avatar || me.photoURL || "").slice(0, 1200),
-      text: text, category: category, imageUrl: imageUrl, imagePath: imagePath,
-      likes: [], likeCount: 0, createdAt: Date.now()
-    });
-    selectedPhoto = null;
+    const postRef=doc(baseCol("community_posts"));
+    const postData={
+      uid:me.uid,name:String(ctx.state.profile.name||me.displayName||"Member").slice(0,80),
+      avatar:String(ctx.state.profile.avatar||me.photoURL||"").slice(0,1200),
+      text:text,category:category,imageUrl:"",imagePath:"",hasImage:!!imageBase64,
+      likes:[],likeCount:0,createdAt:Date.now()
+    };
+    if(imageBase64){
+      if(status) status.textContent="Saving compressed photo to the free Firestore database…";
+      const batch=writeBatch(db());
+      batch.set(postRef,postData);
+      batch.set(doc(communityMediaCol(postRef.id),"photo"),{ownerUid:me.uid,mimeType:"image/jpeg",imageBase64:imageBase64,createdAt:Date.now()});
+      await batch.commit();
+      communityPhotoCache.set(postRef.id,"data:image/jpeg;base64,"+imageBase64);
+    } else await setDoc(postRef,postData);
+    selectedPhoto=null;
+    const fileInput=document.getElementById("community-post-photo"); if(fileInput) fileInput.value="";
     renderCurrent();
   } catch (err) {
     console.error("Community post failed:", err);
-    const storageCode = String(err?.code || "");
-    const storageResponse = String(err?.serverResponse || err?.customData?.serverResponse || "");
-    const bucketName = ctx?.storage?.app?.options?.storageBucket || "not configured";
-    console.error("Community post failure details:", { code: storageCode, message: err?.message, serverResponse: storageResponse, bucket: bucketName, customData: err?.customData });
-    let userMessage = err?.message || "Could not publish your post.";
-    if (storageCode === "storage/unauthorized") userMessage = "Photo upload blocked by Firebase Storage rules. Deploy storage.rules and check member sign-in.";
-    else if (storageCode === "storage/bucket-not-found") userMessage = "Firebase Storage bucket was not found. Create/activate the default bucket for project rnteam.";
-    else if (storageCode === "storage/quota-exceeded") userMessage = "Firebase Storage is unavailable because the project has exceeded quota or needs the Blaze plan.";
-    else if (storageCode === "storage/unknown") userMessage = "Firebase Storage returned an unknown server error. Check that the bucket exists, Storage is enabled, the project has Blaze billing, and Storage rules are deployed. Bucket: " + bucketName + (storageResponse ? " · Server: " + storageResponse.slice(0, 180) : "");
-    if (status) status.textContent = userMessage;
+    console.error("Community post failed:",err);
+    let userMessage=err?.message||"Could not publish your post.";
+    if(err?.code==="permission-denied") userMessage="Firebase blocked this post. Please sign in again or ask the admin to check Firestore rules.";
+    else if(err?.code==="resource-exhausted") userMessage="The free Firestore quota has been reached. It will reset according to Firebase's free-tier limits.";
+    if(status) status.textContent=userMessage;
   }
 };
 window.toggleCommunityLike = async function (postId) {
@@ -245,11 +316,11 @@ window.deleteCommunityPost = async function (postId) {
   const post = posts.find(function (p) { return p.id === postId; });
   if (!post || (!isAdmin() && post.uid !== uid)) return;
   try {
-    if (isAdmin()) {
-      const commentSnap = await getDocs(commentsCol(postId));
-      await Promise.all(commentSnap.docs.map(function (commentDoc) { return deleteDoc(commentDoc.ref); }));
-    }
-    await deleteDoc(baseDoc("community_posts", postId));
+    const [commentSnap,mediaSnap]=await Promise.all([getDocs(commentsCol(postId)),getDocs(communityMediaCol(postId))]);
+    await Promise.all(commentSnap.docs.map(function(d){return deleteDoc(d.ref);}));
+    await Promise.all(mediaSnap.docs.map(function(d){return deleteDoc(d.ref);}));
+    await deleteDoc(baseDoc("community_posts",postId));
+    communityPhotoCache.delete(postId);
     if (post.imagePath && ctx.storage) {
       try { const { deleteObject } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js"); await deleteObject(storageRef(ctx.storage, post.imagePath)); } catch (_) {}
     }

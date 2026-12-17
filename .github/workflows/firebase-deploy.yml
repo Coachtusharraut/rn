@@ -96,6 +96,3 @@ jobs:
       - name: Deploy Hosting and Firestore rules
         run: firebase deploy --project rnteam --only hosting,firestore:rules --non-interactive
 
-      # Fail visibly if the Storage bucket/API is not configured; never silently skip upload security rules.
-      - name: Deploy Storage rules
-        run: firebase deploy --project rnteam --only storage --non-interactive
