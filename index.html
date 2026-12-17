@@ -1960,7 +1960,7 @@
           </section>
           <section class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
             <div class="text-sm font-black text-emerald-950">🧠 AI Quiz Builder · approval required</div>
-            <p class="text-[9px] leading-relaxed text-emerald-800">Select a Dr Berg video from the grouped list. Gemini analyzes its audio and visual frames. You may also include your saved RN TV notes and/or separate extra context. Both are optional and never overwrite your original notes. Review and approve every draft before publishing.</p>
+            <p class="text-[9px] leading-relaxed text-emerald-800">Select a Dr Berg video. First, Gemini creates and saves a summary. Then it creates one question at a time from that summary. Review each question: approve, reject or delete it before moving to the next one. Nothing is published until you approve five questions.</p>
             <select id="hub-quiz-resource" onchange="loadAdminQuizWorkspace(this.value)" class="w-full rounded-lg border border-emerald-200 bg-white p-2 text-xs text-slate-800"><option value="">Choose a Dr Berg video…</option></select>
             <div class="rounded-lg border border-emerald-100 bg-white p-2 text-[9px] leading-relaxed text-slate-600">Supported: public or unlisted YouTube videos in RN TV. Private videos and non-YouTube file links are not supported by this direct video route.</div>
             <div class="rounded-lg border border-emerald-200 bg-white p-2 space-y-1.5">
@@ -1974,8 +1974,9 @@
               <textarea id="hub-quiz-extra-context" rows="3" maxlength="6000" placeholder="Add extra points, examples or concepts you want the quiz to cover…" class="mt-1 w-full rounded-lg border border-emerald-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea>
             </label>
             <p class="text-[9px] text-slate-500">Additional context is separate from your saved video notes. Leave it blank when you do not need it.</p>
-            <button type="button" onclick="generateAdminQuizQuestion()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white">✨ Analyze video & generate draft questions</button>
-            <div id="hub-quiz-ai-status" class="text-center text-[9px] text-emerald-800">Select a Dr Berg video to begin.</div>
+            <button type="button" id="hub-quiz-generate-button" onclick="generateAdminQuizQuestion()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white disabled:opacity-50">1. Generate video summary</button>
+            <div id="hub-quiz-ai-status" aria-live="polite" class="text-center text-[9px] text-emerald-800">Select a Dr Berg video to begin.</div>
+            <div id="hub-quiz-progress" aria-live="polite" class="hidden rounded-xl border border-emerald-200 bg-white p-3"></div>
             <div id="hub-quiz-approval-queue" class="space-y-2"></div>
             <button type="button" id="hub-quiz-publish-button" disabled onclick="publishApprovedVideoQuiz()" class="w-full rounded-lg bg-amber-400 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">Publish five approved questions</button>
             <div class="rounded-lg border border-amber-200 bg-white p-2 text-[9px] leading-relaxed text-amber-900">One-time setup: enable Firebase AI Logic, register a reCAPTCHA Enterprise site key in Firebase App Check, and set firebaseConfig.recaptchaSiteKey. Gemini Developer API offers a no-payment free tier on Firebase Spark for eligible models; no Gemini API key is stored in public code.</div>
@@ -2340,7 +2341,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.10').then((module) => {
+    import('./community.js?v=20261217.11').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
