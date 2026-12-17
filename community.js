@@ -38,6 +38,7 @@ let quizAIAppCheck = null;
 let selectedQuizSummary = "";
 let quizSummaryResourceId = "";
 let quizGenerationBusy = false;
+let quizSetupCheckBusy = false;
 let communityPhotoCache = new Map();
 let communityPhotoObserver = null;
 
@@ -1075,6 +1076,105 @@ function parseAIQuestion(raw) {
   }
   return { question: question.slice(0,300), options: options.map(function (x) { return x.slice(0,180); }), correctIndex: correctIndex, explanation: explanation.slice(0,400) };
 }
+
+function renderQuizSetupChecks(rows, heading) {
+  const panel = document.getElementById("hub-quiz-diagnostics");
+  if (!panel) return;
+  const allPassed = rows.length > 0 && rows.every(function (row) { return row.status === "pass"; });
+  panel.classList.remove("hidden");
+  panel.innerHTML =
+    '<div class="text-[10px] font-black ' + (allPassed ? 'text-emerald-800' : 'text-slate-700') + '">' + safe(heading || "Setup check results") + '</div>' +
+    rows.map(function (row) {
+      const icon = row.status === "pass" ? "✅" : row.status === "fail" ? "❌" : row.status === "running" ? "⏳" : "◻️";
+      const tone = row.status === "fail" ? "text-rose-700" : row.status === "pass" ? "text-emerald-800" : "text-slate-600";
+      return '<div class="mt-1.5 flex items-start gap-2 border-t border-emerald-50 pt-1.5">' +
+        '<span class="shrink-0">' + icon + '</span><div class="min-w-0"><div class="text-[9px] font-extrabold ' + tone + '">' + safe(row.label) + '</div>' +
+        (row.detail ? '<div class="text-[9px] leading-relaxed text-slate-500">' + safe(row.detail) + '</div>' : '') +
+        '</div></div>';
+    }).join("");
+}
+
+window.runAdminQuizSetupCheck = async function () {
+  if (quizSetupCheckBusy || quizGenerationBusy) return;
+  const button = document.getElementById("hub-quiz-check-button");
+  const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
+  const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x && x.id === resourceId; });
+  const videoUrl = normalizeQuizYouTubeUrl(item?.url || "");
+  const rows = [];
+
+  if (!isAdmin() || !db() || !uid) {
+    renderQuizSetupChecks([{ label: "Admin session", status: "fail", detail: "Sign in with the administrator account before running this check." }], "Setup check could not start");
+    return;
+  }
+  if (!resourceId || !item) {
+    renderQuizSetupChecks([{ label: "Selected video", status: "fail", detail: "Choose a Dr Berg video from the list first." }], "Setup check needs a selected video");
+    return;
+  }
+
+  quizSetupCheckBusy = true;
+  if (button) { button.disabled = true; button.textContent = "Checking…"; }
+  rows.push({ label: "Admin session", status: "pass", detail: "Administrator session is active." });
+  rows.push({
+    label: "Selected video link",
+    status: videoUrl ? "pass" : "fail",
+    detail: videoUrl ? "Valid public/unlisted YouTube URL format detected. Video availability is not tested by this quick check." : "This RN TV item is not a supported YouTube watch, shorts, embed or youtu.be link."
+  });
+  rows.push({ label: "Firestore access", status: "running", detail: "Checking this video's summary and question records…" });
+  rows.push({ label: "App Check + Gemini", status: "running", detail: "Obtaining a fresh App Check token and sending a tiny text-only test request…" });
+  renderQuizSetupChecks(rows, "Running checks…");
+
+  try {
+    const [summarySnap, draftsSnap] = await Promise.all([
+      getDoc(baseDoc("quiz_video_summaries", resourceId)),
+      getDocs(query(baseCol("quiz_question_drafts"), where("resourceId", "==", resourceId)))
+    ]);
+    rows[2] = {
+      label: "Firestore access",
+      status: "pass",
+      detail: "Can read the selected video's summary and its question queue (" + draftsSnap.size + " draft question(s)). No database records were changed."
+    };
+    renderQuizSetupChecks(rows, "Checking Gemini connection…");
+
+    const model = await getQuizAIModel();
+    const appCheckSdk = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-app-check.js");
+    const token = await appCheckSdk.getToken(quizAIAppCheck, false);
+    if (!token || !token.token) throw new Error("App Check returned no token during the fresh-token test.");
+    const ping = await model.generateContent(
+      'Return valid JSON only with exactly these values: {"status":"ok","check":"rn_quiz_preflight"}. Do not add any other fields.'
+    );
+    const pingData = parseAIJsonObject(ping.response.text());
+    if (pingData.status !== "ok" || pingData.check !== "rn_quiz_preflight") {
+      throw new Error("Gemini replied, but its test response did not match the expected JSON.");
+    }
+    rows[3] = {
+      label: "App Check + Gemini",
+      status: "pass",
+      detail: "Fresh App Check token obtained and Gemini returned the expected JSON response."
+    };
+    renderQuizSetupChecks(rows, "Core setup checks passed");
+    const status = document.getElementById("hub-quiz-ai-status");
+    if (status) status.textContent = "Core checks passed. The next step is to generate the selected video's actual summary; this quick check did not upload or analyse the video.";
+  } catch (err) {
+    console.error("AI quiz setup diagnostic failed:", err);
+    const message = String(err?.message || err || "Unknown setup error").slice(0, 420);
+    const stage = /App Check|reCAPTCHA/i.test(message)
+      ? "App Check token check failed."
+      : /PERMISSION_DENIED|permission-denied|403/i.test(message)
+        ? "Firestore or Firebase AI permission was denied."
+        : /Failed to fetch|NetworkError|Load failed|AI\/error/i.test(message)
+          ? "Gemini request could not reach Firebase AI Logic. Check the Firebase AI Logic provider/API-key restrictions and network access."
+          : "The AI preflight request failed.";
+    const failedRow = rows.findIndex(function (row) { return row.status === "running" && row.label === "App Check + Gemini"; });
+    if (failedRow >= 0) rows[failedRow] = { label: "App Check + Gemini", status: "fail", detail: stage + " " + message };
+    else rows.push({ label: "AI preflight", status: "fail", detail: stage + " " + message });
+    renderQuizSetupChecks(rows, "Setup check failed");
+    const status = document.getElementById("hub-quiz-ai-status");
+    if (status) status.textContent = stage + " See the red item below for details.";
+  } finally {
+    quizSetupCheckBusy = false;
+    if (button) { button.disabled = false; button.textContent = "Run setup check again"; }
+  }
+};
 
 function setQuizGenerationProgress(message, stage, busy) {
   quizGenerationBusy = !!busy;
