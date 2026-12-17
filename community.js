@@ -972,7 +972,7 @@ function refreshCurrentQuizButton() {
   const btn = document.getElementById("media-take-quiz");
   if (!btn) return;
   const option = ctx && ctx.getCurrentActivity ? ctx.getCurrentActivity()?.option : null;
-  const isVideo = option && option.type === "video";
+  const isVideo = option && option.type === "video" && !option.quizReturnToQuiz;
   btn.classList.toggle("hidden", !isVideo);
   if (isVideo) {
     const quiz = quizzes[option.id];
