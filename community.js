@@ -586,17 +586,21 @@ window.publishCommunityComment = async function () {
 
 function renderQuizzes() {
   const items = (ctx.getTVItems ? ctx.getTVItems() : []).filter(function (x) { return x && x.url && x.type === "video"; });
-  const available = items.filter(function (x) { return quizzes[x.id] && quizzes[x.id].published === true && Array.isArray(quizzes[x.id].questions) && quizzes[x.id].questions.length === 5; });
-  let html = '<div class="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-3 mb-3"><div class="font-black text-sm text-emerald-950">🧠 Video Quizzes</div><div class="mt-1 text-[10px] leading-relaxed text-emerald-800">Five questions for each published video. Questions are shown one at a time. Results are tracked separately from mission XP.</div><div class="mt-2 text-[9px] font-bold text-emerald-700">' + available.length + ' quizzes published · ' + items.length + ' videos in RN TV</div></div>';
-  if (!available.length) html += '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-5 text-center text-xs text-slate-500">No video quizzes have been approved and published yet. The admin can add five reviewed questions to a video from Admin → Hub.</div>';
+  const available = items.filter(function (x) {
+    const quiz = quizzes[x.id];
+    return quiz && quiz.published === true && Array.isArray(quiz.questions) && quiz.questions.length > 0;
+  });
+  let html = '<div class="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-3 mb-3"><div class="font-black text-sm text-emerald-950">🧠 Video Quizzes</div><div class="mt-1 text-[10px] leading-relaxed text-emerald-800">Each video can have as many reviewed questions as the admin chooses. Questions are shown one at a time. Results are tracked separately from mission XP.</div><div class="mt-2 text-[9px] font-bold text-emerald-700">' + available.length + ' quizzes published · ' + items.length + ' videos in RN TV</div></div>';
+  if (!available.length) html += '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-5 text-center text-xs text-slate-500">No video quizzes have been approved and published yet. The admin can publish any number of reviewed questions for a video from Admin → Hub.</div>';
   available.forEach(function (item) {
-    html += '<div class="rounded-xl border border-emerald-100 bg-white p-3 mb-2 flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-xl">▶</div><div class="flex-1 min-w-0"><div class="text-xs font-extrabold text-emerald-950 truncate">' + safe(item.title) + '</div><div class="text-[9px] text-emerald-700">' + safe(item.subcategory || item.category || "Video") + ' · 5 questions</div></div><button onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" class="rounded-lg gold-gradient px-3 py-2 text-[10px] font-black text-amber-950">Start</button></div>';
+    const questionCount = quizzes[item.id].questions.length;
+    html += '<div class="rounded-xl border border-emerald-100 bg-white p-3 mb-2 flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-xl">▶</div><div class="flex-1 min-w-0"><div class="text-xs font-extrabold text-emerald-950 truncate">' + safe(item.title) + '</div><div class="text-[9px] text-emerald-700">' + safe(item.subcategory || item.category || "Video") + ' · ' + questionCount + (questionCount === 1 ? ' question' : ' questions') + '</div></div><button onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" class="rounded-lg gold-gradient px-3 py-2 text-[10px] font-black text-amber-950">Start</button></div>';
   });
   return html;
 }
 window.openCommunityQuiz = async function (resourceId) {
   const data = quizzes[resourceId];
-  if (!data || data.published !== true || !Array.isArray(data.questions) || data.questions.length !== 5) {
+  if (!data || data.published !== true || !Array.isArray(data.questions) || data.questions.length === 0) {
     alert("This video quiz is not published yet.");
     return;
   }
@@ -614,8 +618,11 @@ function renderActiveQuiz() {
   if (!root || !activeQuiz) return;
   const q = activeQuiz.questions[activeQuiz.index];
   if (!q) return;
+  const total = activeQuiz.questions.length;
+  const current = activeQuiz.index + 1;
+  const progress = Math.round((current / total) * 100);
   const chosen = activeQuiz.selected;
-  let html = '<div class="text-[9px] font-black tracking-wider text-emerald-700">QUESTION ' + (activeQuiz.index + 1) + ' OF 5</div><div class="mt-2 h-1.5 rounded-full bg-emerald-100"><div class="h-full rounded-full bg-emerald-500" style="width:' + ((activeQuiz.index + 1) * 20) + '%"></div></div>';
+  let html = '<div class="text-[9px] font-black tracking-wider text-emerald-700">QUESTION ' + current + ' OF ' + total + '</div><div class="mt-2 h-1.5 rounded-full bg-emerald-100"><div class="h-full rounded-full bg-emerald-500" style="width:' + progress + '%"></div></div>';
   html += '<h3 class="mt-4 text-sm font-black leading-relaxed text-emerald-950">' + safe(q.question) + '</h3><div class="mt-3 space-y-2">';
   (q.options || []).forEach(function (opt, i) {
     const selected = chosen === i;
@@ -625,7 +632,7 @@ function renderActiveQuiz() {
   });
   html += '</div>';
   if (chosen !== null) html += '<div class="mt-3 rounded-xl bg-emerald-50 p-3 text-[10px] leading-relaxed text-emerald-900"><b>' + (chosen === Number(q.correctIndex) ? 'Correct!' : 'Correct answer: ' + safe(q.options[Number(q.correctIndex)])) + '</b>' + (q.explanation ? '<div class="mt-1">' + safe(q.explanation) + '</div>' : '') + '</div>';
-  html += '<div class="mt-4 flex items-center justify-between"><span class="text-[10px] text-slate-500">No mission XP is added.</span><button ' + (chosen === null ? 'disabled' : 'onclick="nextCommunityQuizQuestion()"') + ' class="rounded-xl gold-gradient px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">' + (activeQuiz.index === 4 ? 'See result' : 'Next question') + '</button></div>';
+  html += '<div class="mt-4 flex items-center justify-between"><span class="text-[10px] text-slate-500">No mission XP is added.</span><button ' + (chosen === null ? 'disabled' : 'onclick="nextCommunityQuizQuestion()"') + ' class="rounded-xl gold-gradient px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">' + (activeQuiz.index === total - 1 ? 'See result' : 'Next question') + '</button></div>';
   root.innerHTML = html;
 }
 window.selectCommunityAnswer = function (index) {
@@ -636,17 +643,19 @@ window.selectCommunityAnswer = function (index) {
 };
 window.nextCommunityQuizQuestion = async function () {
   if (!activeQuiz || activeQuiz.selected === null) return;
-  if (activeQuiz.index < 4) {
+  const total = activeQuiz.questions.length;
+  if (activeQuiz.index < total - 1) {
     activeQuiz.index++;
     activeQuiz.selected = null;
     renderActiveQuiz();
     return;
   }
   const score = activeQuiz.questions.reduce(function (n, q, i) { return n + (Number(activeQuiz.answers[i]) === Number(q.correctIndex) ? 1 : 0); }, 0);
-  const result = { uid: uid, resourceId: activeQuiz.resourceId, resourceTitle: activeQuiz.title, score: score, total: 5, answers: activeQuiz.answers, createdAt: Date.now() };
+  const percentage = Math.round((score / total) * 100);
+  const result = { uid: uid, resourceId: activeQuiz.resourceId, resourceTitle: activeQuiz.title, score: score, total: total, percentage: percentage, answers: activeQuiz.answers, createdAt: Date.now() };
   try { await addDoc(baseCol("quiz_attempts"), result); } catch (err) { console.warn("Quiz result could not be saved:", err); }
   const root = document.getElementById("community-quiz-modal-content");
-  root.innerHTML = '<div class="py-6 text-center"><div class="text-4xl mb-3">' + (score >= 4 ? '🏆' : score >= 3 ? '👏' : '🌱') + '</div><div class="text-lg font-black text-emerald-950">' + score + ' / 5 correct</div><div class="mt-1 text-xs text-emerald-700">' + safe(activeQuiz.title) + '</div><div class="mt-3 text-[10px] text-slate-500">Keep learning and try again later. Your result is recorded separately from mission XP.</div><button onclick="closeCommunityQuiz()" class="mt-5 rounded-xl gold-gradient px-5 py-2.5 text-xs font-black text-amber-950">Done</button></div>';
+  root.innerHTML = '<div class="py-6 text-center"><div class="text-4xl mb-3">' + (percentage >= 85 ? '🏆' : percentage >= 60 ? '👏' : '🌱') + '</div><div class="text-lg font-black text-emerald-950">' + score + ' / ' + total + ' correct</div><div class="mt-1 text-xs text-emerald-700">' + percentage + '% · ' + safe(activeQuiz.title) + '</div><div class="mt-3 text-[10px] text-slate-500">Keep learning and try again later. Your result is recorded separately from mission XP.</div><button onclick="closeCommunityQuiz()" class="mt-5 rounded-xl gold-gradient px-5 py-2.5 text-xs font-black text-amber-950">Done</button></div>';
   activeQuiz.finished = true;
 };
 function refreshCurrentQuizButton() {
@@ -656,8 +665,12 @@ function refreshCurrentQuizButton() {
   const isVideo = option && option.type === "video";
   btn.classList.toggle("hidden", !isVideo);
   if (isVideo) {
-    const available = quizzes[option.id] && quizzes[option.id].published === true && quizzes[option.id].questions?.length === 5;
-    btn.textContent = available ? "🧠 Take Quiz · 5 Questions" : "🧠 Quiz coming soon";
+    const quiz = quizzes[option.id];
+    const questionCount = Array.isArray(quiz?.questions) ? quiz.questions.length : 0;
+    const available = !!(quiz && quiz.published === true && questionCount > 0);
+    btn.textContent = available
+      ? "🧠 Take Quiz · " + questionCount + (questionCount === 1 ? " Question" : " Questions")
+      : "🧠 Quiz coming soon";
     btn.disabled = !available;
     btn.classList.toggle("opacity-50", !available);
   }
@@ -972,6 +985,73 @@ async function loadAdminQuizNotes(resourceId) {
   }
 }
 
+const QUIZ_SUMMARY_START_MARKER = "--- BEGIN RN AI VIDEO SUMMARY ---";
+const QUIZ_SUMMARY_END_MARKER = "--- END RN AI VIDEO SUMMARY ---";
+
+window.saveAdminQuizSummaryToNotes = async function () {
+  const status = document.getElementById("hub-quiz-summary-note-status");
+  const button = document.getElementById("hub-quiz-save-summary-button");
+  const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
+  const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x && x.id === resourceId; });
+  const summary = String(selectedQuizSummary || "").trim();
+
+  if (!isAdmin() || !db() || !uid) {
+    if (status) status.textContent = "Sign in with the administrator account to save notes.";
+    return;
+  }
+  if (!resourceId || !item || quizSummaryResourceId !== resourceId || !summary) {
+    if (status) status.textContent = "Generate or load this video's summary first.";
+    return;
+  }
+
+  if (button) { button.disabled = true; button.textContent = "Saving to your notes…"; }
+  if (status) status.textContent = "Adding the summary to your private RN TV notes. Existing notes will be kept.";
+  try {
+    const noteRef = doc(db(), "artifacts", appId(), "private_user_meta", uid, "resource_notes", getAdminQuizNoteDocId(item));
+    const snap = await getDoc(noteRef);
+    const existing = snap.exists() ? String(snap.data().content || "") : "";
+    const start = existing.indexOf(QUIZ_SUMMARY_START_MARKER);
+    const end = start >= 0 ? existing.indexOf(QUIZ_SUMMARY_END_MARKER, start + QUIZ_SUMMARY_START_MARKER.length) : -1;
+    const oldBlockEnd = end >= 0 ? end + QUIZ_SUMMARY_END_MARKER.length : -1;
+    const oldBlockLength = oldBlockEnd >= 0 ? oldBlockEnd - start : 0;
+    const before = oldBlockEnd >= 0 ? existing.slice(0, start) : existing.trimEnd();
+    const after = oldBlockEnd >= 0 ? existing.slice(oldBlockEnd) : "";
+    const markerLength = QUIZ_SUMMARY_START_MARKER.length + QUIZ_SUMMARY_END_MARKER.length + 2;
+    const availableSummaryLength = 12000 - (existing.length - oldBlockLength) - markerLength;
+    if (availableSummaryLength <= 0) {
+      throw new Error("Your notes are at the 12,000-character limit. Shorten the existing notes before adding the summary.");
+    }
+    if (summary.length > availableSummaryLength) {
+      throw new Error("There is not enough room in these notes for the full summary. Shorten the existing notes first; nothing was changed.");
+    }
+    const summaryBlock = QUIZ_SUMMARY_START_MARKER + "\n" + summary + "\n" + QUIZ_SUMMARY_END_MARKER;
+    const nextContent = (before ? before + (oldBlockEnd >= 0 ? "" : "\n\n") : "") + summaryBlock + after;
+
+    await setDoc(noteRef, {
+      resourceId: String(item.id || item.url || resourceId).slice(0, 500),
+      resourceTitle: String(item.title || item.label || "Learning resource").slice(0, 200),
+      resourceType: "video",
+      content: nextContent,
+      updatedAt: Date.now()
+    }, { merge: true });
+
+    selectedQuizNotes = nextContent;
+    quizNotesResourceId = resourceId;
+    const preview = document.getElementById("hub-quiz-saved-notes");
+    const checkbox = document.getElementById("hub-quiz-include-saved-notes");
+    if (preview) preview.value = nextContent;
+    if (checkbox) checkbox.disabled = !nextContent;
+    if (status) status.textContent = "Saved in your private RN TV notes. Your previous notes were preserved.";
+    if (button) button.textContent = "Update saved summary";
+  } catch (err) {
+    console.error("Could not save AI video summary to private notes:", err);
+    if (status) status.textContent = String(err?.message || "Could not save the summary. Please try again.");
+    if (button) button.textContent = "Save summary to my notes";
+  } finally {
+    if (button) button.disabled = false;
+  }
+};
+
 async function getQuizAIModel() {
   if (quizAIModelPromise) return quizAIModelPromise;
   quizAIModelPromise = (async function () {
@@ -1247,10 +1327,6 @@ window.generateAdminQuizQuestion = async function () {
     const approvedCount = matching.filter(function (d) { return d.status === "approved" || d.status === "published"; }).length;
     const pendingCount = matching.filter(function (d) { return d.status === "pending"; }).length;
 
-    if (approvedCount >= 5) {
-      finalMessage = "Five questions are already approved. Publish the quiz when ready.";
-      return;
-    }
     if (pendingCount > 0) {
       finalMessage = "Review the question currently waiting below. Approve, reject or delete it before generating the next one.";
       return;
@@ -1275,7 +1351,7 @@ window.generateAdminQuizQuestion = async function () {
         "You are preparing a clear study summary for an RN Champions training video.",
         "Analyze the attached public or unlisted YouTube video itself. Listen to the spoken audio and inspect relevant visual frames. Use only information supported by the video. Do not add outside facts or guess where the video is unclear.",
         "Write a useful, beginner-friendly summary in simple language. Include the central idea, the main teaching points, practical examples or recommendations mentioned, and important terms. Preserve the speaker's intended meaning. Do not create quiz questions yet.",
-        "Return valid JSON only in this exact shape: { \"summary\": string }. The summary should be structured with short headings and bullet points where appropriate, and should be detailed enough to support five distinct quiz questions. If the video is inaccessible or unclear, return { \"error\": \"brief reason\" }. Do not include markdown fences or text outside JSON.",
+        "Return valid JSON only in this exact shape: { \"summary\": string }. The summary should be structured with short headings and bullet points where appropriate, and should be detailed enough to support multiple distinct quiz questions. If the video is inaccessible or unclear, return { \"error\": \"brief reason\" }. Do not include markdown fences or text outside JSON.",
         "Video title: " + String(item?.title || resourceId).slice(0,200)
       ].join("\n\n");
       const videoPart = { fileData: { mimeType: "video/mp4", fileUri: videoUrl } };
@@ -1296,7 +1372,7 @@ window.generateAdminQuizQuestion = async function () {
       });
       selectedQuizSummary = summary.slice(0,14000);
       quizSummaryResourceId = resourceId;
-      finalMessage = "Video summary is ready and saved. Read it below; your next click will generate Question 1 of 5.";
+      finalMessage = "Video summary is ready and saved. Read it below; your next click will generate Question 1.";
       return;
     }
 
@@ -1311,7 +1387,7 @@ window.generateAdminQuizQuestion = async function () {
     const savedNotesForQuiz = includeSavedNotes ? String(selectedQuizNotes || "").trim().slice(0,12000) : "";
     const additionalContext = String(document.getElementById("hub-quiz-extra-context")?.value || "").trim().slice(0,6000);
 
-    setQuizGenerationProgress("Step 2 of 4 · Preparing Question " + (approvedCount + 1) + " of 5…", "prepare", true);
+    setQuizGenerationProgress("Step 2 of 4 · Preparing Question " + (approvedCount + 1) + "…", "prepare", true);
     await new Promise(function (resolve) { requestAnimationFrame(resolve); });
     const model = await getQuizAIModel();
 
@@ -1398,31 +1474,34 @@ async function renderAdminQuizWorkspace(resourceId) {
     quizSummaryResourceId = resourceId;
     const matching = quizDrafts.filter(function (d) { return d.resourceId === resourceId; }).sort(function (a,b) { return Number(a.createdAt || 0) - Number(b.createdAt || 0); });
     const pending = matching.find(function (d) { return d.status === "pending"; });
-    const approved = matching.filter(function (d) { return d.status === "approved" || d.status === "published"; }).slice(0,5);
+    const approved = matching.filter(function (d) { return d.status === "approved" || d.status === "published"; });
     const approvedCount = approved.length;
-    if (publishButton) publishButton.disabled = approvedCount !== 5;
+    const awaitingPublishCount = matching.filter(function (d) { return d.status === "approved"; }).length;
+    if (publishButton) {
+      publishButton.disabled = approvedCount === 0;
+      publishButton.textContent = approvedCount
+        ? "Publish / update quiz · " + approvedCount + (approvedCount === 1 ? " question" : " questions")
+        : "Publish approved questions";
+    }
 
     if (generateButton) {
       if (quizGenerationBusy) generateButton.disabled = true;
       else if (pending) {
         generateButton.disabled = true;
         generateButton.textContent = "Review the current question first";
-      } else if (approvedCount >= 5) {
-        generateButton.disabled = true;
-        generateButton.textContent = "Five questions approved";
       } else {
         generateButton.disabled = false;
         generateButton.textContent = selectedQuizSummary
-          ? "Generate Question " + (approvedCount + 1) + " of 5"
+          ? "Generate Question " + (approvedCount + 1)
           : "1. Generate video summary";
       }
     }
 
     const summaryHtml = selectedQuizSummary
-      ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><div class="text-[10px] font-black text-sky-950">📘 Video summary</div><span class="rounded-full bg-white px-2 py-1 text-[8px] font-bold text-sky-800">Saved</span></div><div class="mt-2 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">' + safe(selectedQuizSummary) + '</div></div>'
+      ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><div class="text-[10px] font-black text-sky-950">📘 Video summary</div><span class="rounded-full bg-white px-2 py-1 text-[8px] font-bold text-sky-800">Saved</span></div><div class="mt-2 flex flex-wrap items-center gap-2"><button type="button" id="hub-quiz-save-summary-button" onclick="saveAdminQuizSummaryToNotes()" class="rounded-lg border border-sky-300 bg-white px-3 py-2 text-[9px] font-extrabold text-sky-900">Save summary to my notes</button><span id="hub-quiz-summary-note-status" aria-live="polite" class="text-[9px] text-sky-800">Optional · adds to your existing private RN TV notes.</span></div><div class="mt-2 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">' + safe(selectedQuizSummary) + '</div></div>'
       : '<div class="rounded-xl border border-dashed border-sky-200 bg-white p-3 text-[10px] text-slate-600">First step: generate and review the video summary. Gemini will analyse the selected video once and save the summary here.</div>';
 
-    const approvedHtml = '<div class="rounded-lg border border-emerald-100 bg-white p-2"><div class="text-[10px] font-black text-emerald-900">Approved questions · ' + approvedCount + ' / 5</div>' +
+    const approvedHtml = '<div class="rounded-lg border border-emerald-100 bg-white p-2"><div class="text-[10px] font-black text-emerald-900">Approved / published questions · ' + approvedCount + '</div>' +
       (approved.map(function (d,i) {
         return '<div class="mt-2 flex items-start justify-between gap-2 border-t border-emerald-50 pt-2"><div class="min-w-0 text-[10px] text-slate-700"><b>Q' + (i+1) + '.</b> ' + safe(d.question?.question || "") + (d.status === "published" ? ' <span class="text-emerald-700">(Published)</span>' : '') + '</div>' +
           (d.status === "approved" ? '<button type="button" onclick="deleteAIQuizQuestion(\'' + d.id + '\')" class="shrink-0 rounded-md border border-rose-200 px-2 py-1 text-[9px] font-bold text-rose-700">Delete</button>' : '') +
@@ -1445,11 +1524,13 @@ async function renderAdminQuizWorkspace(resourceId) {
           '<button type="button" onclick="deleteAIQuizQuestion(\'' + pending.id + '\')" class="rounded-lg border border-rose-200 bg-white py-2 text-[10px] font-black text-rose-700">Delete</button>' +
         '</div></div>' + approvedHtml;
     } else {
-      const queueMessage = approvedCount === 5
-        ? "Five approved questions are ready. Publish when you are satisfied."
-        : selectedQuizSummary
-          ? "Summary saved. Generate the next question when you are ready."
-          : "Generate the video summary first. No questions will be created in the same request.";
+      const queueMessage = awaitingPublishCount > 0
+        ? awaitingPublishCount + (awaitingPublishCount === 1 ? " question is approved and ready to publish." : " questions are approved and ready to publish.") + " You can publish now or generate more."
+        : approvedCount > 0
+          ? "Your " + approvedCount + (approvedCount === 1 ? "-question quiz is published." : "-question quiz is published.") + " Generate another question to expand it, then publish the update."
+          : selectedQuizSummary
+            ? "Summary saved. Generate the first question when you are ready."
+            : "Generate the video summary first. No questions will be created in the same request.";
       root.innerHTML = summaryHtml + approvedHtml +
         '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">' + queueMessage + '</div>';
     }
@@ -1463,14 +1544,6 @@ window.reviewAIQuizQuestion = async function (draftId, decision) {
   if (!isAdmin() || !["approved","rejected"].includes(decision)) return;
   const draft = quizDrafts.find(function (d) { return d.id === draftId; });
   if (!draft || draft.status !== "pending") return;
-  const approvedCount = quizDrafts.filter(function (d) {
-    return d.resourceId === draft.resourceId && (d.status === "approved" || d.status === "published");
-  }).length;
-  if (decision === "approved" && approvedCount >= 5) {
-    const status = document.getElementById("hub-quiz-ai-status");
-    if (status) status.textContent = "Five questions are already approved. Publish this quiz before approving more.";
-    return;
-  }
   try {
     await updateDoc(baseDoc("quiz_question_drafts", draftId), { status: decision, reviewedAt: Date.now(), reviewedBy: uid });
     await renderAdminQuizWorkspace(draft.resourceId);
@@ -1509,10 +1582,16 @@ window.publishApprovedVideoQuiz = async function () {
   try {
     const snap = await getDocs(query(baseCol("quiz_question_drafts"), where("resourceId", "==", resourceId)));
     const approved = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
-      .filter(function (d) { return d.resourceId === resourceId && d.status === "approved"; })
-      .sort(function (a,b) { return Number(a.reviewedAt || a.createdAt || 0) - Number(b.reviewedAt || b.createdAt || 0); })
-      .slice(0,5);
-    if (approved.length !== 5) { if (status) status.textContent = "Exactly five questions must be approved before publishing."; return; }
+      .filter(function (d) { return d.resourceId === resourceId && (d.status === "approved" || d.status === "published"); })
+      .sort(function (a,b) {
+        const aOrder = Number(a.questionNumber || a.reviewedAt || a.createdAt || 0);
+        const bOrder = Number(b.questionNumber || b.reviewedAt || b.createdAt || 0);
+        return aOrder - bOrder || Number(a.createdAt || 0) - Number(b.createdAt || 0);
+      });
+    if (!approved.length) {
+      if (status) status.textContent = "Approve at least one question before publishing. You can publish one or many questions.";
+      return;
+    }
     const questions = approved.map(function (d) { return d.question; });
     await setDoc(baseDoc("video_quizzes", resourceId), {
       resourceId: resourceId,
@@ -1522,9 +1601,12 @@ window.publishApprovedVideoQuiz = async function () {
       updatedAt: Date.now(),
       updatedBy: uid
     });
-    await Promise.all(approved.map(function (d) { return updateDoc(baseDoc("quiz_question_drafts", d.id), { status: "published", publishedAt: Date.now() }); }));
+    const newlyApproved = approved.filter(function (d) { return d.status === "approved"; });
+    await Promise.all(newlyApproved.map(function (d) {
+      return updateDoc(baseDoc("quiz_question_drafts", d.id), { status: "published", publishedAt: Date.now() });
+    }));
     await renderAdminQuizWorkspace(resourceId);
-    if (status) status.textContent = "The five approved questions are now published to members.";
+    if (status) status.textContent = "Published / updated this video quiz with " + questions.length + (questions.length === 1 ? " question." : " questions.");
   } catch (err) {
     console.error("Could not publish approved quiz:", err);
     if (status) status.textContent = "Could not publish. Check administrator access and Firestore rules.";
