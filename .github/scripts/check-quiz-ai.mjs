@@ -6,9 +6,9 @@ const community = readFileSync("community.js", "utf8");
 const index = readFileSync("index.html", "utf8");
 const rules = readFileSync("firestore.rules", "utf8");
 
-const inlineScripts = [...index.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+const inlineScripts = [...index.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .map((match, index) => ({ index, attributes: match[1], source: match[2] }))
-  .filter(item => !/\\bsrc\\s*=/.test(item.attributes) && item.source.trim());
+  .filter(item => !/\bsrc\s*=/.test(item.attributes) && item.source.trim());
 for (const item of inlineScripts) {
   const checked = spawnSync(process.execPath, ["--input-type=module", "--check"], {
     input: item.source,
