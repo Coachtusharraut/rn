@@ -48,13 +48,15 @@ must(
   "Quiz builder must validate YouTube video IDs."
 );
 must(
-  community.includes('const videoPart = { fileData: { mimeType: "video/mp4", fileUri: videoUrl } };'),
-  "Video summary must send the normalized video URL as a video input."
+  community.includes('fileData: { mimeType: "video/mp4", fileUri: videoUrl }'),
+  "Both summary and direct question generation must send the normalized video URL as a video input."
 );
 must(
+  community.includes("window.createAdminQuizSummary") &&
+  community.includes("window.generateAdminQuizQuestion") &&
   community.includes("Create exactly ONE distinct multiple-choice question.") &&
-  community.includes("quiz_video_summaries"),
-  "Question generation must remain one-at-a-time and summary-first."
+  community.includes("No video summary was created. Analyse the video directly"),
+  "Summary creation must be optional and questions must be generated directly from the video when requested."
 );
 must(
   community.includes("window.runAdminQuizSetupCheck") &&
@@ -112,7 +114,7 @@ console.log("PASS: Gemini 3.x model configuration");
 console.log("PASS: App Check / reCAPTCHA token validation");
 console.log("PASS: Firebase AI Logic backend selection");
 console.log("PASS: YouTube video URL validation and video input path");
-console.log("PASS: Summary-first, one-question-at-a-time flow");
+console.log("PASS: Optional summary and direct video question generation");
 console.log("PASS: Admin live setup diagnostic UI");
 console.log("PASS: Variable-count publishing and member quiz scoring");
 console.log("PASS: Optional summary-to-private-notes saving");
