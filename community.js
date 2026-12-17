@@ -1131,7 +1131,9 @@ window.runAdminQuizSetupCheck = async function () {
     rows[2] = {
       label: "Firestore access",
       status: "pass",
-      detail: "Can read the selected video's summary and its question queue (" + draftsSnap.size + " draft question(s)). No database records were changed."
+      detail: "Can read the selected video's summary and its question queue (" + draftsSnap.size + " draft question(s)). " +
+        (summarySnap.exists() ? "A saved video summary already exists." : "No summary is saved yet; generating it is the next step.") +
+        " No database records were changed."
     };
     renderQuizSetupChecks(rows, "Checking Gemini connection…");
 
@@ -1151,9 +1153,15 @@ window.runAdminQuizSetupCheck = async function () {
       status: "pass",
       detail: "Fresh App Check token obtained and Gemini returned the expected JSON response."
     };
-    renderQuizSetupChecks(rows, "Core setup checks passed");
+    const allChecksPassed = rows.every(function (row) { return row.status === "pass"; });
+    const successHeading = allChecksPassed
+      ? "All quick setup checks passed"
+      : "Gemini and Firestore passed; check the video link";
+    renderQuizSetupChecks(rows, successHeading);
     const status = document.getElementById("hub-quiz-ai-status");
-    if (status) status.textContent = "Core checks passed. The next step is to generate the selected video's actual summary; this quick check did not upload or analyse the video.";
+    if (status) status.textContent = allChecksPassed
+      ? "All quick checks passed. Now generate the selected video's actual summary; this check did not upload or analyse the video."
+      : "Gemini and Firestore are working, but the selected video link needs attention. See the video-link check above.";
   } catch (err) {
     console.error("AI quiz setup diagnostic failed:", err);
     const message = String(err?.message || err || "Unknown setup error").slice(0, 420);
