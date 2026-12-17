@@ -5111,6 +5111,7 @@
       if (button) button.disabled = true;
       try {
         let totalXpRemoved = 0;
+        const updatedProfiles = new Map();
         const profileWrites = profiles.map(async member => {
           const uid = member.uid;
           const clearedDates = Array.isArray(member.clearedProgressDates) ? member.clearedProgressDates : [];
@@ -5145,7 +5146,8 @@
               };
             }
           });
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid), {
+          const nextProfile = {
+            ...member,
             missionDays,
             consistencyDays,
             streak: getCurrentStreak(missionDays, getTodayKey()),
@@ -5153,7 +5155,17 @@
             totalXP,
             tvWatchProgress,
             clearedProgressDates: [...clearedDates, date].slice(-60)
+          };
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid), {
+            missionDays: nextProfile.missionDays,
+            consistencyDays: nextProfile.consistencyDays,
+            streak: nextProfile.streak,
+            weeklyXPByDate: nextProfile.weeklyXPByDate,
+            totalXP: nextProfile.totalXP,
+            tvWatchProgress: nextProfile.tvWatchProgress,
+            clearedProgressDates: nextProfile.clearedProgressDates
           }, { merge: true });
+          updatedProfiles.set(uid, nextProfile);
           totalXpRemoved += dayXP;
           if (uid === state.user?.uid) {
             state.profile.missionDays = missionDays;
@@ -5177,19 +5189,7 @@
           db, 'artifacts', appId, 'public', 'data', 'daily_progress', String(row.uid) + '_' + date
         )));
         await Promise.all([...profileWrites, ...snapshotWrites, ...deletes]);
-        state.teamUsers = (state.teamUsers || []).map(member => {
-          if (!profiles.some(profile => profile.uid === member.uid)) return member;
-          const missionDays = (member.missionDays || []).filter(day => day !== date);
-          return {
-            ...member,
-            missionDays,
-            consistencyDays: (member.consistencyDays || []).filter(day => day !== date),
-            streak: getCurrentStreak(missionDays, getTodayKey()),
-            weeklyXPByDate: Object.fromEntries(Object.entries(member.weeklyXPByDate || {}).filter(([key]) => key !== date)),
-            totalXP: Math.max(0, Number(member.totalXP || 0) - (datedRows.find(row => row.uid === member.uid)?.todayXP ?? member.weeklyXPByDate?.[date] ?? 0)),
-            clearedProgressDates: [...(member.clearedProgressDates || []), date].slice(-60)
-          };
-        });
+        state.teamUsers = (state.teamUsers || []).map(member => updatedProfiles.get(member.uid) || member);
         renderAdminOverview();
         renderLeaderboard();
         updateHomeRank();
