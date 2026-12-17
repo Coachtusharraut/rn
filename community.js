@@ -28,6 +28,9 @@ let activeInfoTab = "roadmap";
 let adminRoadmapDay = 1;
 let quizDrafts = [];
 let selectedQuizResourceId = "";
+let selectedQuizNotes = "";
+let quizNotesResourceId = "";
+let quizNotesLoadToken = 0;
 let quizAIModelPromise = null;
 let communityPhotoCache = new Map();
 let communityPhotoObserver = null;
@@ -797,6 +800,7 @@ export async function openAdminHub() {
     renderAdminRoadmapDay();
     populateQuizResourceSelect();
     renderAdminQuizWorkspace(selectedQuizResourceId);
+    loadAdminQuizNotes(selectedQuizResourceId);
     renderModeration();
   } catch (err) { console.error("Admin Hub load failed:", err); }
 }
@@ -868,8 +872,61 @@ function populateQuizResourceSelect() {
 }
 window.loadAdminQuizWorkspace = async function (resourceId) {
   selectedQuizResourceId = String(resourceId || "");
-  renderAdminQuizWorkspace(selectedQuizResourceId);
+  await Promise.all([
+    renderAdminQuizWorkspace(selectedQuizResourceId),
+    loadAdminQuizNotes(selectedQuizResourceId)
+  ]);
 };
+function getAdminQuizNoteDocId(item) {
+  const option = item || {};
+  const source = String(option.id || "") + "|" + String(option.url || "");
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i++) {
+    hash ^= source.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const slug = String(option.id || option.title || option.label || "resource")
+    .toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48) || "resource";
+  return slug + "_" + (hash >>> 0).toString(36);
+}
+async function loadAdminQuizNotes(resourceId) {
+  const preview = document.getElementById("hub-quiz-saved-notes");
+  const checkbox = document.getElementById("hub-quiz-include-saved-notes");
+  const noteStatus = document.getElementById("hub-quiz-notes-status");
+  const token = ++quizNotesLoadToken;
+  selectedQuizNotes = "";
+  quizNotesResourceId = String(resourceId || "");
+  if (preview) preview.value = "";
+  if (checkbox) { checkbox.checked = false; checkbox.disabled = true; }
+  if (!resourceId) {
+    if (noteStatus) noteStatus.textContent = "Choose a video to check whether you have saved RN TV notes.";
+    return;
+  }
+  if (noteStatus) noteStatus.textContent = "Checking your private notes for this video…";
+  try {
+    const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x && x.id === resourceId; });
+    if (!item || !uid || !db()) throw new Error("Sign in and select a valid RN TV video.");
+    const noteRef = doc(db(), "artifacts", appId(), "private_user_meta", uid, "resource_notes", getAdminQuizNoteDocId(item));
+    const snap = await getDoc(noteRef);
+    if (token !== quizNotesLoadToken || quizNotesResourceId !== String(resourceId)) return;
+    selectedQuizNotes = snap.exists() ? String(snap.data().content || "").trim() : "";
+    if (preview) preview.value = selectedQuizNotes;
+    if (checkbox) {
+      checkbox.disabled = !selectedQuizNotes;
+      checkbox.checked = false;
+    }
+    if (noteStatus) {
+      noteStatus.textContent = selectedQuizNotes
+        ? "Your saved RN TV notes are shown above. Tick the box to include them; they will not be changed."
+        : "No saved cloud notes found for this video. You can still add separate extra context below.";
+    }
+  } catch (err) {
+    console.warn("Could not load private RN TV notes for quiz builder:", err);
+    if (token !== quizNotesLoadToken) return;
+    if (noteStatus) noteStatus.textContent = "Could not load your saved notes. You can still generate from the video or add extra context.";
+  }
+}
+
 async function getQuizAIModel() {
   if (quizAIModelPromise) return quizAIModelPromise;
   quizAIModelPromise = (async function () {
@@ -983,12 +1040,18 @@ window.generateAdminQuizQuestion = async function () {
     }
     const remaining = Math.max(0, 5 - approvedCount);
     if (!remaining) return;
+    if (quizNotesResourceId !== resourceId) await loadAdminQuizNotes(resourceId);
+    const includeSavedNotes = !!document.getElementById("hub-quiz-include-saved-notes")?.checked;
+    const savedNotesForQuiz = includeSavedNotes ? String(selectedQuizNotes || "").trim().slice(0, 12000) : "";
+    const additionalContext = String(document.getElementById("hub-quiz-extra-context")?.value || "").trim().slice(0, 6000);
     if (status) status.textContent = "Gemini is analyzing the video audio and frames to create " + remaining + " draft question(s)…";
     const model = await getQuizAIModel();
     const prompt = [
       "You are creating a beginner-friendly learning quiz for an RN Champions training video.",
-      "Analyze the attached public or unlisted YouTube video itself. Listen to the spoken audio and inspect relevant visual frames. Do not ask for or require a transcript, summary, notes, or manual lesson text.",
-      "Use only information clearly taught, explained, demonstrated, or stated in this video. Do not add outside facts, assumptions, invented quotations, or details not supported by the video.",
+      "Analyze the attached public or unlisted YouTube video itself. Listen to the spoken audio and inspect relevant visual frames. The video remains the primary source.",
+      "Optional saved RN TV notes and extra admin context may supplement the video and may identify additional learning points to test. Do not claim that supplemental points were spoken or shown in the video. When supplemental material conflicts with the video, prefer the video and avoid the conflicting claim.",
+      savedNotesForQuiz ? "The administrator explicitly chose to include their own saved private RN TV notes for this resource. Use them as supplementary learning material:\\n" + savedNotesForQuiz : "Do not use the administrator’s saved RN TV notes; they were not selected.",
+      additionalContext ? "Additional context supplied just for this quiz (optional; separate from saved RN TV notes):\\n" + additionalContext : "No additional admin context was supplied.",
       "Create exactly " + remaining + " distinct multiple-choice questions. Each question must have exactly four concise answer options, exactly one correctIndex from 0 to 3, and one short explanation grounded in the video.",
       "Questions must test understanding and practical recall, be clear for a beginner, and not depend on information outside the video. Make distractors plausible but unambiguously wrong according to the video. Avoid duplicate questions and avoid asking only about the speaker identity or video production.",
       "If the video is unclear, inaccessible, has no meaningful educational content, or does not support enough distinct questions, return { \"error\": \"brief reason\" } rather than guessing.",
@@ -1006,6 +1069,7 @@ window.generateAdminQuizQuestion = async function () {
         resourceTitle: String(item?.title || resourceId).slice(0, 200),
         sourceType: "youtube_video",
         sourceUrl: videoUrl,
+        quizInputSources: { video: true, savedNotesIncluded: !!savedNotesForQuiz, additionalContextIncluded: !!additionalContext },
         question: question,
         status: "pending",
         questionNumber: approvedCount + index + 1,
