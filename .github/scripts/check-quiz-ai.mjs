@@ -1,9 +1,25 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 
 const community = readFileSync("community.js", "utf8");
 const index = readFileSync("index.html", "utf8");
 const rules = readFileSync("firestore.rules", "utf8");
+
+const inlineScripts = [...index.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+  .map((match, index) => ({ index, attributes: match[1], source: match[2] }))
+  .filter(item => !/\\bsrc\\s*=/.test(item.attributes) && item.source.trim());
+for (const item of inlineScripts) {
+  const checked = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+    input: item.source,
+    encoding: "utf8"
+  });
+  must(
+    checked.status === 0,
+    "Inline app script " + item.index + " must parse: " + String(checked.stderr || checked.stdout || "").slice(0, 1200)
+  );
+}
+
 
 function must(condition, message) {
   assert.ok(condition, message);
@@ -192,6 +208,19 @@ must(
   dailyProgressRules.includes("allow delete: if isAdmin();"),
   "Only admins may update historical team snapshots or delete daily progress records."
 );
+must(
+  index.includes("RN_PRE_CHALLENGE_DATE_TO_REMOVE = '2026-12-16'") &&
+  index.includes("RN_CHALLENGE_START_DATE = '2026-12-17'") &&
+  index.includes("async function maybeRunAdminLaunchCleanup()") &&
+  index.includes("adminLaunchCleanupState.progressLoaded") &&
+  index.includes("adminLaunchCleanupState.teamLoaded"),
+  "The admin dashboard must run the 16 December cleanup after team and daily snapshots have loaded, and the challenge charts must start on 17 December."
+);
+must(
+  rules.includes("'clearedProgressDates'") &&
+  rules.includes("request.resource.data.clearedProgressDates.size() <= 60"),
+  "Member profile sync must remain allowed after an admin cleanup marker is stored."
+);
 console.log("PASS: Gemini 3.x model configuration");
 console.log("PASS: App Check / reCAPTCHA token validation");
 console.log("PASS: Firebase AI Logic backend selection");
@@ -224,6 +253,8 @@ must(
   "Navigating backward and forward must restore each previously selected answer."
 );
 console.log("PASS: Quiz Back/Next navigation and editable answer selections");
+console.log("PASS: All inline app scripts parse");
+console.log("PASS: Automatic Dec 16 removal and Dec 17 challenge start");
 console.log("PASS: Quiz video timestamps and in-quiz review playback");
 console.log("PASS: End-only quiz results and unlimited attempt history");
 console.log("PASS: Private overall and question-wise quiz notes");
