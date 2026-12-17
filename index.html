@@ -4979,26 +4979,236 @@
       if (hub) communityModule?.openAdminHub?.();
     };
 
-    window.setAdminProgressDays = (days) => {
+    function getAdminProgressWindow(mode = state.adminProgressMode || 'today') {
+      const today = getTodayKey();
+      if (mode === 'today') return { start: today, end: today };
+      if (mode === 'all') return { start: '0000-01-01', end: today };
+      const theme = { ...DEFAULT_CHALLENGE_THEME, ...(state.challengeTheme || {}) };
+      let start = String(theme.startDate || '').slice(0,10);
+      let end = String(theme.endDate || '').slice(0,10);
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(start) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(end) || end < start) {
+        const date = new Date(); date.setDate(date.getDate() - 14);
+        start = dateToKey(date); end = today;
+      }
+      return { start, end };
+    }
+
+    window.setAdminProgressMode = (mode) => {
       if (!isAdminUser()) return;
-      state.adminProgressDays = [1,7,30].includes(Number(days)) ? Number(days) : 7;
-      [1,7,30].forEach(value => {
-        const btn = document.getElementById('admin-range-' + value);
-        btn.className = value === state.adminProgressDays
-          ? 'px-2 py-1 rounded-lg bg-cyan-300 text-slate-950 text-[10px] font-extrabold'
-          : 'px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-bold';
+      state.adminProgressMode = ['today','challenge','all'].includes(mode) ? mode : 'today';
+      document.querySelectorAll('#admin-overview-dashboard .admin-range-btn').forEach(button => {
+        const active = button.id === 'admin-range-' + state.adminProgressMode;
+        button.className = 'admin-range-btn rounded-xl px-2 py-2 text-[10px] ' + (active
+          ? 'bg-emerald-100 font-extrabold text-emerald-950 border border-emerald-200'
+          : 'bg-white font-bold text-emerald-800 border border-emerald-100');
       });
       renderAdminOverview();
     };
 
-    function getAdminProgressWindow() {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(start.getDate() - (state.adminProgressDays - 1));
-      const key = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      return { start:key(start), end:key(end) };
+    window.openAdminMemberDetail = (uid) => {
+      if (!isAdminUser()) return;
+      state.adminSelectedMemberUid = String(uid || '');
+      state.adminMemberRange = 'challenge';
+      renderAdminOverview();
+    };
+    window.closeAdminMemberDetail = () => {
+      state.adminSelectedMemberUid = '';
+      renderAdminOverview();
+    };
+    window.setAdminMemberRange = (range) => {
+      state.adminMemberRange = ['today','yesterday','challenge','all'].includes(range) ? range : 'challenge';
+      renderAdminMemberDetail();
+    };
+
+    window.clearYesterdayTeamProgress = async () => {
+      if (!isAdminUser() || !db) return;
+      const date = new Date(); date.setDate(date.getDate() - 1);
+      const yesterday = dateToKey(date);
+      const records = (state.dailyProgress || []).filter(row => row && row.date === yesterday && row.uid);
+      if (!records.length) { showToast('Yesterday is already clear', '✅'); return; }
+      const ok = window.confirm('Delete the saved team progress records for ' + yesterday + ' (' + records.length + ' member records)? This does not change today’s XP, all-time XP totals or the 15-day challenge. This cannot be undone.');
+      if (!ok) return;
+      const button = document.getElementById('admin-clear-yesterday');
+      if (button) button.disabled = true;
+      try {
+        await Promise.all(records.map(row => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'daily_progress', String(row.uid) + '_' + yesterday))));
+        showToast('Yesterday’s team progress cleared', '🧹');
+        renderAdminOverview();
+      } catch (err) {
+        console.error('Yesterday progress cleanup failed:', err);
+        showToast('Could not clear yesterday’s progress', '⚠️');
+      } finally { if (button) button.disabled = false; }
+    };
+
+    function getAdminDoneCount(row) {
+      if (!row) return 0;
+      return Array.isArray(row.completedTaskIds) ? row.completedTaskIds.length : Object.values(row.completedTasks || {}).filter(Boolean).length;
+    }
+    function getAdminRowXP(rows) { return (rows || []).reduce((sum,row) => sum + Number(row.todayXP || 0), 0); }
+    function formatAdminDate(dateKey) {
+      const parts = String(dateKey || '').split('-').map(Number);
+      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return String(dateKey || '');
+      return new Date(parts[0], parts[1]-1, parts[2]).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
     }
 
+    function renderAdminMemberDetail() {
+      if (!isAdminUser()) return;
+      const root = document.getElementById('admin-member-detail');
+      if (!root) return;
+      const uid = state.adminSelectedMemberUid;
+      const member = (state.teamUsers || []).find(item => String(item.uid || '') === uid);
+      if (!member) {
+        root.innerHTML = '<button type="button" onclick="closeAdminMemberDetail()" class="rounded-xl bg-emerald-100 px-3 py-2 text-xs font-extrabold text-emerald-900">← Team</button><div class="rounded-xl bg-white p-4 text-center text-sm text-emerald-800">Member details are no longer available.</div>';
+        return;
+      }
+      const allRows = (state.dailyProgress || []).filter(row => row && row.uid === uid).sort((a,b) => String(b.date).localeCompare(String(a.date)));
+      const today = getTodayKey();
+      const yDate = new Date(); yDate.setDate(yDate.getDate() - 1);
+      const yesterday = dateToKey(yDate);
+      const challengeRange = getAdminProgressWindow('challenge');
+      const challengeRows = allRows.filter(row => row.date >= challengeRange.start && row.date <= challengeRange.end);
+      const todayRow = allRows.find(row => row.date === today);
+      const todayXP = todayRow ? Number(todayRow.todayXP || 0) : (member.todayDate === today ? Number(member.todayXP || 0) : 0);
+      const challengeXP = getAdminRowXP(challengeRows);
+      const allXP = Number(member.totalXP || getAdminRowXP(allRows));
+      const activeChallengeDays = challengeRows.filter(row => getProgressRecordActivity(row)).length;
+      const allActiveDays = allRows.filter(row => getProgressRecordActivity(row)).length;
+      const email = (state.teamPrivateMeta || []).find(meta => meta.uid === uid)?.email || '';
+      const range = state.adminMemberRange || 'challenge';
+      const rows = range === 'today' ? allRows.filter(row => row.date === today)
+        : range === 'yesterday' ? allRows.filter(row => row.date === yesterday)
+        : range === 'all' ? allRows : challengeRows;
+      const rangeButtons = [
+        ['today','Today'], ['yesterday','Yesterday'], ['challenge','15-Day'], ['all','All time']
+      ].map(([key,label]) => '<button type="button" onclick="setAdminMemberRange(\'' + key + '\')" class="rounded-xl border px-2 py-2 text-[9px] font-extrabold ' + (range === key ? 'border-emerald-300 bg-emerald-100 text-emerald-950' : 'border-emerald-100 bg-white text-emerald-700') + '">' + label + '</button>').join('');
+      const dailyCards = rows.map(row => {
+        const doneIds = Array.isArray(row.completedTaskIds) ? row.completedTaskIds : Object.keys(row.completedTasks || {}).filter(id => row.completedTasks[id]);
+        const doneNames = (state.tasks || []).filter(task => doneIds.includes(task.id)).map(task => (task.emoji || '✓') + ' ' + task.title);
+        const countParts = [];
+        if (Number(row.newContacts || 0)) countParts.push('Contacts ' + Number(row.newContacts));
+        if (Number(row.dtmCount || 0)) countParts.push('DTMs ' + Number(row.dtmCount));
+        if (Number(row.dailyMessages || row.challengeMessages || 0)) countParts.push('Messages ' + Number(row.dailyMessages || row.challengeMessages));
+        Object.entries(row.dailyMissionCounts || {}).forEach(([key,value]) => {
+          const n = Number(value || 0); if (!n) return;
+          const task = (state.tasks || []).find(item => item.id === key);
+          const label = task ? task.title : key.replace(/[_-]+/g,' ');
+          if (!countParts.some(part => part.toLowerCase().startsWith(label.toLowerCase() + ' '))) countParts.push(label + ' ' + n);
+        });
+        const total = Number(row.totalTasks || state.tasks.length || 0);
+        const done = getAdminDoneCount(row);
+        const pct = total ? Math.min(100, Math.round(done / total * 100)) : 0;
+        return '<article class="rounded-xl border border-emerald-100 bg-white p-3">' +
+          '<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-950">' + formatAdminDate(row.date) + '</b><span class="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-extrabold text-amber-800">' + Number(row.todayXP || 0) + ' XP</span></div>' +
+          '<div class="mt-2 flex items-center justify-between text-[10px] text-emerald-800"><span>' + done + ' / ' + total + ' missions</span><b>' + pct + '%</b></div>' +
+          '<div class="mt-1 h-2 overflow-hidden rounded-full bg-emerald-50"><div class="h-full rounded-full bg-gradient-to-r from-lime-300 to-emerald-400" style="width:' + pct + '%"></div></div>' +
+          '<div class="mt-2 text-[10px] leading-relaxed text-slate-600">' + (doneNames.length ? doneNames.map(escapeHtml).join(' · ') : 'No missions completed') + '</div>' +
+          (countParts.length ? '<div class="mt-2 flex flex-wrap gap-1">' + countParts.map(part => '<span class="rounded-full bg-emerald-50 px-2 py-1 text-[9px] text-emerald-800">' + escapeHtml(part) + '</span>').join('') + '</div>' : '') +
+          (row.dailyNote ? '<div class="mt-2 rounded-lg bg-amber-50 p-2 text-[10px] text-amber-900">' + escapeHtml(row.dailyNote) + '</div>' : '') +
+          '</article>';
+      }).join('');
+      const title = escapeHtml(member.name || 'Member');
+      root.innerHTML = '<button type="button" onclick="closeAdminMemberDetail()" class="flex items-center gap-2 rounded-xl bg-emerald-100 px-3 py-2 text-xs font-extrabold text-emerald-900">← Team</button>' +
+        '<div class="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-white p-3"><img src="' + escapeHtml(member.avatar || PRESET_AVATARS[0]) + '" onerror="this.src=\'' + PRESET_AVATARS[0] + '\'" class="h-12 w-12 rounded-full border border-emerald-100 object-cover" alt=""><div class="min-w-0"><div class="truncate text-sm font-extrabold text-emerald-950">' + title + '</div><div class="truncate text-[9px] text-emerald-700">' + escapeHtml(email || 'Team member') + '</div></div></div>' +
+        '<div class="grid grid-cols-3 gap-1.5">' +
+          '<div class="admin-progress-card rounded-xl p-2 text-center"><b class="block text-sm text-emerald-950">' + todayXP + '</b><span class="text-[8px] text-emerald-700">Today XP</span></div>' +
+          '<div class="admin-progress-card rounded-xl p-2 text-center"><b class="block text-sm text-emerald-950">' + challengeXP + '</b><span class="text-[8px] text-emerald-700">15-Day XP</span></div>' +
+          '<div class="admin-progress-card rounded-xl p-2 text-center"><b class="block text-sm text-emerald-950">' + allXP + '</b><span class="text-[8px] text-emerald-700">All-time XP</span></div>' +
+        '</div>' +
+        '<div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3"><div class="flex items-center justify-between text-[10px] text-emerald-800"><b>🏆 Challenge activity</b><b>' + Math.min(15, getChallengeDayCount(member) || activeChallengeDays) + ' / 15 days</b></div><div class="mt-2 h-2 rounded-full bg-white"><div class="h-full rounded-full bg-gradient-to-r from-lime-300 to-amber-300" style="width:' + Math.min(100, (Math.min(15, getChallengeDayCount(member) || activeChallengeDays) / 15) * 100) + '%"></div></div><div class="mt-1 text-[9px] text-emerald-700">' + allActiveDays + ' active day(s) recorded overall</div></div>' +
+        '<div class="grid grid-cols-4 gap-1">' + rangeButtons + '</div>' +
+        '<div class="text-xs font-extrabold text-emerald-950">' + (range === 'today' ? 'Today' : range === 'yesterday' ? 'Yesterday' : range === 'all' ? 'All activity' : '15-day challenge') + '</div>' +
+        (dailyCards || '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-4 text-center text-[11px] text-emerald-700">' + (range === 'yesterday' ? 'No saved progress for yesterday.' : 'No progress recorded in this period yet.') + '</div>') +
+        '<button type="button" data-uid="' + escapeHtml(uid) + '" onclick="removeTeamMember(this.dataset.uid)" class="w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-[10px] font-extrabold text-rose-700">Remove member</button>';
+    }
+
+    function renderAdminOverview() {
+      if (!isAdminUser()) return;
+      const dashboardEl = document.getElementById('admin-overview-dashboard');
+      const detailEl = document.getElementById('admin-member-detail');
+      if (!dashboardEl || !detailEl) return;
+      if (state.adminSelectedMemberUid) {
+        dashboardEl.classList.add('hidden');
+        detailEl.classList.remove('hidden');
+        renderAdminMemberDetail();
+        return;
+      }
+      dashboardEl.classList.remove('hidden');
+      detailEl.classList.add('hidden');
+      const statsEl = document.getElementById('admin-overview-stats');
+      const taskEl = document.getElementById('admin-task-breakdown');
+      const memberEl = document.getElementById('admin-members-list');
+      if (!statsEl || !taskEl || !memberEl) return;
+      const mode = state.adminProgressMode || 'today';
+      document.querySelectorAll('#admin-overview-dashboard .admin-range-btn').forEach(button => {
+        const active = button.id === 'admin-range-' + mode;
+        button.className = 'admin-range-btn rounded-xl px-2 py-2 text-[10px] ' + (active ? 'bg-emerald-100 font-extrabold text-emerald-950 border border-emerald-200' : 'bg-white font-bold text-emerald-800 border border-emerald-100');
+      });
+      const range = getAdminProgressWindow(mode);
+      const rows = (state.dailyProgress || []).filter(row => row && row.date >= range.start && row.date <= range.end);
+      const today = getTodayKey();
+      const members = (state.teamUsers || []).slice();
+      const activeRows = rows.filter(row => getProgressRecordActivity(row));
+      const activeMembers = new Set(activeRows.map(row => row.uid)).size;
+      const completions = rows.reduce((sum,row) => sum + getAdminDoneCount(row), 0);
+      const xp = mode === 'all' ? members.reduce((sum,member) => sum + Number(member.totalXP || 0),0) : getAdminRowXP(rows);
+      const possible = rows.length * Math.max(1, state.tasks.length);
+      const rate = possible ? Math.round(completions / possible * 100) : 0;
+      const cards = [
+        {icon:'👥',label:'Members',value:members.length},
+        {icon:'🔥',label:mode === 'today' ? 'Active today' : 'Active',value:activeMembers},
+        {icon:'⭐',label:'XP',value:xp},
+        {icon:'✅',label:'Missions done',value:completions}
+      ];
+      statsEl.innerHTML = cards.map(item => '<div class="admin-progress-card rounded-xl p-3"><div class="flex items-center justify-between"><span class="text-lg">' + item.icon + '</span><span class="text-[9px] font-bold text-emerald-700">' + item.label + '</span></div><div class="mt-1 text-xl font-extrabold leading-none text-emerald-950">' + item.value + '</div></div>').join('');
+      const dailyCounts = {};
+      rows.forEach(row => { dailyCounts[row.date] = (dailyCounts[row.date] || 0) + getAdminDoneCount(row); });
+      let chartStart, chartEnd;
+      if (mode === 'today') { chartStart = today; chartEnd = today; }
+      else if (mode === 'challenge') { chartStart = range.start; chartEnd = range.end; }
+      else { const date = new Date(); date.setDate(date.getDate() - 14); chartStart = dateToKey(date); chartEnd = today; }
+      const startParts = chartStart.split('-').map(Number);
+      const endParts = chartEnd.split('-').map(Number);
+      const dateCursor = new Date(startParts[0], startParts[1]-1, startParts[2]);
+      const finalDate = new Date(endParts[0], endParts[1]-1, endParts[2]);
+      const chartDates = [];
+      while (dateCursor <= finalDate && chartDates.length < 15) {
+        const key = dateToKey(dateCursor);
+        chartDates.push({ key, label:dateCursor.toLocaleDateString('en-IN',{day:'numeric',month:'short'}), value:dailyCounts[key] || 0 });
+        dateCursor.setDate(dateCursor.getDate() + 1);
+      }
+      const maxDaily = Math.max(1, ...chartDates.map(day => day.value));
+      const trendEl = document.getElementById('admin-daily-trend');
+      if (trendEl) trendEl.innerHTML = '<div class="flex items-end gap-2 min-w-max h-[78px]">' + chartDates.map((day,index) => '<div class="w-7 shrink-0 h-full flex flex-col justify-end items-center gap-1" title="' + day.key + '">' +
+        '<span class="text-[8px] font-bold text-emerald-700">' + (day.value || '') + '</span><div class="w-4 rounded-t-md bg-gradient-to-t from-emerald-500 to-lime-300" style="height:' + Math.max(4,Math.round(day.value/maxDaily*48)) + 'px"></div><span class="text-[7px] text-emerald-700">' + day.label + '</span></div>').join('') + '</div>';
+      const caption = document.getElementById('admin-chart-caption');
+      if (caption) caption.textContent = mode === 'today' ? formatAdminDate(today) : mode === 'challenge' ? formatAdminDate(range.start) + ' – ' + formatAdminDate(range.end) : 'Recent 15 days';
+      const palette = ['#65B98A','#E6B95C','#7DB7A0','#E6A56C','#88B7C9','#B7B46B','#C99CBA'];
+      const taskStats = (state.tasks || []).map((task,index) => {
+        const count = rows.reduce((sum,row) => sum + ((Array.isArray(row.completedTaskIds) ? row.completedTaskIds.includes(task.id) : !!row.completedTasks?.[task.id]) ? 1 : 0), 0);
+        return { task, count, percent:rows.length ? Math.round(count / rows.length * 100) : 0, color:palette[index % palette.length] };
+      }).sort((a,b) => b.count - a.count);
+      taskEl.innerHTML = taskStats.map(item => '<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><div class="min-w-0"><div class="mb-1 flex items-center justify-between gap-2"><span class="truncate text-[10px] font-bold text-emerald-900">' + escapeHtml(item.task.emoji || '⭐') + ' ' + escapeHtml(item.task.title) + '</span><b class="text-[10px] text-emerald-900">' + item.count + '</b></div><div class="h-2 overflow-hidden rounded-full bg-emerald-100"><div class="h-full rounded-full" style="width:' + item.percent + '%;background:' + item.color + '"></div></div></div><span class="w-8 text-right text-[9px] text-emerald-700">' + item.percent + '%</span></div>').join('') || '<div class="text-[10px] text-emerald-700">No missions yet.</div>';
+      const memberCount = document.getElementById('admin-member-count');
+      if (memberCount) memberCount.textContent = members.length;
+      const memberRows = members.map(member => {
+        const ownRows = rows.filter(row => row.uid === member.uid).sort((a,b) => String(a.date).localeCompare(String(b.date)));
+        const allOwnRows = (state.dailyProgress || []).filter(row => row.uid === member.uid);
+        const taskDone = ownRows.reduce((sum,row) => sum + getAdminDoneCount(row),0);
+        const activeDays = ownRows.filter(row => getProgressRecordActivity(row)).length;
+        const todayRow = allOwnRows.find(row => row.date === today);
+        const metricValue = mode === 'all' ? Number(member.totalXP || getAdminRowXP(allOwnRows)) : mode === 'challenge' ? getAdminRowXP(ownRows) : Number(todayRow?.todayXP || (member.todayDate === today ? member.todayXP : 0) || 0);
+        const metricLabel = mode === 'all' ? 'all-time XP' : 'XP';
+        return { member, taskDone, activeDays, metricValue, metricLabel };
+      }).sort((a,b) => b.metricValue - a.metricValue || b.taskDone - a.taskDone || String(a.member.name||'').localeCompare(String(b.member.name||'')));
+      memberEl.innerHTML = memberRows.length ? memberRows.map((item,index) => {
+        const uid = String(item.member.uid || '');
+        return '<button type="button" data-uid="' + escapeHtml(uid) + '" onclick="openAdminMemberDetail(this.dataset.uid)" class="admin-member-row flex w-full items-center gap-2.5 rounded-xl p-2.5 text-left transition">' +
+          '<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[9px] font-extrabold text-emerald-800">' + (index+1) + '</span>' +
+          '<img src="' + escapeHtml(item.member.avatar || PRESET_AVATARS[0]) + '" onerror="this.src=\'' + PRESET_AVATARS[0] + '\'" class="h-10 w-10 shrink-0 rounded-full border border-emerald-100 object-cover" alt="">' +
+          '<span class="min-w-0 flex-1"><span class="block truncate text-xs font-extrabold text-emerald-950">' + escapeHtml(item.member.name || 'Member') + '</span><span class="block text-[9px] text-emerald-700">' + item.activeDays + ' active day(s) · ' + item.taskDone + ' missions</span></span>' +
+          '<span class="shrink-0 text-right"><b class="block text-sm font-extrabold text-emerald-950">' + item.metricValue + '</b><span class="text-[8px] text-emerald-700">' + item.metricLabel + '</span></span><span class="text-lg text-amber-600">›</span></button>';
+      }).join('') : '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-4 text-center text-[11px] text-emerald-700">No team members yet.</div>';
+    }
     function renderAdminAccess() {
       if (!isAdminUser()) return;
       const emailList = document.getElementById('admin-blocked-emails');
