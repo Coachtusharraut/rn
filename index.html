@@ -1634,8 +1634,14 @@
     </div>
     <div id="modal-community-comments" class="hidden fixed inset-0 z-[98] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3">
       <section class="w-full max-w-[420px] max-h-[80dvh] rounded-2xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
-        <header class="flex items-center justify-between border-b border-emerald-100 px-4 py-3"><div class="text-sm font-black text-emerald-950">💬 Comments</div><button onclick="closeCommunityComments()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-950">×</button></header>
-        <div id="community-comments-list" class="flex-1 overflow-y-auto px-3"></div><div class="border-t border-emerald-100 p-3 flex gap-2"><input id="community-comment-input" maxlength="500" placeholder="Write a helpful comment…" class="min-w-0 flex-1 rounded-xl border border-emerald-100 bg-white px-3 py-2 text-xs text-slate-800"><button onclick="publishCommunityComment()" class="rounded-xl bg-emerald-700 px-3 py-2 text-[10px] font-black text-white">Send</button></div>
+        <header class="flex items-center justify-between border-b border-emerald-100 px-4 py-3"><div><div class="text-sm font-black text-emerald-950">💬 Comments</div><div id="community-comments-count" class="text-[9px] text-emerald-700">Loading comments…</div></div><button onclick="closeCommunityComments()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-950">×</button></header>
+        <div id="community-comments-list" class="flex-1 overflow-y-auto px-3 py-2"></div><div class="border-t border-emerald-100 p-3 flex gap-2"><input id="community-comment-input" maxlength="500" placeholder="Write a helpful comment…" class="min-w-0 flex-1 rounded-xl border border-emerald-100 bg-white px-3 py-2 text-xs text-slate-800"><button onclick="publishCommunityComment()" class="rounded-xl bg-emerald-700 px-3 py-2 text-[10px] font-black text-white">Send</button></div>
+      </section>
+    </div>
+    <div id="modal-community-likes" class="hidden fixed inset-0 z-[99] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3">
+      <section class="w-full max-w-[420px] max-h-[80dvh] rounded-2xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
+        <header class="flex items-center justify-between border-b border-emerald-100 px-4 py-3"><div><div class="text-sm font-black text-emerald-950">♥ People who liked this</div><div id="community-likes-count" class="text-[9px] text-emerald-700">Loading…</div></div><button onclick="closeCommunityLikes()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-950">×</button></header>
+        <div id="community-likes-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
       </section>
     </div>
     <div id="modal-community-quiz" class="hidden fixed inset-0 z-[99] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3">
