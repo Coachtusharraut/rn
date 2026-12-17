@@ -5060,50 +5060,68 @@
       if (!isAdminUser() || !db || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))) return;
       const date = String(dateKey);
       const datedRows = (state.dailyProgress || []).filter(row => row && row.date === date && row.uid);
-      const uidSet = new Set([
+      const candidateUids = [...new Set([
         ...(state.teamUsers || []).map(member => String(member.uid || '')).filter(Boolean),
         ...datedRows.map(row => String(row.uid || '')).filter(Boolean)
-      ]);
-      const affectedProfiles = (state.teamUsers || []).filter(member => uidSet.has(String(member.uid || ''))).filter(member =>
-        datedRows.some(row => row.uid === member.uid) ||
-        (member.missionDays || []).includes(date) ||
-        (member.consistencyDays || []).includes(date) ||
-        Object.prototype.hasOwnProperty.call(member.weeklyXPByDate || {}, date)
-      );
-      const oldXp = new Map();
-      affectedProfiles.forEach(member => {
-        const row = datedRows.find(item => item.uid === member.uid);
-        const weekly = member.weeklyXPByDate || {};
-        const dayXP = row ? Number(row.todayXP || 0) : Number(weekly[date] || 0);
-        oldXp.set(member.uid, Math.max(0, dayXP));
-      });
+      ])];
+      const snapshots = await Promise.all(candidateUids.map(uid =>
+        getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid))
+      ));
+      const profiles = snapshots.map((snap,index) => snap.exists()
+        ? { uid: candidateUids[index], ...snap.data() }
+        : { uid: candidateUids[index] }).filter(member => {
+          const row = datedRows.find(item => item.uid === member.uid);
+          const sessions = Object.values(member.tvWatchProgress || {}).some(entry =>
+            Object.values(entry?.sessions || {}).some(session =>
+              Number(session?.updatedAt || 0) && dateToKey(new Date(Number(session.updatedAt))) === date
+            )
+          );
+          return !!row ||
+            (Array.isArray(member.missionDays) && member.missionDays.includes(date)) ||
+            (Array.isArray(member.consistencyDays) && member.consistencyDays.includes(date)) ||
+            Object.prototype.hasOwnProperty.call(member.weeklyXPByDate || {}, date) ||
+            sessions;
+        });
       const cleanSnapshotRows = (state.dailyProgress || []).filter(row => row && row.date !== date &&
-        (Array.isArray(row.missionDays) && row.missionDays.includes(date) ||
-         Array.isArray(row.consistencyDays) && row.consistencyDays.includes(date)));
-      const totalAffected = datedRows.length + affectedProfiles.length + cleanSnapshotRows.length;
-      if (!totalAffected) {
+        ((Array.isArray(row.missionDays) && row.missionDays.includes(date)) ||
+         (Array.isArray(row.consistencyDays) && row.consistencyDays.includes(date))));
+      const alreadyDone = profiles.every(member =>
+        (Array.isArray(member.clearedProgressDates) && member.clearedProgressDates.includes(date))
+      ) && datedRows.length === 0 && cleanSnapshotRows.length === 0;
+      if (alreadyDone || (!profiles.length && !datedRows.length && !cleanSnapshotRows.length)) {
         showToast(formatAdminDate(date) + ' is already clear', '✅');
         return;
       }
-      const totalXpRemoved = Array.from(oldXp.values()).reduce((sum,value) => sum + value,0);
+      const dayXpPreview = profiles.reduce((sum,member) => {
+        if ((member.clearedProgressDates || []).includes(date)) return sum;
+        const row = datedRows.find(item => item.uid === member.uid);
+        const value = row ? row.todayXP : member.weeklyXPByDate?.[date];
+        return sum + Math.max(0, Number(value || 0));
+      },0);
       const ok = window.confirm(
-        'Remove ' + formatAdminDate(date) + ' for everyone?\\n\\n' +
-        '• Delete ' + datedRows.length + ' daily progress record(s)\\n' +
-        '• Remove this date from all streak histories and recalculate streaks\\n' +
-        '• Remove this date from weekly XP and reduce all-time XP by ' + totalXpRemoved + '\\n' +
-        '• Remove this date from older/newer daily snapshots\\n\\n' +
+        'Remove ' + formatAdminDate(date) + ' for everyone?\n\n' +
+        '• Delete ' + datedRows.length + ' daily progress record(s)\n' +
+        '• Remove this date from streak histories and recalculate streaks\n' +
+        '• Remove its weekly XP and reduce all-time XP by about ' + dayXpPreview + '\n' +
+        '• Remove this date from other saved daily snapshots and video-watch sessions\n\n' +
         'Other days and challenge contact/message totals will stay unchanged. This cannot be undone.'
       );
       if (!ok) return;
       const button = document.getElementById('admin-clear-dec16');
       if (button) button.disabled = true;
       try {
-        const profileWrites = affectedProfiles.map(async member => {
+        let totalXpRemoved = 0;
+        const profileWrites = profiles.map(async member => {
+          const uid = member.uid;
+          const clearedDates = Array.isArray(member.clearedProgressDates) ? member.clearedProgressDates : [];
+          if (clearedDates.includes(date)) return;
           const missionDays = (Array.isArray(member.missionDays) ? member.missionDays : []).filter(day => day !== date);
           const consistencyDays = (Array.isArray(member.consistencyDays) ? member.consistencyDays : []).filter(day => day !== date);
           const weeklyXPByDate = { ...(member.weeklyXPByDate || {}) };
+          const row = datedRows.find(item => item.uid === uid);
+          const dayXP = Math.max(0, Number(row ? row.todayXP : weeklyXPByDate[date] || 0));
           delete weeklyXPByDate[date];
-          const totalXP = Math.max(0, Number(member.totalXP || 0) - Number(oldXp.get(member.uid) || 0));
+          const totalXP = Math.max(0, Number(member.totalXP || 0) - dayXP);
           const tvWatchProgress = { ...(member.tvWatchProgress || {}) };
           Object.keys(tvWatchProgress).forEach(resourceId => {
             const entry = tvWatchProgress[resourceId];
@@ -5113,13 +5131,10 @@
             let minutesRemoved = 0;
             Object.keys(sessions).forEach(sessionId => {
               const updatedAt = Number(sessions[sessionId]?.updatedAt || 0);
-              if (!updatedAt) return;
-              const sessionDate = dateToKey(new Date(updatedAt));
-              if (sessionDate === date) {
-                secondsRemoved += Math.max(0, Number(sessions[sessionId]?.seconds || 0));
-                minutesRemoved += Math.max(0, Number(sessions[sessionId]?.xpMinutes || 0));
-                delete sessions[sessionId];
-              }
+              if (!updatedAt || dateToKey(new Date(updatedAt)) !== date) return;
+              secondsRemoved += Math.max(0, Number(sessions[sessionId]?.seconds || 0));
+              minutesRemoved += Math.max(0, Number(sessions[sessionId]?.xpMinutes || 0));
+              delete sessions[sessionId];
             });
             if (secondsRemoved || minutesRemoved) {
               tvWatchProgress[resourceId] = {
@@ -5130,15 +5145,17 @@
               };
             }
           });
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', member.uid), {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid), {
             missionDays,
             consistencyDays,
             streak: getCurrentStreak(missionDays, getTodayKey()),
             weeklyXPByDate,
             totalXP,
-            tvWatchProgress
+            tvWatchProgress,
+            clearedProgressDates: [...clearedDates, date].slice(-60)
           }, { merge: true });
-          if (member.uid === state.user?.uid) {
+          totalXpRemoved += dayXP;
+          if (uid === state.user?.uid) {
             state.profile.missionDays = missionDays;
             state.profile.consistencyDays = consistencyDays;
             state.profile.streak = getCurrentStreak(missionDays, getTodayKey());
@@ -5160,13 +5177,26 @@
           db, 'artifacts', appId, 'public', 'data', 'daily_progress', String(row.uid) + '_' + date
         )));
         await Promise.all([...profileWrites, ...snapshotWrites, ...deletes]);
+        state.teamUsers = (state.teamUsers || []).map(member => {
+          if (!profiles.some(profile => profile.uid === member.uid)) return member;
+          const missionDays = (member.missionDays || []).filter(day => day !== date);
+          return {
+            ...member,
+            missionDays,
+            consistencyDays: (member.consistencyDays || []).filter(day => day !== date),
+            streak: getCurrentStreak(missionDays, getTodayKey()),
+            weeklyXPByDate: Object.fromEntries(Object.entries(member.weeklyXPByDate || {}).filter(([key]) => key !== date)),
+            totalXP: Math.max(0, Number(member.totalXP || 0) - (datedRows.find(row => row.uid === member.uid)?.todayXP ?? member.weeklyXPByDate?.[date] ?? 0)),
+            clearedProgressDates: [...(member.clearedProgressDates || []), date].slice(-60)
+          };
+        });
         renderAdminOverview();
         renderLeaderboard();
         updateHomeRank();
         showToast(formatAdminDate(date) + ' removed · ' + totalXpRemoved + ' XP adjusted', '🧹');
       } catch (err) {
         console.error('Dated team progress cleanup failed:', err);
-        showToast('Cleanup could not finish. Check admin access and retry.', '⚠️');
+        showToast('Cleanup could not finish. Some records may already be cleared; retry is safe.', '⚠️');
       } finally {
         if (button) button.disabled = false;
       }
