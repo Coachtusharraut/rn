@@ -2558,7 +2558,14 @@
       if (!output) return;
       const now = new Date();
       const todayKey = getTodayKey();
-      if (dailyDeadlineDateKey && todayKey !== dailyDeadlineDateKey) renderChallengeBanner();
+      if (dailyDeadlineDateKey && todayKey !== dailyDeadlineDateKey) {
+        // Roll the signed-in member into the new day and refresh all Today rankings.
+        // Other members are independently date-checked in getRankedTeam().
+        ensureTodayMissionState();
+        renderChallengeBanner();
+        renderLeaderboard();
+        updateHomeRank();
+      }
       dailyDeadlineDateKey = todayKey;
       const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
       const secondsLeft = Math.max(0, Math.ceil((midnight.getTime() - now.getTime()) / 1000));
@@ -4831,7 +4838,14 @@
     // ---------- Leaderboard ----------
     function getRankedTeam(period = state.lbFilter) {
       const map = new Map();
-      const addWeekly = member => ({ ...member, weeklyXP:getWeeklyXPValue(member) });
+      const todayKey = getTodayKey();
+      // Firestore keeps the last saved daily score until that member returns.
+      // Never let a score dated yesterday (or any older date) appear in Today.
+      const addWeekly = member => ({
+        ...member,
+        todayXP:member?.todayDate === todayKey ? Math.max(0,Number(member.todayXP)||0) : 0,
+        weeklyXP:getWeeklyXPValue(member,todayKey)
+      });
       state.teamUsers.forEach(member => {
         if (member && member.uid && member.name) map.set(member.uid,addWeekly(member));
       });
