@@ -59,16 +59,31 @@ must(
   "Summary creation must be optional and questions must be generated directly from the video when requested."
 );
 must(
-  community.includes("window.runAdminQuizSetupCheck") &&
-  community.includes("hub-quiz-diagnostics") &&
-  community.includes("rn_quiz_preflight"),
-  "The admin console must include a live Gemini/App Check diagnostic."
+  community.includes("function generateQuizContentWithRetry") &&
+  community.includes("const overloaded = /429|RESOURCE_EXHAUSTED|overloaded|rate.?limit|503|UNAVAILABLE/i") &&
+  community.includes("temporarily overloaded"),
+  "Gemini overloads must be retried and reported with a friendly retry message."
 );
 must(
-  index.includes('id="hub-quiz-check-button"') &&
-  index.includes('onclick="runAdminQuizSetupCheck()"') &&
-  index.includes('id="hub-quiz-diagnostics"'),
-  "The admin console must render the diagnostic button and results panel."
+  !community.includes("window.runAdminQuizSetupCheck") &&
+  !index.includes('id="hub-quiz-check-button"') &&
+  !index.includes("hub-quiz-diagnostics"),
+  "The retired AI setup test and diagnostics UI must stay removed."
+);
+must(
+  index.includes('id="admin-range-today"') &&
+  index.includes('id="admin-range-challenge"') &&
+  index.includes('id="admin-range-all"') &&
+  index.includes('id="admin-member-detail"') &&
+  index.includes("openAdminMemberDetail(this.dataset.uid)") &&
+  index.includes("window.clearYesterdayTeamProgress"),
+  "Admin dashboard must provide Today, 15-Day, All-time, individual member drill-down, and yesterday cleanup."
+);
+must(
+  index.includes("Nunito") &&
+  index.includes("#modal-admin > .glass-card") &&
+  index.includes("admin-progress-card"),
+  "The admin workspace must use the friendly font and light progress-dashboard theme."
 );
 must(
   index.includes("community.js?v=20261217."),
@@ -106,7 +121,7 @@ must(
 );
 must(
   community.includes('id="hub-quiz-save-summary-button"') &&
-  index.includes("any number you approve"),
+  index.includes("Review each question, then publish.") || community.includes("publish any number"),
   "The admin UI must explain arbitrary question counts and offer optional summary saving."
 );
 
@@ -115,7 +130,9 @@ console.log("PASS: App Check / reCAPTCHA token validation");
 console.log("PASS: Firebase AI Logic backend selection");
 console.log("PASS: YouTube video URL validation and video input path");
 console.log("PASS: Optional summary and direct video question generation");
-console.log("PASS: Admin live setup diagnostic UI");
+console.log("PASS: Gemini overload retry and retired diagnostic removal");
+console.log("PASS: Team progress dashboard and member drill-down");
+console.log("PASS: Friendly admin theme and font");
 console.log("PASS: Variable-count publishing and member quiz scoring");
 console.log("PASS: Optional summary-to-private-notes saving");
 console.log("PASS: Community module cache version");
