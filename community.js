@@ -1449,7 +1449,7 @@ window.generateAdminQuizQuestion = async function () {
       resourceTitle: String(item?.title || resourceId).slice(0,200),
       sourceType: "youtube_video",
       sourceUrl: videoUrl,
-      quizInputSources: { videoSummary: true, savedNotesIncluded: !!savedNotesForQuiz, additionalContextIncluded: !!additionalContext },
+      quizInputSources: { videoSummary: !!(selectedQuizSummary && quizSummaryResourceId === resourceId), savedNotesIncluded: !!savedNotesForQuiz, additionalContextIncluded: !!additionalContext },
       question: question,
       status: "pending",
       questionNumber: approvedCount + 1,
