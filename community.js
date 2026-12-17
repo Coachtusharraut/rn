@@ -139,11 +139,12 @@ export function renderCurrent() {
   const root = document.getElementById("community-content");
   if (!root) return;
   const tabs = [
-    ["feed", "Feed"], ["quizzes", "Quizzes"], ["games", "Games"]
+    ["feed", "📰", "Feed"], ["quizzes", "🧠", "Quizzes"], ["games", "🎮", "Games"]
   ];
-  let html = '<div class="grid grid-cols-3 gap-1 rounded-xl bg-emerald-50 border border-emerald-100 p-1 mb-3">';
+  let html = '<div class="grid grid-cols-3 gap-0.5 rounded-lg bg-emerald-50 border border-emerald-100 p-0.5 mb-2">';
   tabs.forEach(function (tab) {
-    html += '<button type="button" onclick="showCommunityView(\'' + tab[0] + '\')" class="rounded-lg py-2 text-[10px] font-extrabold ' + (currentView === tab[0] ? 'bg-white text-emerald-950 shadow-sm' : 'text-emerald-700') + '">' + tab[1] + '</button>';
+    const active = currentView === tab[0];
+    html += '<button type="button" title="' + tab[2] + '" aria-label="' + tab[2] + '" aria-current="' + (active ? 'page' : 'false') + '" onclick="showCommunityView(\'' + tab[0] + '\')" class="rounded-md py-1 text-base leading-tight ' + (active ? 'bg-white text-emerald-950 shadow-sm' : 'text-emerald-700') + '">' + tab[1] + '</button>';
   });
   html += '</div>';
   if (currentView === "feed") html += renderFeed();
@@ -213,7 +214,7 @@ window.recoverCommunityAvatar = async function(img) {
   } else img.replaceWith(communityAvatarPlaceholder(profile?.name));
 };
 function renderFeed() {
-  let html = '<section class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
+  let html = '<section class="rounded-xl border border-emerald-100 bg-white p-2 shadow-sm mb-2">';
   html += '<div class="flex items-center gap-2 mb-2"><div class="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-lg">🦅</div><div class="text-xs font-black text-emerald-950">Share your progress</div></div>';
   html += '<textarea id="community-post-text" rows="3" maxlength="1000" placeholder="What did you learn or achieve today?" class="w-full rounded-xl border border-emerald-100 bg-[#FCFDF9] p-3 text-xs text-slate-800 outline-none focus:border-emerald-400"></textarea>';
   html += '<div class="mt-2 flex items-center gap-2"><select id="community-post-category" class="min-w-0 flex-1 rounded-lg border border-emerald-100 bg-white p-2 text-[10px] text-emerald-900"><option>Progress</option><option>Workout</option><option>Learning</option><option>Client Work</option><option>Personal Growth</option><option>Achievement</option></select><label class="relative overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-800">📷 Photo<input id="community-post-photo" type="file" accept="image/*" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" onchange="communityPhotoSelected(this.files[0])"></label><button onclick="publishCommunityPost()" class="rounded-lg bg-emerald-700 px-4 py-2 text-[10px] font-black text-white">Post</button></div>';
@@ -223,8 +224,8 @@ function renderFeed() {
     const liked=(post.likes || []).includes(uid), likeCount=(post.likes || []).length;
     const commentCount=commentCountCache.has(post.id)?commentCountCache.get(post.id):"…";
     const viewerCount=viewCountCache.has(post.id)?viewCountCache.get(post.id):"…";
-    html += '<article data-community-post-id="' + safe(post.id) + '" class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
-    html += '<div class="flex items-center gap-3"><div data-community-avatar-placeholder="' + safe(post.uid) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-xl">🦅</div><div class="min-w-0 flex-1"><div class="text-sm font-black leading-tight text-emerald-950 break-words">' + safe(post.name || "RN Champion") + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + safe(formatDate(post.createdAt)) + '</div></div>';
+    html += '<article data-community-post-id="' + safe(post.id) + '" class="rounded-xl border border-emerald-100 bg-white p-2 shadow-sm mb-2">';
+    html += '<div class="flex items-center gap-2"><div data-community-avatar-placeholder="' + safe(post.uid) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-xl">🦅</div><div class="min-w-0 flex-1"><div class="text-sm font-black leading-tight text-emerald-950 break-words">' + safe(post.name || "RN Champion") + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + safe(formatDate(post.createdAt)) + '</div></div>';
     if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
     else if (post.uid === uid) html += '<button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
     else html += '<button data-post-id="' + safe(post.id) + '" onclick="reportCommunityPost(this.dataset.postId)" class="text-[10px] text-slate-400">Report</button>';
@@ -654,8 +655,8 @@ async function saveQuizNoteRecord(resourceId, changes) {
 function renderQuizAttemptHistory(resourceId) {
   const rows = quizAttempts.filter(function (attempt) { return attempt.resourceId === resourceId; })
     .sort(function (a,b) { return Number(a.createdAt || 0) - Number(b.createdAt || 0); });
-  if (!rows.length) return '<div class="mt-2 text-[9px] text-slate-500">No attempts yet.</div>';
-  return '<details class="mt-2 rounded-lg border border-emerald-100 bg-emerald-50/60 p-2"><summary class="cursor-pointer text-[10px] font-extrabold text-emerald-800">📚 Attempt history · ' + rows.length + '</summary>' +
+  if (!rows.length) return "";
+  return '<details class="mt-1 rounded-lg border border-emerald-100 bg-emerald-50/60 px-2 py-1"><summary title="Attempt history" aria-label="Attempt history" class="cursor-pointer text-[9px] font-extrabold text-emerald-800">📚 ' + rows.length + '</summary>' +
     rows.map(function (attempt,index) {
       const date = Number(attempt.createdAt || 0) ? new Date(Number(attempt.createdAt)).toLocaleString("en-IN", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) : "Saved attempt";
       const questions = Array.isArray(attempt.questions) ? attempt.questions : [];
@@ -664,9 +665,9 @@ function renderQuizAttemptHistory(resourceId) {
         const correct = Number(question.correctIndex);
         const isCorrect = selected === correct;
         return '<div class="mt-1 border-t border-emerald-100 pt-1"><div class="text-[9px] font-bold ' + (isCorrect ? 'text-emerald-800' : 'text-rose-700') + '">' + (isCorrect ? '✓' : '↻') + ' Q' + (questionIndex+1) + '. ' + safe(question.question || '') + '</div>' +
-          (!isCorrect ? '<div class="text-[9px] text-slate-600">Correct: ' + safe(question.options?.[correct] || '') + '</div>' : '') + '</div>';
+          (!isCorrect ? '<div class="text-[9px] text-slate-600">✓ ' + safe(question.options?.[correct] || '') + '</div>' : '') + '</div>';
       }).join("");
-      return '<details class="mt-2 rounded-lg border border-emerald-100 bg-white p-2"><summary class="flex items-center justify-between gap-2 cursor-pointer"><span class="text-[9px] font-bold text-slate-600">' + (Number(attempt.attemptNumber || index + 1)) + '. ' + safe(date) + '</span><b class="text-[10px] text-emerald-900">' + Number(attempt.score || 0) + '/' + Number(attempt.total || 0) + ' · ' + Number(attempt.percentage || 0) + '%</b></summary>' + (answerReview || '<div class="mt-1 text-[9px] text-slate-500">Answer review was not saved for this older attempt.</div>') + '</details>';
+      return '<details class="mt-1 rounded-lg border border-emerald-100 bg-white px-2 py-1"><summary class="flex items-center justify-between gap-2 cursor-pointer"><span class="text-[9px] font-bold text-slate-600">' + (Number(attempt.attemptNumber || index + 1)) + '. ' + safe(date) + '</span><b class="text-[10px] text-emerald-900">' + Number(attempt.score || 0) + '/' + Number(attempt.total || 0) + ' · ' + Number(attempt.percentage || 0) + '%</b></summary>' + (answerReview || '') + '</details>';
     }).join("") + '</details>';
 }
 function renderQuizzes() {
@@ -675,19 +676,23 @@ function renderQuizzes() {
     const quiz = quizzes[x.id];
     return quiz && quiz.published === true && Array.isArray(quiz.questions) && quiz.questions.length > 0;
   });
-  let html = '<div class="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-3 mb-3"><div class="font-black text-sm text-emerald-950">🧠 Video Quizzes</div><div class="mt-1 text-[10px] leading-relaxed text-emerald-800">Learn from the video, try the quiz, review mistakes and try again. Every attempt is saved.</div><div class="mt-2 flex items-center justify-between gap-2"><span class="text-[9px] font-bold text-emerald-700">' + available.length + ' quizzes · ' + items.length + ' videos</span><button type="button" onclick="openCommunityQuizNotes()" title="My quiz notes" aria-label="My quiz notes" class="h-8 w-8 rounded-full bg-white border border-emerald-100 text-base text-emerald-800 shadow-sm">📝</button></div></div>';
-  if (quizUserDataLoadedUid !== uid) html += '<div class="rounded-xl bg-white p-3 text-center text-[10px] text-emerald-700">Loading your attempts and notes…</div>';
-  if (!available.length) html += '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-5 text-center text-xs text-slate-500">No video quizzes have been published yet.</div>';
+  let html = '<div class="flex items-center gap-2 mb-2 px-1"><span class="text-sm font-black text-emerald-950">🧠 Quizzes</span><span class="ml-auto text-[9px] font-bold text-emerald-700">' + available.length + 'Q · ' + items.length + 'V</span><button type="button" onclick="openCommunityQuizNotes()" title="My quiz notes" aria-label="My quiz notes" class="h-8 w-8 rounded-lg bg-white border border-emerald-100 text-base text-emerald-800">📝</button></div>';
+  if (quizUserDataLoadedUid !== uid) html += '<div class="rounded-lg bg-white p-2 text-center text-[9px] text-emerald-700">Loading…</div>';
+  if (!available.length) html += '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-center text-[10px] text-slate-500">No quizzes yet.</div>';
   available.forEach(function (item) {
     const questionCount = quizzes[item.id].questions.length;
     const attempts = quizAttempts.filter(function (attempt) { return attempt.resourceId === item.id; });
     const best = attempts.reduce(function (max, attempt) { return Math.max(max, Number(attempt.percentage || 0)); }, 0);
-    const note = getQuizNoteRecord(item.id);
-    const hasNotes = !!(String(note.generalNotes || "").trim() || Object.values(note.questionNotes || {}).some(function (value) { return String(value || "").trim(); }));
-    html += '<article class="rounded-xl border border-emerald-100 bg-white p-3 mb-2">' +
-      '<div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-xl">▶</div><div class="flex-1 min-w-0"><div class="text-xs font-extrabold text-emerald-950 truncate">' + safe(item.title) + '</div><div class="text-[9px] text-emerald-700">' + safe(item.subcategory || item.category || "Video") + ' · ' + questionCount + (questionCount === 1 ? ' question' : ' questions') + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + attempts.length + ' attempt(s)' + (attempts.length ? ' · best ' + best + '%' : '') + '</div></div></div>' +
-      '<div class="mt-3 grid grid-cols-[1fr_1fr_auto] gap-1.5"><button type="button" onclick="openCommunityQuizVideo(\'' + safe(item.id) + '\',0,false)" class="rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-[9px] font-extrabold text-emerald-800">▶ Watch video</button><button type="button" onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" class="rounded-lg gold-gradient py-2 text-[9px] font-black text-amber-950">' + (attempts.length ? '↻ Try again' : 'Start quiz') + '</button><button type="button" title="Quiz notes" aria-label="Quiz notes" onclick="openCommunityQuizNotes(\'' + safe(item.id) + '\')" class="h-9 w-9 justify-self-center rounded-full border border-amber-200 bg-amber-50 text-base text-amber-900">📝</button></div>' +
-      renderQuizAttemptHistory(item.id) + '</article>';
+    const meta = (item.subcategory || item.category || "Video") + ' · ' + questionCount + 'Q' +
+      (attempts.length ? ' · ' + attempts.length + '↻ · ★' + best + '%' : '');
+    html += '<article class="rounded-xl border border-emerald-100 bg-white p-2 mb-1.5">' +
+      '<div class="flex items-center gap-2">' +
+      '<button type="button" onclick="openCommunityQuizVideo(\'' + safe(item.id) + '\',0,false)" title="Watch video" aria-label="Watch video" class="h-8 w-8 shrink-0 rounded-lg bg-emerald-50 flex items-center justify-center text-base text-emerald-800">▶</button>' +
+      '<div class="min-w-0 flex-1"><div title="' + safe(item.title) + '" class="text-[11px] font-extrabold text-emerald-950 truncate">' + safe(item.title) + '</div>' +
+      '<div class="text-[8px] text-emerald-700 truncate">' + safe(meta) + '</div></div>' +
+      '<button type="button" onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" title="' + (attempts.length ? 'Try again' : 'Start quiz') + '" aria-label="' + (attempts.length ? 'Try again' : 'Start quiz') + '" class="h-8 w-9 shrink-0 rounded-lg gold-gradient text-sm font-black text-amber-950">🧠</button>' +
+      '<button type="button" title="Quiz notes" aria-label="Quiz notes" onclick="openCommunityQuizNotes(\'' + safe(item.id) + '\')" class="h-8 w-8 shrink-0 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">📝</button>' +
+      '</div>' + renderQuizAttemptHistory(item.id) + '</article>';
   });
   return html;
 }
