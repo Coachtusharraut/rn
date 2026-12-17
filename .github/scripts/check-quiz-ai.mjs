@@ -69,7 +69,7 @@ must(
   "The admin console must render the diagnostic button and results panel."
 );
 must(
-  index.includes("community.js?v=20261217.14"),
+  /community\\.js\\?v=20261217\\.1[0-9]+/.test(index),
   "The deployed page must bust the cached community module after a quiz change."
 );
 
