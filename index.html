@@ -2388,8 +2388,11 @@
     }).catch((err) => console.error('Community module could not load:', err));
     window.takeCurrentVideoQuiz = () => {
       if (!currentActivity?.option) return;
-      if (window.openCommunityQuiz) window.openCommunityQuiz(currentActivity.option.id);
-      else showToast('Quiz module is still loading. Please try again.', '🧠');
+      const resourceId = currentActivity.option.id;
+      if (window.openCommunityQuiz) {
+        window.closeActivityMedia(false);
+        window.openCommunityQuiz(resourceId);
+      } else showToast('Quiz module is still loading. Please try again.', '🧠');
     };
 
     let bookLibraryModule = null;
@@ -3886,17 +3889,31 @@
       const id = currentActivity.option.id || currentActivity.taskId;
       const previous = state.profile.tvWatchProgress || {};
       const old = previous[id] || {};
-      const seconds = Math.max(Number(old.seconds || 0),Number(currentActivity.watchSeconds || 0));
+      const sessionId = String(currentActivity.watchSessionId || '');
+      const sessions = Object.assign({}, old.sessions || {});
+      const oldSession = sessions[sessionId] || {};
+      const sessionSeconds = Math.max(Number(oldSession.seconds || 0), Number(currentActivity.watchSeconds || 0));
+      const sessionXP = Math.max(Number(oldSession.xpMinutes || 0), Number(currentActivity.xpMinutes || 0));
+      const secondsDelta = Math.max(0, sessionSeconds - Number(oldSession.seconds || 0));
+      const xpDelta = Math.max(0, sessionXP - Number(oldSession.xpMinutes || 0));
+      sessions[sessionId] = {
+        seconds: sessionSeconds,
+        xpMinutes: sessionXP,
+        updatedAt: Date.now()
+      };
+      const sessionKeys = Object.keys(sessions).sort((a,b) => Number(sessions[a]?.updatedAt || 0) - Number(sessions[b]?.updatedAt || 0));
+      while (sessionKeys.length > 50) delete sessions[sessionKeys.shift()];
       state.profile.tvWatchProgress = {
         ...previous,
         [id]: {
           ...old,
-          seconds,
-          xpMinutes:Math.max(Number(old.xpMinutes || 0),Number(currentActivity.xpMinutes || 0)),
-          completed:!!completed || !!old.completed || !!currentActivity.goalReached || !!currentActivity.tvCompleted,
-          finished:!!finished || !!old.finished || !!currentActivity.tvCompleted,
-          updatedAt:Date.now(),
-          title:currentActivity.option.label || currentActivity.option.title || ''
+          seconds: Math.max(0, Number(old.seconds || 0) + secondsDelta),
+          xpMinutes: Math.max(0, Number(old.xpMinutes || 0) + xpDelta),
+          sessions,
+          completed: !!completed || !!old.completed || !!currentActivity.goalReached || !!currentActivity.tvCompleted,
+          finished: !!finished || !!old.finished || !!currentActivity.tvCompleted,
+          updatedAt: Date.now(),
+          title: currentActivity.option.label || currentActivity.option.title || ''
         }
       };
       saveLocalProfileCache();
@@ -3911,28 +3928,19 @@
 
     async function awardPlaybackMinuteXP() {
       if (!currentActivity?.isTimeRewarded || !state.user) return 0;
-      const id = currentActivity.option.id || currentActivity.taskId;
       const watchedMinutes = Math.floor(Number(currentActivity.watchSeconds || 0) / 60);
-      const existing = state.profile.tvWatchProgress?.[id] || {};
-      const previouslyCredited = Math.max(Number(currentActivity.xpMinutes || 0),Number(existing.xpMinutes || 0));
-      const delta = Math.max(0,watchedMinutes-previouslyCredited);
+      const existing = state.profile.tvWatchProgress?.[currentActivity.option.id || currentActivity.taskId] || {};
+      const sessionId = String(currentActivity.watchSessionId || '');
+      const alreadyCredited = Math.max(
+        Number(currentActivity.xpMinutes || 0),
+        Number(existing.sessions?.[sessionId]?.xpMinutes || 0)
+      );
+      const delta = Math.max(0, watchedMinutes - alreadyCredited);
       if (!delta) return 0;
       ensureTodayMissionState();
-      currentActivity.xpMinutes = watchedMinutes;
+      currentActivity.xpMinutes = alreadyCredited + delta;
       state.profile.todayXP = Math.max(0,Number(state.profile.todayXP || 0)+delta);
       state.profile.totalXP = Math.max(0,Number(state.profile.totalXP || 0)+delta);
-      state.profile.tvWatchProgress = {
-        ...(state.profile.tvWatchProgress || {}),
-        [id]: {
-          ...existing,
-          seconds:Number(currentActivity.watchSeconds || 0),
-          xpMinutes:watchedMinutes,
-          completed:!!currentActivity.goalReached || !!currentActivity.tvCompleted || !!existing.completed,
-          finished:!!currentActivity.tvCompleted || !!existing.finished,
-          updatedAt:Date.now(),
-          title:currentActivity.option.label || currentActivity.option.title || ''
-        }
-      };
       refreshDailyMissionActivity();
       saveLocalProfileCache();
       renderAll();
@@ -4073,11 +4081,13 @@
          taskId, option,
          isTV, isTimeRewarded,
          trackCompletion:isTimeRewarded || (!!foundTask && suppliedOption?.trackCompletion !== false),
-         watchSeconds:Number(savedWatch.seconds || 0),
-         lastSavedSeconds:Number(savedWatch.seconds || 0),
-         xpMinutes:savedWatch.xpMinutes == null ? Math.floor(Number(savedWatch.seconds || 0)/60) : Number(savedWatch.xpMinutes || 0),
-         goalReached:!!savedWatch.completed,
-          tvCompleted:!!savedWatch.finished,
+         // Every opening is a fresh viewing session: each new full minute can earn 1 XP again.
+         watchSessionId: String(Date.now()) + '_' + Math.random().toString(36).slice(2,10),
+         watchSeconds:0,
+         lastSavedSeconds:0,
+         xpMinutes:0,
+         goalReached:false,
+         tvCompleted:false,
          isPlaying:false
        };
       document.getElementById('media-title').textContent = option.label || getMissionDisplayTitle(task);
@@ -4106,8 +4116,8 @@
           if (!currentActivity || currentActivity.option.id !== option.id) return;
           currentYoutubePlayer = new YT.Player('activity-youtube-player', {
             width:'100%', height:'100%', videoId:youtubeId,
-            playerVars:{ autoplay:0, controls:1, rel:0, playsinline:1, modestbranding:1 },
-            events:{ onStateChange:(event) => {
+            playerVars:{ autoplay:0, controls:1, rel:0, playsinline:1, modestbranding:1, start:Math.max(0,Math.floor(Number(option.startAtSeconds) || 0)) },
+            events:{ onReady:(event) => { const startAt = Math.max(0,Math.floor(Number(option.startAtSeconds) || 0)); if (startAt > 0) event.target.seekTo(startAt, true); }, onStateChange:(event) => {
               if (!currentActivity) return;
                if (currentActivity.isTimeRewarded) {
                  if (event.data === YT.PlayerState.PLAYING) startTVWatchClock();
@@ -4184,6 +4194,7 @@
       document.getElementById('media-take-quiz')?.classList.add('hidden');
       document.getElementById('tv-watch-status')?.classList.add('hidden');
       document.getElementById('modal-media').classList.add('hidden');
+      if (activity?.option?.quizReturnToQuiz) communityModule?.onQuizVideoClosed?.();
       // TV content is completed only by playback-time threshold or natural end.
       // Simply closing the player never grants completion.
       if (!activity?.isTimeRewarded && finishedByMember && activity && activity.trackCompletion) {
