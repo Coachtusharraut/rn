@@ -274,7 +274,7 @@ window.openCommunityComments = async function (postId) {
     else list.innerHTML = snap.docs.map(function (d) {
       const c = d.data();
       const canDelete = isAdmin() || c.uid === uid;
-      return '<div class="py-2 border-b border-emerald-50 flex gap-2"><img src="' + safe(c.avatar || "") + '" class="w-7 h-7 rounded-full object-cover" alt=""><div class="min-w-0 flex-1"><div class="text-[10px] font-black text-emerald-950">' + safe(c.name || "Member") + '</div><div class="text-[11px] whitespace-pre-wrap break-words text-slate-700">' + safe(c.text || "") + '</div><div class="text-[8px] text-slate-400 mt-1">' + safe(formatDate(c.createdAt)) + '</div></div>' + (canDelete ? '<button onclick="deleteCommunityComment(\\'' + commentsPostId + '\\',\\'' + d.id + '\\')" class="shrink-0 text-[9px] font-bold text-rose-600">Delete</button>' : '') + '</div>';
+      return '<div class="py-2 border-b border-emerald-50 flex gap-2"><img src="' + safe(c.avatar || "") + '" class="w-7 h-7 rounded-full object-cover" alt=""><div class="min-w-0 flex-1"><div class="text-[10px] font-black text-emerald-950">' + safe(c.name || "Member") + '</div><div class="text-[11px] whitespace-pre-wrap break-words text-slate-700">' + safe(c.text || "") + '</div><div class="text-[8px] text-slate-400 mt-1">' + safe(formatDate(c.createdAt)) + '</div></div>' + (canDelete ? '<button onclick="deleteCommunityComment(\'' + commentsPostId + '\',\'' + d.id + '\')" class="shrink-0 text-[9px] font-bold text-rose-600">Delete</button>' : '') + '</div>';
     }).join("");
   } catch (err) { list.innerHTML = '<div class="p-3 text-xs text-rose-600">Could not load comments.</div>'; }
 };
@@ -474,7 +474,7 @@ function youtubeEmbed(url) {
   return match ? "https://www.youtube.com/embed/" + match[1] : "";
 }
 function linkedText(value) {
-  return safe(value).replace(/https?:\\/\\/[^\\s<]+/g, function (match) {
+  return safe(value).replace(/https?:\/\/[^\s<]+/g, function (match) {
     let url = match, trailing = "";
     while (/[),.;!?]$/.test(url)) { trailing = url.slice(-1) + trailing; url = url.slice(0, -1); }
     return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="break-all font-semibold text-emerald-700 underline">' + url + '</a>' + trailing;
@@ -484,7 +484,7 @@ function renderInfoCentre() {
   const data = window.__rnInfoCentreData || DEFAULT_INFO;
   const root = document.getElementById("info-centre-content");
   if (!root) return;
-  const tabs = '<div class="grid grid-cols-2 gap-1 rounded-xl bg-emerald-50 p-1 mb-3"><button onclick="showInfoCentreTab(\\'roadmap\\')" class="rounded-lg py-2 text-[10px] font-black ' + (activeInfoTab === "roadmap" ? "bg-white text-emerald-950 shadow-sm" : "text-emerald-700") + '">21-Day Roadmap</button><button onclick="showInfoCentreTab(\\'guide\\')" class="rounded-lg py-2 text-[10px] font-black ' + (activeInfoTab === "guide" ? "bg-white text-emerald-950 shadow-sm" : "text-emerald-700") + '">Member Guide</button></div>';
+  const tabs = '<div class="grid grid-cols-2 gap-1 rounded-xl bg-emerald-50 p-1 mb-3"><button onclick="showInfoCentreTab(\'roadmap\')" class="rounded-lg py-2 text-[10px] font-black ' + (activeInfoTab === "roadmap" ? "bg-white text-emerald-950 shadow-sm" : "text-emerald-700") + '">21-Day Roadmap</button><button onclick="showInfoCentreTab(\'guide\')" class="rounded-lg py-2 text-[10px] font-black ' + (activeInfoTab === "guide" ? "bg-white text-emerald-950 shadow-sm" : "text-emerald-700") + '">Member Guide</button></div>';
   if (activeInfoTab === "guide") {
     const embed = youtubeEmbed(data.videoUrl);
     root.innerHTML = tabs +
@@ -705,12 +705,12 @@ async function renderAdminQuizWorkspace(resourceId) {
     quizDrafts = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
     const matching = quizDrafts.filter(function (d) { return d.resourceId === resourceId; }).sort(function (a,b) { return Number(a.createdAt || 0) - Number(b.createdAt || 0); });
     const pending = matching.find(function (d) { return d.status === "pending"; });
-    const approved = matching.filter(function (d) { return d.status === "approved"; }).slice(0,5);
+    const approved = matching.filter(function (d) { return (d.status === "approved" || d.status === "published"); }).slice(0,5);
     if (publishButton) publishButton.disabled = approved.length !== 5;
     const approvedHtml = '<div class="rounded-lg border border-emerald-100 bg-white p-2"><div class="text-[10px] font-black text-emerald-900">Approved questions · ' + approved.length + ' / 5</div>' + (approved.map(function (d,i) { return '<div class="mt-2 border-t border-emerald-50 pt-2 text-[10px] text-slate-700"><b>Q' + (i+1) + '.</b> ' + safe(d.question?.question || "") + '</div>'; }).join("") || '<div class="mt-1 text-[9px] text-slate-500">No questions approved yet.</div>') + '</div>';
     if (pending) {
       const q = pending.question || {};
-      root.innerHTML = '<div class="rounded-xl border border-amber-200 bg-amber-50 p-3"><div class="flex items-center justify-between"><span class="text-[9px] font-black tracking-widest text-amber-800">AI DRAFT · ADMIN REVIEW ONLY</span><span class="text-[9px] text-amber-800">Not published</span></div><div class="mt-2 text-xs font-black text-emerald-950">' + safe(q.question || "") + '</div><div class="mt-2 space-y-1">' + (q.options || []).map(function (option,i) { return '<div class="rounded-lg bg-white p-2 text-[10px] ' + (i === Number(q.correctIndex) ? 'font-black text-emerald-800 border border-emerald-200' : 'text-slate-700') + '">' + String.fromCharCode(65+i) + '. ' + safe(option) + (i === Number(q.correctIndex) ? ' ✓ Correct' : '') + '</div>'; }).join("") + '</div><div class="mt-2 text-[9px] text-slate-600">' + safe(q.explanation || "") + '</div><div class="mt-3 grid grid-cols-2 gap-2"><button onclick="reviewAIQuizQuestion(\\'' + pending.id + '\\',\\'approved\\')" class="rounded-lg bg-emerald-700 py-2 text-[10px] font-black text-white">Approve this question</button><button onclick="reviewAIQuizQuestion(\\'' + pending.id + '\\',\\'rejected\\')" class="rounded-lg border border-rose-200 bg-white py-2 text-[10px] font-black text-rose-700">Reject & generate again</button></div></div>' + approvedHtml;
+      root.innerHTML = '<div class="rounded-xl border border-amber-200 bg-amber-50 p-3"><div class="flex items-center justify-between"><span class="text-[9px] font-black tracking-widest text-amber-800">AI DRAFT · ADMIN REVIEW ONLY</span><span class="text-[9px] text-amber-800">Not published</span></div><div class="mt-2 text-xs font-black text-emerald-950">' + safe(q.question || "") + '</div><div class="mt-2 space-y-1">' + (q.options || []).map(function (option,i) { return '<div class="rounded-lg bg-white p-2 text-[10px] ' + (i === Number(q.correctIndex) ? 'font-black text-emerald-800 border border-emerald-200' : 'text-slate-700') + '">' + String.fromCharCode(65+i) + '. ' + safe(option) + (i === Number(q.correctIndex) ? ' ✓ Correct' : '') + '</div>'; }).join("") + '</div><div class="mt-2 text-[9px] text-slate-600">' + safe(q.explanation || "") + '</div><div class="mt-3 grid grid-cols-2 gap-2"><button onclick="reviewAIQuizQuestion(\'' + pending.id + '\',\'approved\')" class="rounded-lg bg-emerald-700 py-2 text-[10px] font-black text-white">Approve this question</button><button onclick="reviewAIQuizQuestion(\'' + pending.id + '\',\'rejected\')" class="rounded-lg border border-rose-200 bg-white py-2 text-[10px] font-black text-rose-700">Reject & generate again</button></div></div>' + approvedHtml;
     } else {
       root.innerHTML = approvedHtml + '<div class="mt-2 rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">' + (approved.length === 5 ? 'Five approved questions are ready. Publish when you are satisfied.' : 'No question is waiting for review. Generate the next question when ready.') + '</div>';
     }
