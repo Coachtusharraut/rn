@@ -307,6 +307,11 @@ service cloud.firestore {
       allow read, create, update, delete: if isAdmin();
     }
 
+    // AI video summaries are private study material used to generate quiz questions.
+    match /artifacts/{appId}/public/data/quiz_video_summaries/{resourceId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
     // Personal quiz attempts are visible to their owner and administrator.
     match /artifacts/{appId}/public/data/quiz_attempts/{attemptId} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && isEmailNotBlocked(appId));
