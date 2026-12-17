@@ -312,20 +312,60 @@ service cloud.firestore {
       allow read, create, update, delete: if isAdmin();
     }
 
-    // Personal quiz attempts are visible to their owner and administrator.
+    // Personal quiz attempts are private to the member and support any published question count.
     match /artifacts/{appId}/public/data/quiz_attempts/{attemptId} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && isEmailNotBlocked(appId));
       allow create: if signedIn()
         && isNotBlocked(appId, request.auth.uid)
         && isEmailNotBlocked(appId)
+        && request.resource.data.keys().hasOnly([
+          'uid','resourceId','resourceTitle','attemptNumber','score','total',
+          'percentage','answers','questions','createdAt'
+        ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.resourceId is string
+        && request.resource.data.resourceId.size() > 0
+        && request.resource.data.resourceTitle is string
+        && request.resource.data.resourceTitle.size() <= 200
+        && request.resource.data.attemptNumber is number
+        && request.resource.data.attemptNumber >= 1
         && request.resource.data.score is number
-        && request.resource.data.total == 5
+        && request.resource.data.score >= 0
+        && request.resource.data.total is number
+        && request.resource.data.total > 0
+        && request.resource.data.total <= 100
+        && request.resource.data.score <= request.resource.data.total
+        && request.resource.data.percentage is number
+        && request.resource.data.percentage >= 0
+        && request.resource.data.percentage <= 100
         && request.resource.data.answers is list
-        && request.resource.data.answers.size() == 5
+        && request.resource.data.answers.size() == request.resource.data.total
+        && request.resource.data.questions is list
+        && request.resource.data.questions.size() == request.resource.data.total
         && request.resource.data.createdAt is number;
       allow update, delete: if isAdmin();
+    }
+
+    // Personal quiz notes are private to each member and may contain overall and question-wise notes.
+    match /artifacts/{appId}/public/data/quiz_notes/{noteId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && isEmailNotBlocked(appId));
+      allow create, update: if signedIn()
+        && isNotBlocked(appId, request.auth.uid)
+        && isEmailNotBlocked(appId)
+        && request.resource.data.keys().hasOnly([
+          'uid','resourceId','resourceTitle','generalNotes','questionNotes','updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.resourceId is string
+        && request.resource.data.resourceId.size() > 0
+        && request.resource.data.resourceTitle is string
+        && request.resource.data.resourceTitle.size() <= 200
+        && request.resource.data.generalNotes is string
+        && request.resource.data.generalNotes.size() <= 12000
+        && request.resource.data.questionNotes is map
+        && request.resource.data.questionNotes.size() <= 100
+        && request.resource.data.updatedAt is number;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && isEmailNotBlocked(appId));
     }
 
     // Demo game scores are visible to signed-in team members; only a player can add their own score.
