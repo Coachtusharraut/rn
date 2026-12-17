@@ -96,7 +96,6 @@ jobs:
       - name: Deploy Hosting and Firestore rules
         run: firebase deploy --project rnteam --only hosting,firestore:rules --non-interactive
 
-      # Storage API must be enabled in Google Cloud before this step can succeed.
+      # Fail visibly if the Storage bucket/API is not configured; never silently skip upload security rules.
       - name: Deploy Storage rules
-        continue-on-error: true
         run: firebase deploy --project rnteam --only storage --non-interactive

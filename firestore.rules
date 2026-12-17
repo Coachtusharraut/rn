@@ -256,8 +256,13 @@ service cloud.firestore {
 
     // Per-video quizzes are published only by the verified administrator.
     match /artifacts/{appId}/public/data/video_quizzes/{resourceId} {
-      allow read: if signedIn() && isEmailNotBlocked(appId);
+      allow read: if isAdmin() || (signedIn() && isEmailNotBlocked(appId) && resource.data.published == true);
       allow write: if isAdmin();
+    }
+
+    // AI-generated quiz questions remain private to the administrator until individually approved and published.
+    match /artifacts/{appId}/public/data/quiz_question_drafts/{draftId} {
+      allow read, create, update, delete: if isAdmin();
     }
 
     // Personal quiz attempts are visible to their owner and administrator.
