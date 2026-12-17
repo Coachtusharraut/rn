@@ -1644,6 +1644,12 @@
         <div id="community-likes-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
       </section>
     </div>
+    <div id="modal-community-views" class="hidden fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3">
+      <section class="w-full max-w-[420px] max-h-[80dvh] rounded-2xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
+        <header class="flex items-center justify-between border-b border-sky-100 px-4 py-3"><div><div class="text-sm font-black text-emerald-950">👁 Post viewers</div><div id="community-views-count" class="text-[9px] text-sky-700">Admin only · Loading…</div></div><button onclick="closeCommunityPostViews()" class="w-8 h-8 rounded-full bg-sky-50 text-emerald-950">×</button></header>
+        <div id="community-views-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+      </section>
+    </div>
     <div id="modal-community-quiz" class="hidden fixed inset-0 z-[99] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3">
       <section class="w-full max-w-[430px] max-h-[88dvh] overflow-y-auto rounded-2xl bg-[#FFFEF8] p-4 shadow-2xl"><div class="flex items-center justify-between gap-2 mb-3"><div class="text-sm font-black text-emerald-950">🧠 Video Quiz</div><button onclick="closeCommunityQuiz()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-950">×</button></div><div id="community-quiz-modal-content"></div></section>
     </div>

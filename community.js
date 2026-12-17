@@ -8,6 +8,7 @@ import { DEFAULT_ROADMAP } from "./coach-roadmap.js?v=20261217.2";
 let ctx = null;
 let uid = "";
 let posts = [];
+let trackedPostViews = new Set();
 let communityNotifications = [];
 let quizzes = {};
 let currentView = "feed";
@@ -120,7 +121,7 @@ export function renderCurrent() {
   if (currentView === "quizzes") html += renderQuizzes();
   if (currentView === "games") html += renderGames();
   root.innerHTML = html;
-  if (currentView === "feed") loadCommunityPostImages(root);
+  if (currentView === "feed") { loadCommunityPostImages(root); observeCommunityPostViews(root); }
   if (currentView === "games") loadGameScores();
 }
 window.showCommunityView = function (view) {
@@ -136,10 +137,11 @@ function renderFeed() {
   if (!posts.length) html += '<div class="rounded-2xl border border-dashed border-emerald-200 bg-white p-6 text-center"><div class="text-3xl mb-2">🌱</div><div class="text-sm font-extrabold text-emerald-950">Your team feed starts here</div><div class="mt-1 text-[10px] text-slate-500">Share a useful learning or a small win with the team.</div></div>';
   posts.forEach(function (post) {
     const liked = (post.likes || []).includes(uid);
-    html += '<article class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
+    html += '<article data-community-post-id="' + safe(post.id) + '" class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
     html += '<div class="flex items-center gap-3">' + (post.avatar ? '<img src="' + safe(post.avatar) + '" class="w-12 h-12 shrink-0 rounded-full object-cover border-2 border-emerald-200 ring-2 ring-emerald-50 shadow-sm" alt="' + safe(post.name || "Member") + '">' : '<div class="w-12 h-12 shrink-0 rounded-full bg-emerald-100 border-2 border-emerald-200 flex items-center justify-center text-xl">🦅</div>') + '<div class="min-w-0 flex-1"><div class="text-[9px] font-bold tracking-wide text-emerald-600">POSTED BY</div><div class="text-sm font-black leading-tight text-emerald-950 break-words">' + safe(post.name || "Member") + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + safe(post.category || "Progress") + ' · ' + safe(formatDate(post.createdAt)) + '</div></div>';
-    if (isAdmin() || post.uid === uid) html += '<button onclick="deleteCommunityPost(\'' + post.id + '\')" class="text-[10px] font-bold text-rose-600">Delete</button>';
-    else html += '<button onclick="reportCommunityPost(\'' + post.id + '\')" class="text-[10px] text-slate-400">Report</button>';
+    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityPostViews(this.dataset.postId)" title="See who viewed this post" class="rounded-lg bg-sky-50 px-2 py-1 text-base text-sky-700">👁</button><button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
+    else if (post.uid === uid) html += '<button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
+    else html += '<button data-post-id="' + safe(post.id) + '" onclick="reportCommunityPost(this.dataset.postId)" class="text-[10px] text-slate-400">Report</button>';
     html += '</div>';
     if (post.text) html += '<p class="mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-800">' + safe(post.text) + '</p>';
     if (post.imageUrl) html += '<img src="' + safe(post.imageUrl) + '" alt="Community post image" loading="lazy" class="mt-3 max-h-[340px] w-full rounded-xl object-cover border border-emerald-50">';
@@ -148,6 +150,54 @@ function renderFeed() {
   });
   return html;
 }
+function communityViewsCol(postId) { return collection(db(), "artifacts", appId(), "public", "data", "community_posts", postId, "views"); }
+async function recordCommunityPostView(postId) {
+  if (!uid || !postId || trackedPostViews.has(postId)) return;
+  trackedPostViews.add(postId);
+  const me = user(); if (!me) return;
+  const ref = doc(db(), "artifacts", appId(), "public", "data", "community_posts", postId, "views", uid);
+  const now = Date.now();
+  try {
+    const existing = await getDoc(ref), profile = ctx?.state?.profile || {};
+    const data = {uid:uid,name:String(profile.name || me.displayName || "RN Champion").slice(0,80),avatar:String(profile.avatar || me.photoURL || "").slice(0,1200),lastViewedAt:now};
+    if (existing.exists()) await updateDoc(ref,data);
+    else await setDoc(ref,Object.assign({firstViewedAt:now},data));
+  } catch(err) { trackedPostViews.delete(postId); console.warn("Could not record community post view:",err); }
+}
+function observeCommunityPostViews(root) {
+  if (!root || !uid || typeof IntersectionObserver === "undefined") return;
+  const cards = root.querySelectorAll("[data-community-post-id]");
+  if (!cards.length) return;
+  const observer = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (!entry.isIntersecting || entry.intersectionRatio < 0.35) return;
+      const postId = entry.target.getAttribute("data-community-post-id");
+      observer.unobserve(entry.target); recordCommunityPostView(postId);
+    });
+  },{threshold:[0.35]});
+  cards.forEach(function(card) { if (!trackedPostViews.has(card.getAttribute("data-community-post-id"))) observer.observe(card); });
+}
+window.openCommunityPostViews = async function(postId) {
+  if (!isAdmin()) return;
+  const post = posts.find(function(p) { return p.id === postId; });
+  const modal = document.getElementById("modal-community-views"), list = document.getElementById("community-views-list"), count = document.getElementById("community-views-count");
+  if (!post || !modal || !list) return;
+  modal.classList.remove("hidden"); if (count) count.textContent = "Loading viewers…";
+  list.innerHTML = '<div class="p-4 text-center text-xs text-slate-500">Loading viewers…</div>';
+  try {
+    const snap = await getDocs(query(communityViewsCol(postId),orderBy("lastViewedAt","desc")));
+    if (!isAdmin()) return;
+    if (count) count.textContent = snap.size + (snap.size === 1 ? " unique viewer" : " unique viewers");
+    if (!snap.size) { list.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">No views recorded yet. Views are recorded when a member opens this post on screen.</div>'; return; }
+    list.innerHTML = snap.docs.map(function(d) {
+      const v=d.data();
+      const avatar=v.avatar?'<img src="' + safe(v.avatar) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-sky-100 object-cover" alt="' + safe(v.name || "Member") + '">':'<div class="h-11 w-11 shrink-0 rounded-full border-2 border-sky-100 bg-sky-50 flex items-center justify-center text-lg">👤</div>';
+      return '<div class="flex items-center gap-3 rounded-xl border border-sky-50 bg-white p-3">' + avatar + '<div class="min-w-0 flex-1"><div class="break-words text-xs font-black text-emerald-950">' + safe(v.name || "RN Champion") + '</div><div class="text-[9px] text-slate-500">Last viewed: ' + safe(formatDate(v.lastViewedAt || v.firstViewedAt)) + '</div></div><span class="text-[9px] font-bold text-sky-700">Viewed</span></div>';
+    }).join("");
+  } catch(err) { console.error("Could not load post viewers:",err); list.innerHTML='<div class="p-4 text-xs text-rose-600">Could not load viewers. Check admin access and try again.</div>'; if(count) count.textContent="Unable to load"; }
+};
+window.closeCommunityPostViews = function() { document.getElementById("modal-community-views")?.classList.add("hidden"); };
+
 function normalizeRoadmap(source) {
   const rows = Array.isArray(source) ? source : DEFAULT_ROADMAP;
   return Array.from({ length: 21 }, function (_, index) {
