@@ -1960,7 +1960,7 @@
           </section>
           <section class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
             <div class="text-sm font-black text-emerald-950">🧠 AI Quiz Builder · approval required</div>
-            <p class="text-[9px] leading-relaxed text-emerald-800">Select a Dr Berg video. First, Gemini creates and saves a summary. Then it creates one question at a time from that summary. Review each question: approve, reject or delete it before moving to the next one. Nothing is published until you approve five questions.</p>
+            <p class="text-[9px] leading-relaxed text-emerald-800">Select a Dr Berg video. Gemini creates and saves its summary once, then generates one question at a time. Approve, reject or delete each question. Publish whenever you are ready — one question, two, ten, fifty or any number you approve.</p>
             <select id="hub-quiz-resource" onchange="loadAdminQuizWorkspace(this.value)" class="w-full rounded-lg border border-emerald-200 bg-white p-2 text-xs text-slate-800"><option value="">Choose a Dr Berg video…</option></select>
             <div class="rounded-lg border border-emerald-100 bg-white p-2 text-[9px] leading-relaxed text-slate-600">Supported: public or unlisted YouTube videos in RN TV. Private videos and non-YouTube file links are not supported by this direct video route.</div>
             <div class="rounded-lg border border-emerald-200 bg-white p-2 space-y-1.5">
@@ -1968,7 +1968,7 @@
               <div id="hub-quiz-notes-status" class="text-[9px] text-slate-500">Choose a video to check whether you have saved RN TV notes.</div>
               <textarea id="hub-quiz-saved-notes" rows="4" readonly placeholder="Your private notes for the selected video will appear here…" class="w-full resize-y rounded-lg border border-emerald-100 bg-emerald-50 p-2 text-[10px] leading-relaxed text-slate-700"></textarea>
               <label class="flex items-start gap-2 text-[10px] font-bold text-emerald-900"><input id="hub-quiz-include-saved-notes" type="checkbox" disabled class="mt-0.5"><span>Include my saved notes when generating questions</span></label>
-              <p class="text-[9px] text-slate-500">These notes are read-only here. Changes in this quiz builder will never edit your original RN TV notes.</p>
+              <p class="text-[9px] text-slate-500">Your existing notes stay read-only here. You can optionally append the generated video summary to them without replacing your notes.</p>
             </div>
             <label class="block text-[10px] font-extrabold text-emerald-950">➕ Additional context for this quiz · optional
               <textarea id="hub-quiz-extra-context" rows="3" maxlength="6000" placeholder="Add extra points, examples or concepts you want the quiz to cover…" class="mt-1 w-full rounded-lg border border-emerald-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea>
@@ -1981,7 +1981,7 @@
             <div id="hub-quiz-ai-status" aria-live="polite" class="text-center text-[9px] text-emerald-800">Select a Dr Berg video to begin.</div>
             <div id="hub-quiz-progress" aria-live="polite" class="hidden rounded-xl border border-emerald-200 bg-white p-3"></div>
             <div id="hub-quiz-approval-queue" class="space-y-2"></div>
-            <button type="button" id="hub-quiz-publish-button" disabled onclick="publishApprovedVideoQuiz()" class="w-full rounded-lg bg-amber-400 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">Publish five approved questions</button>
+            <button type="button" id="hub-quiz-publish-button" disabled onclick="publishApprovedVideoQuiz()" class="w-full rounded-lg bg-amber-400 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">Publish approved questions</button>
             
           </section>
           <section class="rounded-xl border border-emerald-100 bg-white p-3 space-y-2">
@@ -2344,7 +2344,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.15').then((module) => {
+    import('./community.js?v=20261217.16').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
