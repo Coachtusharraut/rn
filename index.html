@@ -1172,6 +1172,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
             <span id="notification-badge" class="hidden absolute top-0.5 right-0.5 min-w-[8px] h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
           </button>
+          <button id="info-centre-button" type="button" onclick="openInformationCentre()" aria-label="Information Centre" title="Information Centre" class="w-8 h-8 rounded-full border border-amber-300 bg-white text-emerald-800 flex items-center justify-center text-sm font-black shadow-sm">i</button>
           <button onclick="switchTab('profile')" class="w-8 h-8 rounded-full p-0.5 gold-gradient shadow">
             <img id="header-avatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80" class="w-full h-full rounded-full object-cover bg-navy-900" alt="Profile" />
           </button>
@@ -1310,6 +1311,15 @@
         <div id="tv-resource-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-3">
           <div class="rounded-2xl bg-white border border-emerald-100 p-4 text-center text-xs text-slate-500">Loading your learning resources…</div>
         </div>
+      </main>
+
+      <!-- ==================== TAB: COMMUNITY ==================== -->
+      <main id="tab-community" class="hidden flex-1 min-h-0 flex flex-col px-3 py-3">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div><h2 class="text-base font-extrabold text-emerald-950">🤝 Community</h2><p class="text-[10px] text-emerald-700">Share · Learn · Play · Grow together</p></div>
+          <span class="rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-800">RN CHAMPIONS</span>
+        </div>
+        <div id="community-content" class="flex-1 min-h-0 overflow-y-auto pb-3"><div class="rounded-xl border border-emerald-100 bg-white p-4 text-center text-xs text-slate-500">Loading Community…</div></div>
       </main>
 
       <!-- ==================== TAB: BOOK LIBRARY ==================== -->
@@ -1485,16 +1495,11 @@
           <span class="text-[10px] font-bold">TV</span>
         </button>
 
-        <!-- Center Floating Golden Eagle Altitude Button -->
-        <button id="nav-eagle" type="button" onclick="openLevelsModal()" aria-label="Consistency levels" title="Consistency levels" class="-mt-6 w-14 h-14 rounded-full gold-gradient p-0.5 gold-glow flex items-center justify-center active:scale-95 transition">
-          <div class="w-full h-full rounded-full bg-navy-900 flex items-center justify-center">
-            <svg class="w-10 h-10" viewBox="0 0 120 120" role="img" aria-label="Eagle">
-              <circle cx="60" cy="60" r="56" fill="#FFFDF5" stroke="#F59E0B" stroke-width="4"/>
-              <path fill="#F5B52E" d="M17 54c12-3 24-2 35 2 7-14 21-24 43-29-4 10-10 18-19 24 11-2 21-1 31 4-14 4-25 11-34 21-10 11-23 17-39 17 8-7 13-14 15-22-11 2-22-2-32-17z"/>
-              <path fill="#9A4B08" d="M76 51c8-5 17-8 27-8-4 7-10 12-18 15z"/>
-              <circle cx="82" cy="54" r="2.6" fill="#173B2C"/>
-            </svg>
-          </div>
+        <!-- Centre Community Hub -->
+        <button id="nav-community" type="button" onclick="switchTab('community')" aria-label="Community" title="Community" class="-mt-5 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
+          <span class="w-14 h-14 rounded-full gold-gradient p-0.5 gold-glow flex items-center justify-center"><span class="w-full h-full rounded-full bg-navy-900 flex items-center justify-center">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="#F8C65D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+          </span></span><span class="text-[10px] font-bold text-slate-400 -mt-0.5">Community</span>
         </button>
 
         <button onclick="switchTab('library')" id="nav-library" class="nav-section-btn flex flex-col items-center gap-0.5 px-1 py-1 text-slate-400 transition">
@@ -1620,6 +1625,23 @@
       </div>
     </div>
 
+    <!-- Information Centre -->
+    <div id="modal-info-centre" class="hidden fixed inset-0 z-[97] bg-black/65 backdrop-blur-sm flex items-center justify-center p-3">
+      <section class="w-full max-w-[460px] max-h-[88dvh] rounded-2xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
+        <header class="flex items-center justify-between border-b border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 px-4 py-3"><div><div class="text-[9px] font-black tracking-widest text-emerald-700">RN CHAMPIONS</div><div class="text-base font-black text-emerald-950">ℹ️ Information Centre</div></div><button type="button" onclick="closeInformationCentre()" class="w-9 h-9 rounded-full bg-white text-emerald-950 shadow">×</button></header>
+        <div id="info-centre-content" class="overflow-y-auto p-3"><div class="text-xs text-slate-500">Loading guide…</div></div>
+      </section>
+    </div>
+    <div id="modal-community-comments" class="hidden fixed inset-0 z-[98] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3">
+      <section class="w-full max-w-[420px] max-h-[80dvh] rounded-2xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
+        <header class="flex items-center justify-between border-b border-emerald-100 px-4 py-3"><div class="text-sm font-black text-emerald-950">💬 Comments</div><button onclick="closeCommunityComments()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-950">×</button></header>
+        <div id="community-comments-list" class="flex-1 overflow-y-auto px-3"></div><div class="border-t border-emerald-100 p-3 flex gap-2"><input id="community-comment-input" maxlength="500" placeholder="Write a helpful comment…" class="min-w-0 flex-1 rounded-xl border border-emerald-100 bg-white px-3 py-2 text-xs text-slate-800"><button onclick="publishCommunityComment()" class="rounded-xl bg-emerald-700 px-3 py-2 text-[10px] font-black text-white">Send</button></div>
+      </section>
+    </div>
+    <div id="modal-community-quiz" class="hidden fixed inset-0 z-[99] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3">
+      <section class="w-full max-w-[430px] max-h-[88dvh] overflow-y-auto rounded-2xl bg-[#FFFEF8] p-4 shadow-2xl"><div class="flex items-center justify-between gap-2 mb-3"><div class="text-sm font-black text-emerald-950">🧠 Video Quiz</div><button onclick="closeCommunityQuiz()" class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-950">×</button></div><div id="community-quiz-modal-content"></div></section>
+    </div>
+
     <!-- Team announcements inbox -->
     <div id="modal-notifications" class="hidden fixed inset-0 z-[96] bg-black/55 backdrop-blur-sm flex items-center justify-center p-3">
       <div class="w-full max-w-[430px] max-h-[82dvh] overflow-hidden rounded-2xl border border-emerald-100 bg-[#FFFEF7] shadow-2xl flex flex-col">
@@ -1665,10 +1687,10 @@
             class="w-full min-h-[72px] max-h-[132px] resize-y rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-emerald-950 placeholder:text-emerald-500/70 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"></textarea>
           <div class="mt-1.5 flex items-center justify-between gap-2">
             <span id="media-notes-status" class="min-w-0 text-[9px] text-emerald-700" aria-live="polite">Notes save to your account.</span>
-            <button type="button" onclick="saveCurrentResourceNotes()"
-              class="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-extrabold text-white active:scale-95">
-              Save notes
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="saveCurrentResourceNotes()" class="rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-extrabold text-white active:scale-95">Save notes</button>
+              <button id="media-take-quiz" type="button" onclick="takeCurrentVideoQuiz()" class="hidden rounded-lg gold-gradient px-3 py-2 text-[10px] font-extrabold text-amber-950 active:scale-95">🧠 Take Quiz</button>
+            </div>
           </div>
         </div>
         <p id="media-completion-hint" class="text-[10px] text-slate-400 text-center">Finish the video or audio to complete this mission.</p>
@@ -1764,6 +1786,7 @@
           <button id="admin-tab-tv" onclick="switchAdminSection('tv')" class="admin-tab-btn">📺 TV</button>
           <button id="admin-tab-notifications" onclick="switchAdminSection('notifications')" class="admin-tab-btn">🔔 Notices</button>
           <button id="admin-tab-access" onclick="switchAdminSection('access')" class="admin-tab-btn">🔒 Access</button>
+          <button id="admin-tab-hub" onclick="switchAdminSection('hub')" class="admin-tab-btn">🌐 Hub</button>
         </div>
         <div id="admin-overview-panel" class="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar">
           <div class="flex items-center justify-between gap-2">
@@ -1896,6 +1919,29 @@
           </div>
           <div class="rounded-xl border border-white/10 bg-slate-900/75 p-3"><div class="mb-2 flex items-center justify-between"><span class="text-xs font-extrabold text-white">Blocked email addresses</span><span id="admin-blocked-email-count" class="text-[9px] text-slate-400">0</span></div><div id="admin-blocked-emails" class="space-y-2"></div></div>
           <div class="rounded-xl border border-white/10 bg-slate-900/75 p-3"><div class="mb-2 flex items-center justify-between"><span class="text-xs font-extrabold text-white">Account-level blocks</span><span id="admin-blocked-user-count" class="text-[9px] text-slate-400">0</span></div><div id="admin-blocked-users" class="space-y-2"></div></div>
+        </div>
+        <div id="admin-hub-panel" class="hidden flex-1 min-h-0 overflow-y-auto space-y-3 no-scrollbar">
+          <section class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+            <div class="text-sm font-black text-emerald-950">ℹ️ Information Centre</div>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Introduction video URL<input id="hub-info-video" type="url" placeholder="https://youtu.be/…" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-xs text-slate-800"></label>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Welcome message<textarea id="hub-info-intro" rows="2" maxlength="1200" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-[10px] text-slate-800"></textarea></label>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Full documentation · levels, badges, XP, leaderboard and rules<textarea id="hub-info-docs" rows="10" maxlength="14000" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea></label>
+            <button type="button" onclick="saveInfoCentre()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white">Save Information Centre</button><div id="hub-info-status" class="text-center text-[9px] text-emerald-800"></div>
+          </section>
+          <section class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
+            <div class="text-sm font-black text-emerald-950">🧠 Video Quiz Manager</div>
+            <p class="text-[9px] leading-relaxed text-emerald-800">Choose a TV video and add exactly five MCQs. Review every answer against the original video before publishing.</p>
+            <div class="rounded-lg border border-amber-200 bg-white p-2 text-[9px] leading-relaxed text-amber-900">AI video analysis is not connected in this release. The current catalogue contains video links and titles, but no transcripts or Gemini server endpoint. This editor publishes admin-reviewed questions only; it does not invent answers.</div>
+            <select id="hub-quiz-resource" onchange="loadAdminVideoQuiz(this.value)" class="w-full rounded-lg border border-emerald-200 bg-white p-2 text-xs text-slate-800"><option value="">Choose a video…</option></select>
+            <div id="hub-quiz-editor" class="space-y-2"></div><button type="button" onclick="saveAdminVideoQuiz()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white">Save & publish five questions</button><div id="hub-quiz-status" class="text-center text-[9px] text-emerald-800">Choose a video to create its five questions.</div>
+          </section>
+          <section class="rounded-xl border border-emerald-100 bg-white p-3 space-y-2">
+            <div class="text-sm font-black text-emerald-950">🎮 Game Manager</div>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Demo game name<input id="hub-game-title" maxlength="60" class="mt-1 w-full rounded-lg border border-emerald-100 p-2 text-xs text-slate-800"></label>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Instructions<input id="hub-game-description" maxlength="200" class="mt-1 w-full rounded-lg border border-emerald-100 p-2 text-xs text-slate-800"></label>
+            <button type="button" onclick="saveCommunityGameSettings()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white">Save game details</button><div id="hub-game-status" class="text-center text-[9px] text-emerald-800"></div>
+          </section>
+          <section class="rounded-xl border border-white/10 bg-slate-900/75 p-3 space-y-2"><div class="text-sm font-black text-white">🛡️ Community moderation · recent posts</div><div id="community-admin-moderation" class="space-y-2"></div></section>
         </div>
         <div id="admin-task-actions" class="pt-3 mt-2 border-t border-white/10 flex gap-2">
           <button onclick="addAdminTaskRow()" class="flex-1 py-2 rounded-xl bg-white/10 text-white text-xs font-bold">+ Mission</button>
@@ -2222,6 +2268,7 @@
       unsubBlockedUsers: null,
       unsubEmailBlock: null,
       notifications: [],
+      communityNotifications: [],
       unsubNotifications: null,
       lbFilter: 'weekly',
       activeTab: 'home',
@@ -2237,6 +2284,24 @@
       adminProgressDays: 7,
       progressCalendarMonth: getTodayKey().slice(0,7),
       progressCalendarSelectedDate: getTodayKey()
+    };
+
+    let communityModule = null;
+    function communityContext() {
+      return { db: db, storage: storage, state: state, appId: appId,
+        getUser: () => state.user, isAdmin: () => isAdminUser(),
+        getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
+    }
+    function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
+    import('./community.js?v=20261217').then((module) => {
+      communityModule = module;
+      if (state.user) mountCommunityFeatures();
+      if (currentActivity) communityModule.refreshQuizButton();
+    }).catch((err) => console.error('Community module could not load:', err));
+    window.takeCurrentVideoQuiz = () => {
+      if (!currentActivity?.option) return;
+      if (window.openCommunityQuiz) window.openCommunityQuiz(currentActivity.option.id);
+      else showToast('Quiz module is still loading. Please try again.', '🧠');
     };
 
     let bookLibraryModule = null;
@@ -3058,6 +3123,7 @@
       switchTab(state.activeTab || 'home');
       renderPresets();
       attachFirestoreListeners();
+      mountCommunityFeatures();
       bookLibrary.attach();
       refreshDailyMissionActivity();
       renderAll();
@@ -3936,6 +4002,9 @@
        watchStatus.classList.toggle('hidden', !isTimeRewarded);
        if (isTimeRewarded) updateTVWatchUI();
       document.getElementById('modal-media').classList.remove('hidden');
+      const quizButton = document.getElementById('media-take-quiz');
+      quizButton?.classList.toggle('hidden', option.type !== 'video');
+      communityModule?.refreshQuizButton?.();
       loadCurrentResourceNotes(currentActivity);
 
       const url = option.url.trim();
@@ -4024,6 +4093,7 @@
       currentYoutubePlayer = null;
       currentActivity = null;
       document.getElementById('activity-player-wrap').innerHTML = '';
+      document.getElementById('media-take-quiz')?.classList.add('hidden');
       document.getElementById('tv-watch-status')?.classList.add('hidden');
       document.getElementById('modal-media').classList.add('hidden');
       // TV content is completed only by playback-time threshold or natural end.
@@ -4494,7 +4564,7 @@
     }
     function getUnreadNotifications() {
       const read = getReadNotificationIds();
-      return (state.notifications || []).filter(item => !read.has(getNotificationId(item)));
+      return [...(state.notifications || []), ...(state.communityNotifications || [])].filter(item => !read.has(getNotificationId(item)));
     }
     function updateNotificationBell() {
       const badge = document.getElementById('notification-badge');
@@ -4507,7 +4577,7 @@
     function renderNotifications() {
       const list = document.getElementById('notifications-list');
       if (!list) return;
-      const items = [...(state.notifications || [])].sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
+      const items = [...(state.notifications || []), ...(state.communityNotifications || [])].sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
       if (!items.length) {
         list.innerHTML = '<div class="rounded-xl border border-emerald-100 bg-white p-5 text-center"><div class="text-3xl mb-2">🔔</div><div class="text-sm font-extrabold text-emerald-950">No updates yet</div><div class="mt-1 text-[10px] text-slate-500">When your admin shares a team announcement, it will appear here.</div></div>';
         return;
@@ -4531,13 +4601,14 @@
     window.openNotifications = () => {
       renderNotifications();
       document.getElementById('modal-notifications')?.classList.remove('hidden');
-      const ids = (state.notifications || []).map(getNotificationId);
+      const ids = [...(state.notifications || []), ...(state.communityNotifications || [])].map(getNotificationId);
       try {
         const merged = new Set([...getReadNotificationIds(),...ids]);
         localStorage.setItem(notificationReadKey(),JSON.stringify([...merged].slice(-200)));
       } catch (_) {}
       updateNotificationBell();
       renderNotifications();
+      communityModule?.markNotificationsRead?.();
     };
     window.closeNotifications = () => document.getElementById('modal-notifications')?.classList.add('hidden');
     function renderAdminNotifications() {
@@ -4673,7 +4744,7 @@
 
     // ---------- Navigation ----------
     window.switchTab = (tab) => {
-      const allowedTabs = ['home', 'tv', 'library', 'leaderboard', 'profile'];
+      const allowedTabs = ['home', 'tv', 'community', 'library', 'leaderboard', 'profile'];
       if (!allowedTabs.includes(tab)) tab = 'home';
       if (tab !== 'tv') {
         const searchPanel = document.getElementById('tv-search-panel');
@@ -4688,6 +4759,7 @@
 
       state.activeTab = tab;
       if (tab === 'library') bookLibrary.onTabOpened();
+      if (tab === 'community') { mountCommunityFeatures(); communityModule?.renderCurrent?.(); }
 
       // Explicitly remove every inactive panel from layout and accessibility tree.
       // The important inline style wins over any Tailwind/flex display utility.
@@ -4795,6 +4867,7 @@
       const tv = section === 'tv';
       const notifications = section === 'notifications';
       const access = section === 'access';
+      const hub = section === 'hub';
       document.getElementById('admin-overview-panel').classList.toggle('hidden', !overview);
       document.getElementById('admin-tasks-panel').classList.toggle('hidden', !tasks);
       document.getElementById('admin-audio-panel').classList.toggle('hidden', !audio);
@@ -4802,8 +4875,9 @@
       document.getElementById('admin-tv-panel').classList.toggle('hidden', !tv);
       document.getElementById('admin-notifications-panel').classList.toggle('hidden', !notifications);
       document.getElementById('admin-access-panel').classList.toggle('hidden', !access);
+      document.getElementById('admin-hub-panel').classList.toggle('hidden', !hub);
       document.getElementById('admin-task-actions').classList.toggle('hidden', !tasks);
-      ['overview','tasks','audio','theme','tv','notifications','access'].forEach(key => {
+      ['overview','tasks','audio','theme','tv','notifications','access','hub'].forEach(key => {
         const btn = document.getElementById('admin-tab-' + key);
         if (btn) btn.classList.toggle('active',key === section);
       });
@@ -4813,6 +4887,7 @@
       if (tv) renderTVAdminEditor();
       if (notifications) renderAdminNotifications();
       if (access) renderAdminAccess();
+      if (hub) communityModule?.openAdminHub?.();
     };
 
     window.setAdminProgressDays = (days) => {
@@ -6043,6 +6118,8 @@
       onAuthStateChanged(auth, async (user) => {
         if (!user) {
           state.user = null;
+          communityModule?.unmount?.();
+          state.communityNotifications = [];
           refreshAdminControls();
           [
             'unsubUsers',
