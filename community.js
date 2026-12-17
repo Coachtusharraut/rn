@@ -839,12 +839,12 @@ function renderActiveQuiz() {
   html += '<div class="mt-3 flex items-start justify-between gap-2"><h3 class="min-w-0 flex-1 text-sm font-black leading-relaxed text-emerald-950">' + safe(q.question) + '</h3><div class="flex shrink-0 items-center gap-1"><button type="button" title="Question note" aria-label="Question note" onclick="toggleCommunityQuizQuestionNote()" class="h-8 w-8 rounded-full border border-amber-200 bg-amber-50 text-sm text-amber-900">📝</button><button type="button" title="Overall quiz notes" aria-label="Overall quiz notes" onclick="toggleCommunityQuizGeneralNote()" class="h-8 w-8 rounded-full border border-emerald-200 bg-white text-sm text-emerald-800">📒</button><button type="button" title="' + watchLabel + '" aria-label="' + watchLabel + '" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',' + (timestamp === null ? '0' : timestamp) + ',true)" class="h-8 w-8 rounded-full border border-emerald-200 bg-emerald-50 text-sm text-emerald-800">▶</button></div></div><div class="mt-3 space-y-2">';
   (q.options || []).forEach(function (opt, i) {
     const selected = chosen === i;
-    html += '<button type="button" ' + (chosen !== null ? 'disabled' : 'onclick="selectCommunityAnswer(' + i + ')"') + ' class="w-full rounded-xl border p-3 text-left text-xs font-semibold ' + (selected ? 'border-amber-400 bg-amber-50 text-amber-950' : 'border-slate-200 bg-white text-slate-800') + '">' + String.fromCharCode(65+i) + '. ' + safe(opt) + (selected ? ' ✓ Selected' : '') + '</button>';
+    html += '<button type="button" aria-pressed="' + (selected ? 'true' : 'false') + '" onclick="selectCommunityAnswer(' + i + ')" class="w-full rounded-xl border p-3 text-left text-xs font-semibold transition ' + (selected ? 'border-amber-400 bg-amber-50 text-amber-950 ring-1 ring-amber-200' : 'border-slate-200 bg-white text-slate-800') + '">' + String.fromCharCode(65+i) + '. ' + safe(opt) + (selected ? ' ✓ Selected · tap to clear' : '') + '</button>';
   });
   html += '</div>';
   if (activeQuiz.questionNoteOpen) html += '<div class="mt-3 rounded-xl border border-amber-100 bg-amber-50/60 p-2.5"><div class="text-[10px] font-extrabold text-amber-900">Question note</div><textarea id="community-quiz-current-note" rows="2" maxlength="3000" class="mt-1 w-full rounded-lg border border-amber-100 bg-white p-2 text-[10px] text-slate-800" placeholder="Write a quick note…">' + safe(activeQuiz.questionNotes[String(activeQuiz.index)] || "") + '</textarea><div class="mt-1 flex items-center justify-between"><button type="button" onclick="saveCommunityQuizQuestionNote()" class="rounded-lg bg-white px-3 py-1.5 text-[9px] font-extrabold text-amber-900 border border-amber-200">Save</button><span id="community-quiz-current-note-status" class="text-[9px] text-amber-800"></span></div></div>';
   if (activeQuiz.generalNoteOpen) html += '<div class="mt-2 rounded-xl border border-emerald-100 bg-white p-2"><div class="text-[10px] font-extrabold text-emerald-800">Overall quiz notes</div><textarea id="community-quiz-general-note" rows="2" maxlength="12000" class="mt-2 w-full rounded-lg border border-emerald-100 bg-emerald-50 p-2 text-[10px] text-slate-800" placeholder="Your key learnings…">' + safe(activeQuiz.generalNotes || "") + '</textarea><button type="button" onclick="saveCommunityQuizGeneralNote()" class="mt-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[9px] font-extrabold text-white">Save</button></div>';
-  html += '<div class="mt-3 flex items-center justify-between gap-2"><span class="text-[9px] text-slate-500">Results at the end</span><button type="button" ' + (chosen === null || activeQuiz.saving ? 'disabled' : 'onclick="nextCommunityQuizQuestion()"') + ' class="rounded-xl gold-gradient px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">' + (activeQuiz.index === total - 1 ? 'Finish quiz' : 'Next question') + '</button></div>';
+  html += '<div class="mt-3 grid grid-cols-2 gap-2"><button type="button" ' + (activeQuiz.index === 0 || activeQuiz.saving ? 'disabled' : 'onclick="backCommunityQuizQuestion()"') + ' class="rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-extrabold text-emerald-800 disabled:opacity-35">← Back</button><button type="button" ' + (chosen === null || activeQuiz.saving ? 'disabled' : 'onclick="nextCommunityQuizQuestion()"') + ' class="rounded-xl gold-gradient px-4 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">' + (activeQuiz.index === total - 1 ? 'Finish quiz →' : 'Next →') + '</button></div><div class="mt-1 text-center text-[9px] text-slate-500">Your answer can be changed until you finish.</div>';
   root.innerHTML = html;
 }
 window.toggleCommunityQuizQuestionNote = function () {
@@ -899,9 +899,27 @@ window.saveCommunityQuizGeneralNote = async function () {
   }
 };
 window.selectCommunityAnswer = function (index) {
-  if (!activeQuiz || activeQuiz.selected !== null || activeQuiz.saving) return;
-  activeQuiz.selected = Number(index);
-  activeQuiz.answers[activeQuiz.index] = Number(index);
+  if (!activeQuiz || activeQuiz.saving || !Number.isInteger(Number(index))) return;
+  const optionIndex = Number(index);
+  const question = activeQuiz.questions[activeQuiz.index];
+  if (!question || optionIndex < 0 || optionIndex >= (question.options || []).length) return;
+  // Tap the selected answer again to clear it; tap another option to change it.
+  if (activeQuiz.selected === optionIndex) {
+    activeQuiz.selected = null;
+    delete activeQuiz.answers[activeQuiz.index];
+  } else {
+    activeQuiz.selected = optionIndex;
+    activeQuiz.answers[activeQuiz.index] = optionIndex;
+  }
+  renderActiveQuiz();
+};
+window.backCommunityQuizQuestion = function () {
+  if (!activeQuiz || activeQuiz.finished || activeQuiz.saving || activeQuiz.index <= 0) return;
+  activeQuiz.index--;
+  activeQuiz.selected = Number.isInteger(activeQuiz.answers[activeQuiz.index])
+    ? activeQuiz.answers[activeQuiz.index] : null;
+  activeQuiz.questionNoteOpen = false;
+  activeQuiz.generalNoteOpen = false;
   renderActiveQuiz();
 };
 window.nextCommunityQuizQuestion = async function () {
@@ -909,7 +927,8 @@ window.nextCommunityQuizQuestion = async function () {
   const total = activeQuiz.questions.length;
   if (activeQuiz.index < total - 1) {
     activeQuiz.index++;
-    activeQuiz.selected = null;
+    activeQuiz.selected = Number.isInteger(activeQuiz.answers[activeQuiz.index])
+      ? activeQuiz.answers[activeQuiz.index] : null;
     activeQuiz.questionNoteOpen = false;
     activeQuiz.generalNoteOpen = false;
     renderActiveQuiz();
