@@ -79,7 +79,8 @@ must(
   "Published member quizzes must accept any non-empty question count."
 );
 must(
-  community.includes("activeQuiz.questions.length - 1") &&
+  community.includes("const total = activeQuiz.questions.length;") &&
+  community.includes("activeQuiz.index < total - 1") &&
   community.includes("total: total") &&
   community.includes("QUESTION ' + current + ' OF ' + total"),
   "Member quiz navigation and scoring must use the actual question count."
