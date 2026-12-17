@@ -33,6 +33,9 @@ let quizNotesResourceId = "";
 let quizNotesLoadToken = 0;
 let quizNotesLoadPromise = Promise.resolve();
 let quizAIModelPromise = null;
+let selectedQuizSummary = "";
+let quizSummaryResourceId = "";
+let quizGenerationBusy = false;
 let communityPhotoCache = new Map();
 let communityPhotoObserver = null;
 
@@ -904,7 +907,14 @@ function populateQuizResourceSelect() {
   else selectedQuizResourceId = "";
 }
 window.loadAdminQuizWorkspace = async function (resourceId) {
-  selectedQuizResourceId = String(resourceId || "");
+  const nextResourceId = String(resourceId || "");
+  if (nextResourceId !== selectedQuizResourceId) {
+    selectedQuizSummary = "";
+    quizSummaryResourceId = "";
+  }
+  selectedQuizResourceId = nextResourceId;
+  const status = document.getElementById("hub-quiz-ai-status");
+  if (status) status.textContent = selectedQuizResourceId ? "Video selected. Generate its summary first." : "Select a Dr Berg video to begin."; 
   const notesLoad = loadAdminQuizNotes(selectedQuizResourceId);
   quizNotesLoadPromise = notesLoad;
   await Promise.all([renderAdminQuizWorkspace(selectedQuizResourceId), notesLoad]);
@@ -1012,7 +1022,7 @@ function normalizeQuizYouTubeUrl(raw) {
     return "https://www.youtube.com/watch?v=" + videoId;
   } catch (_) { return ""; }
 }
-function parseAIQuestionBatch(raw, expectedCount) {
+function parseAIJsonObject(raw) {
   const fence = String.fromCharCode(96).repeat(3);
   let source = String(raw || "").trim();
   if (source.startsWith(fence)) {
@@ -1022,16 +1032,7 @@ function parseAIQuestionBatch(raw, expectedCount) {
   if (source.endsWith(fence)) source = source.slice(0,-3);
   const data = JSON.parse(source.trim());
   if (data && data.error) throw new Error(String(data.error).slice(0, 300));
-  const rows = Array.isArray(data.questions) ? data.questions : [];
-  if (rows.length !== expectedCount) throw new Error("AI returned " + rows.length + " questions; expected " + expectedCount + ". Try again.");
-  const seen = new Set();
-  return rows.map(function(row) {
-    const parsed = parseAIQuestion(JSON.stringify(row));
-    const key = parsed.question.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    if (seen.has(key)) throw new Error("AI repeated a question. Please generate again.");
-    seen.add(key);
-    return parsed;
-  });
+  return data;
 }
 function parseAIQuestion(raw) {
   let source = String(raw || "").trim().replace(/^\`\`\`(?:json)?/i, "").replace(/\`\`\`$/i, "").trim();
@@ -1046,122 +1047,280 @@ function parseAIQuestion(raw) {
   return { question: question.slice(0,300), options: options.map(function (x) { return x.slice(0,180); }), correctIndex: correctIndex, explanation: explanation.slice(0,400) };
 }
 
-window.generateAdminQuizQuestion = async function () {
-  if (!isAdmin() || !db()) return;
-  const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
+function setQuizGenerationProgress(message, stage, busy) {
+  quizGenerationBusy = !!busy;
   const status = document.getElementById("hub-quiz-ai-status");
-  if (!resourceId) { if (status) status.textContent = "Choose an RN TV video first."; return; }
-  const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function(x) { return x.id === resourceId; });
+  const panel = document.getElementById("hub-quiz-progress");
+  const button = document.getElementById("hub-quiz-generate-button");
+  if (status && message) status.textContent = message;
+  if (panel) {
+    if (!busy) {
+      panel.classList.add("hidden");
+      panel.innerHTML = "";
+    } else {
+      panel.classList.remove("hidden");
+      const stages = [
+        ["prepare","Preparing"],
+        ["connect","Connecting"],
+        ["analyze","Analyzing"],
+        ["save","Saving"]
+      ];
+      const activeIndex = stages.findIndex(function (entry) { return entry[0] === stage; });
+      panel.innerHTML =
+        '<div class="flex items-center gap-2">' +
+          '<span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 animate-spin">↻</span>' +
+          '<div class="min-w-0 flex-1"><div class="text-[10px] font-black text-emerald-950">' + safe(message) + '</div>' +
+          '<div class="mt-1 text-[9px] text-emerald-700">Please keep this window open. The AI is working; this is not an error.</div></div>' +
+        '</div>' +
+        '<div class="mt-2 flex gap-1">' + stages.map(function (entry, index) {
+          const done = activeIndex > index;
+          const current = activeIndex === index;
+          return '<div class="h-1.5 flex-1 overflow-hidden rounded-full ' + (done ? 'bg-emerald-600' : current ? 'bg-emerald-300 animate-pulse' : 'bg-emerald-100') + '"></div>';
+        }).join("") + '</div>';
+    }
+  }
+  if (button) button.disabled = !!busy;
+}
+
+window.generateAdminQuizQuestion = async function () {
+  if (!isAdmin() || !db() || quizGenerationBusy) return;
+  const resourceId = selectedQuizResourceId || String(document.getElementById("hub-quiz-resource")?.value || "");
+  const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x.id === resourceId; });
   const videoUrl = normalizeQuizYouTubeUrl(item?.url || "");
-  if (!videoUrl) {
-    if (status) status.textContent = "This resource is not a supported YouTube video. Add a public or unlisted YouTube watch, Shorts, or youtu.be link in RN TV.";
+  if (!resourceId) {
+    setQuizGenerationProgress("Choose a Dr Berg video first.", "", false);
     return;
   }
+  if (!videoUrl) {
+    setQuizGenerationProgress("This resource is not a supported public or unlisted YouTube video.", "", false);
+    return;
+  }
+
+  let finalMessage = "";
   try {
-    if (status) status.textContent = "Checking the approval queue…";
-    const snap = await getDocs(baseCol("quiz_question_drafts"));
-    quizDrafts = snap.docs.map(function(d) { return Object.assign({id:d.id},d.data()); });
-    const matching = quizDrafts.filter(function(d) { return d.resourceId === resourceId; });
-    const approvedCount = matching.filter(function(d) { return d.status === "approved" || d.status === "published"; }).length;
-    const pendingCount = matching.filter(function(d) { return d.status === "pending"; }).length;
-    if (approvedCount >= 5) { if (status) status.textContent = "Five questions are already approved. Publish this quiz."; return; }
-    if (pendingCount > 0) {
-      if (status) status.textContent = pendingCount + " AI question(s) are waiting for review. Approve or reject them before generating replacements.";
-      await renderAdminQuizWorkspace(resourceId);
+    setQuizGenerationProgress("Step 1 of 4 · Preparing the video and review queue…", "prepare", true);
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+
+    const [draftSnap, summarySnap] = await Promise.all([
+      getDocs(baseCol("quiz_question_drafts")),
+      getDoc(baseDoc("quiz_video_summaries", resourceId))
+    ]);
+    quizDrafts = draftSnap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+    const matching = quizDrafts.filter(function (d) { return d.resourceId === resourceId; });
+    const approvedCount = matching.filter(function (d) { return d.status === "approved" || d.status === "published"; }).length;
+    const pendingCount = matching.filter(function (d) { return d.status === "pending"; }).length;
+
+    if (approvedCount >= 5) {
+      finalMessage = "Five questions are already approved. Publish the quiz when ready.";
       return;
     }
-    const remaining = Math.max(0, 5 - approvedCount);
-    if (!remaining) return;
+    if (pendingCount > 0) {
+      finalMessage = "Review the question currently waiting below. Approve, reject or delete it before generating the next one.";
+      return;
+    }
+
+    if (summarySnap.exists()) {
+      selectedQuizSummary = String(summarySnap.data().summary || "").trim();
+      quizSummaryResourceId = resourceId;
+    } else if (quizSummaryResourceId !== resourceId) {
+      selectedQuizSummary = "";
+      quizSummaryResourceId = resourceId;
+    }
+
+    if (!selectedQuizSummary) {
+      setQuizGenerationProgress("Step 2 of 4 · Connecting to Gemini…", "connect", true);
+      await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+      const model = await getQuizAIModel();
+
+      setQuizGenerationProgress("Step 3 of 4 · Gemini is reading the video audio and frames to create your summary…", "analyze", true);
+      await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+      const summaryPrompt = [
+        "You are preparing a clear study summary for an RN Champions training video.",
+        "Analyze the attached public or unlisted YouTube video itself. Listen to the spoken audio and inspect relevant visual frames. Use only information supported by the video. Do not add outside facts or guess where the video is unclear.",
+        "Write a useful, beginner-friendly summary in simple language. Include the central idea, the main teaching points, practical examples or recommendations mentioned, and important terms. Preserve the speaker's intended meaning. Do not create quiz questions yet.",
+        "Return valid JSON only in this exact shape: { \"summary\": string }. The summary should be structured with short headings and bullet points where appropriate, and should be detailed enough to support five distinct quiz questions. If the video is inaccessible or unclear, return { \"error\": \"brief reason\" }. Do not include markdown fences or text outside JSON.",
+        "Video title: " + String(item?.title || resourceId).slice(0,200)
+      ].join("\n\n");
+      const videoPart = { fileData: { mimeType: "video/mp4", fileUri: videoUrl } };
+      const response = await model.generateContent([videoPart, summaryPrompt]);
+      const data = parseAIJsonObject(response.response.text());
+      const summary = String(data.summary || "").trim();
+      if (!summary) throw new Error("Gemini did not return a usable summary. Try again.");
+      
+      setQuizGenerationProgress("Step 4 of 4 · Saving your video summary…", "save", true);
+      await setDoc(baseDoc("quiz_video_summaries", resourceId), {
+        resourceId: resourceId,
+        resourceTitle: String(item?.title || resourceId).slice(0,200),
+        sourceType: "youtube_video",
+        sourceUrl: videoUrl,
+        summary: summary.slice(0,14000),
+        createdAt: Date.now(),
+        createdBy: uid
+      });
+      selectedQuizSummary = summary.slice(0,14000);
+      quizSummaryResourceId = resourceId;
+      finalMessage = "Video summary is ready and saved. Read it below; your next click will generate Question 1 of 5.";
+      return;
+    }
+
+    if (quizSummaryResourceId !== resourceId) {
+      throw new Error("The saved summary does not match the selected video. Please select the video again.");
+    }
     if (quizNotesResourceId !== resourceId) {
       quizNotesLoadPromise = loadAdminQuizNotes(resourceId);
     }
     await quizNotesLoadPromise;
     const includeSavedNotes = !!document.getElementById("hub-quiz-include-saved-notes")?.checked;
-    const savedNotesForQuiz = includeSavedNotes ? String(selectedQuizNotes || "").trim().slice(0, 12000) : "";
-    const additionalContext = String(document.getElementById("hub-quiz-extra-context")?.value || "").trim().slice(0, 6000);
-    if (status) status.textContent = "Gemini is analyzing the video audio and frames to create " + remaining + " draft question(s)…";
+    const savedNotesForQuiz = includeSavedNotes ? String(selectedQuizNotes || "").trim().slice(0,12000) : "";
+    const additionalContext = String(document.getElementById("hub-quiz-extra-context")?.value || "").trim().slice(0,6000);
+
+    setQuizGenerationProgress("Step 2 of 4 · Preparing Question " + (approvedCount + 1) + " of 5…", "prepare", true);
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
     const model = await getQuizAIModel();
+
     const prompt = [
-      "You are creating a beginner-friendly learning quiz for an RN Champions training video.",
-      "Analyze the attached public or unlisted YouTube video itself. Listen to the spoken audio and inspect relevant visual frames. The video remains the primary source.",
-      "Optional saved RN TV notes and extra admin context may supplement the video and may identify additional learning points to test. Do not claim that supplemental points were spoken or shown in the video. When supplemental material conflicts with the video, prefer the video and avoid the conflicting claim.",
-      savedNotesForQuiz ? "The administrator explicitly chose to include their own saved private RN TV notes for this resource. Use them as supplementary learning material:\n" + savedNotesForQuiz : "Do not use the administrator’s saved RN TV notes; they were not selected.",
-      additionalContext ? "Additional context supplied just for this quiz (optional; separate from saved RN TV notes):\n" + additionalContext : "No additional admin context was supplied.",
-      "Create exactly " + remaining + " distinct multiple-choice questions. Each question must have exactly four concise answer options, exactly one correctIndex from 0 to 3, and one short explanation grounded in the video or clearly supplied supplemental material.",
-      "Questions must test understanding and practical recall, be clear for a beginner, and may draw from the video, selected saved notes, or additional context. Do not invent facts. Do not present supplemental-only details as if they appeared in the video. Make distractors plausible but unambiguously wrong according to the source material. Avoid duplicate questions and avoid asking only about the speaker identity or video production.",
-      "If the video is unclear or inaccessible, return { \"error\": \"brief reason\" }. If the video alone does not support enough distinct questions, use the selected saved notes or additional context if they provide enough supported learning points; otherwise return an error rather than guessing.",
-      "Return valid JSON only, with this exact shape: { \"questions\": [ { \"question\": string, \"options\": [string,string,string,string], \"correctIndex\": integer, \"explanation\": string } ] }. Do not include markdown or any text outside JSON.",
-      "Video title: " + String(item?.title || resourceId).slice(0, 200)
+      "You are creating a beginner-friendly multiple-choice quiz for an RN Champions training video.",
+      "Use the following saved AI summary of the selected video as the primary source. It represents the video content. Do not add facts that are not supported by the summary.",
+      "VIDEO SUMMARY:\n" + selectedQuizSummary,
+      savedNotesForQuiz ? "The administrator chose to include these saved private RN TV notes as supplementary learning material. Do not present note-only details as if they appeared in the video:\n" + savedNotesForQuiz : "Do not use saved private RN TV notes; they were not selected.",
+      additionalContext ? "Additional admin context for this quiz, separate from saved notes. Use only as supplementary material and do not misattribute it to the video:\n" + additionalContext : "No additional admin context was supplied.",
+      "Create exactly ONE distinct multiple-choice question. It must have one clear question, exactly four concise answer options, one correctIndex from 0 to 3, and one short explanation.",
+      "Test understanding or practical recall. Keep it clear for a beginner. Make the distractors plausible but unambiguously wrong according to the source. Do not ask about the speaker identity or video production. Avoid repeating any existing question below.",
+      "EXISTING QUESTIONS — DO NOT DUPLICATE:\n" + matching.map(function (d) { return String(d.question?.question || ""); }).filter(Boolean).join("\n"),
+      "If there is not enough supported information to form a useful question, return { \"error\": \"brief reason\" } rather than guessing.",
+      "Return valid JSON only in this exact shape: { \"question\": string, \"options\": [string,string,string,string], \"correctIndex\": integer, \"explanation\": string }. Do not include markdown fences or text outside JSON.",
+      "Video title: " + String(item?.title || resourceId).slice(0,200)
     ].join("\n\n");
-    const videoPart = { fileData: { mimeType: "video/mp4", fileUri: videoUrl } };
-    const response = await model.generateContent([videoPart, prompt]);
-    const questions = parseAIQuestionBatch(response.response.text(), remaining);
-    const batch = writeBatch(db());
-    questions.forEach(function(question, index) {
-      const draftRef = doc(baseCol("quiz_question_drafts"));
-      batch.set(draftRef, {
-        resourceId: resourceId,
-        resourceTitle: String(item?.title || resourceId).slice(0, 200),
-        sourceType: "youtube_video",
-        sourceUrl: videoUrl,
-        quizInputSources: { video: true, savedNotesIncluded: !!savedNotesForQuiz, additionalContextIncluded: !!additionalContext },
-        question: question,
-        status: "pending",
-        questionNumber: approvedCount + index + 1,
-        createdAt: Date.now(),
-        createdBy: uid
-      });
-    });
-    await batch.commit();
-    await renderAdminQuizWorkspace(resourceId);
-    if (status) status.textContent = questions.length + " video-based AI draft question(s) are ready. Review and approve each one. Nothing has been published yet.";
-  } catch(err) {
-    console.error("AI video quiz generation failed:", err);
-    const message = String(err?.message || "Could not analyze this video.");
-    if (status) {
-      if (/App Check|reCAPTCHA|AI setup is incomplete|PERMISSION_DENIED/i.test(message)) {
-        status.textContent = message + " The one-time Firebase AI Logic / App Check setup must be completed.";
-      } else {
-        status.textContent = "Could not read this YouTube video: " + message + " Check that it is public or unlisted and try again.";
-      }
+
+    setQuizGenerationProgress("Step 3 of 4 · Gemini is drafting one question from the saved summary…", "analyze", true);
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+    const response = await model.generateContent(prompt);
+    const question = parseAIQuestion(JSON.stringify(parseAIJsonObject(response.response.text())));
+    const questionKey = question.question.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    if (matching.some(function (d) {
+      return String(d.question?.question || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim() === questionKey;
+    })) {
+      throw new Error("Gemini returned a question that already exists. Tap Generate again for a different question.");
     }
+
+    setQuizGenerationProgress("Step 4 of 4 · Saving Question " + (approvedCount + 1) + "…", "save", true);
+    await addDoc(baseCol("quiz_question_drafts"), {
+      resourceId: resourceId,
+      resourceTitle: String(item?.title || resourceId).slice(0,200),
+      sourceType: "youtube_video",
+      sourceUrl: videoUrl,
+      quizInputSources: { videoSummary: true, savedNotesIncluded: !!savedNotesForQuiz, additionalContextIncluded: !!additionalContext },
+      question: question,
+      status: "pending",
+      questionNumber: approvedCount + 1,
+      createdAt: Date.now(),
+      createdBy: uid
+    });
+    finalMessage = "Question " + (approvedCount + 1) + " is ready. Review it below and approve, reject or delete it.";
+  } catch (err) {
+    console.error("AI video quiz generation failed:", err);
+    const message = String(err?.message || "Could not process this video.");
+    finalMessage = /App Check|reCAPTCHA|AI setup is incomplete|PERMISSION_DENIED/i.test(message)
+      ? message + " Check the one-time Firebase AI Logic / App Check setup."
+      : "Could not complete this step: " + message;
+  } finally {
+    setQuizGenerationProgress("", "", false);
+    await renderAdminQuizWorkspace(resourceId);
+    const status = document.getElementById("hub-quiz-ai-status");
+    if (status && finalMessage) status.textContent = finalMessage;
   }
 };
+
 async function renderAdminQuizWorkspace(resourceId) {
-  const status = document.getElementById("hub-quiz-ai-status");
   const root = document.getElementById("hub-quiz-approval-queue");
+  const generateButton = document.getElementById("hub-quiz-generate-button");
   const publishButton = document.getElementById("hub-quiz-publish-button");
   if (!root || !isAdmin()) return;
   if (!resourceId) {
     root.innerHTML = '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">Choose a video to generate and review its questions.</div>';
+    if (generateButton) { generateButton.disabled = true; generateButton.textContent = "1. Generate video summary"; }
     if (publishButton) publishButton.disabled = true;
     return;
   }
   try {
-    const snap = await getDocs(baseCol("quiz_question_drafts"));
-    quizDrafts = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+    const results = await Promise.all([
+      getDocs(baseCol("quiz_question_drafts")),
+      getDoc(baseDoc("quiz_video_summaries", resourceId))
+    ]);
+    quizDrafts = results[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+    const summarySnap = results[1];
+    selectedQuizSummary = summarySnap.exists() ? String(summarySnap.data().summary || "").trim() : "";
+    quizSummaryResourceId = resourceId;
     const matching = quizDrafts.filter(function (d) { return d.resourceId === resourceId; }).sort(function (a,b) { return Number(a.createdAt || 0) - Number(b.createdAt || 0); });
     const pending = matching.find(function (d) { return d.status === "pending"; });
-    const approved = matching.filter(function (d) { return (d.status === "approved" || d.status === "published"); }).slice(0,5);
-    if (publishButton) publishButton.disabled = approved.length !== 5;
-    const approvedHtml = '<div class="rounded-lg border border-emerald-100 bg-white p-2"><div class="text-[10px] font-black text-emerald-900">Approved questions · ' + approved.length + ' / 5</div>' + (approved.map(function (d,i) { return '<div class="mt-2 border-t border-emerald-50 pt-2 text-[10px] text-slate-700"><b>Q' + (i+1) + '.</b> ' + safe(d.question?.question || "") + '</div>'; }).join("") || '<div class="mt-1 text-[9px] text-slate-500">No questions approved yet.</div>') + '</div>';
+    const approved = matching.filter(function (d) { return d.status === "approved" || d.status === "published"; }).slice(0,5);
+    const approvedCount = approved.length;
+    if (publishButton) publishButton.disabled = approvedCount !== 5;
+
+    if (generateButton) {
+      if (quizGenerationBusy) generateButton.disabled = true;
+      else if (pending) {
+        generateButton.disabled = true;
+        generateButton.textContent = "Review the current question first";
+      } else if (approvedCount >= 5) {
+        generateButton.disabled = true;
+        generateButton.textContent = "Five questions approved";
+      } else {
+        generateButton.disabled = false;
+        generateButton.textContent = selectedQuizSummary
+          ? "Generate Question " + (approvedCount + 1) + " of 5"
+          : "1. Generate video summary";
+      }
+    }
+
+    const summaryHtml = selectedQuizSummary
+      ? '<div class="rounded-xl border border-sky-200 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><div class="text-[10px] font-black text-sky-950">📘 Video summary</div><span class="rounded-full bg-white px-2 py-1 text-[8px] font-bold text-sky-800">Saved</span></div><div class="mt-2 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-slate-700">' + safe(selectedQuizSummary) + '</div></div>'
+      : '<div class="rounded-xl border border-dashed border-sky-200 bg-white p-3 text-[10px] text-slate-600">First step: generate and review the video summary. Gemini will analyse the selected video once and save the summary here.</div>';
+
+    const approvedHtml = '<div class="rounded-lg border border-emerald-100 bg-white p-2"><div class="text-[10px] font-black text-emerald-900">Approved questions · ' + approvedCount + ' / 5</div>' +
+      (approved.map(function (d,i) {
+        return '<div class="mt-2 flex items-start justify-between gap-2 border-t border-emerald-50 pt-2"><div class="min-w-0 text-[10px] text-slate-700"><b>Q' + (i+1) + '.</b> ' + safe(d.question?.question || "") + (d.status === "published" ? ' <span class="text-emerald-700">(Published)</span>' : '') + '</div>' +
+          (d.status === "approved" ? '<button type="button" onclick="deleteAIQuizQuestion(\'' + d.id + '\')" class="shrink-0 rounded-md border border-rose-200 px-2 py-1 text-[9px] font-bold text-rose-700">Delete</button>' : '') +
+        '</div>';
+      }).join("") || '<div class="mt-1 text-[9px] text-slate-500">No questions approved yet.</div>') +
+      '</div>';
+
     if (pending) {
       const q = pending.question || {};
-      root.innerHTML = '<div class="rounded-xl border border-amber-200 bg-amber-50 p-3"><div class="flex items-center justify-between"><span class="text-[9px] font-black tracking-widest text-amber-800">AI DRAFT · ADMIN REVIEW ONLY</span><span class="text-[9px] text-amber-800">Not published</span></div><div class="mt-2 text-xs font-black text-emerald-950">' + safe(q.question || "") + '</div><div class="mt-2 space-y-1">' + (q.options || []).map(function (option,i) { return '<div class="rounded-lg bg-white p-2 text-[10px] ' + (i === Number(q.correctIndex) ? 'font-black text-emerald-800 border border-emerald-200' : 'text-slate-700') + '">' + String.fromCharCode(65+i) + '. ' + safe(option) + (i === Number(q.correctIndex) ? ' ✓ Correct' : '') + '</div>'; }).join("") + '</div><div class="mt-2 text-[9px] text-slate-600">' + safe(q.explanation || "") + '</div><div class="mt-3 grid grid-cols-2 gap-2"><button onclick="reviewAIQuizQuestion(\'' + pending.id + '\',\'approved\')" class="rounded-lg bg-emerald-700 py-2 text-[10px] font-black text-white">Approve this question</button><button onclick="reviewAIQuizQuestion(\'' + pending.id + '\',\'rejected\')" class="rounded-lg border border-rose-200 bg-white py-2 text-[10px] font-black text-rose-700">Reject & generate again</button></div></div>' + approvedHtml;
+      root.innerHTML = summaryHtml +
+        '<div class="rounded-xl border border-amber-200 bg-amber-50 p-3"><div class="flex items-center justify-between"><span class="text-[9px] font-black tracking-widest text-amber-800">QUESTION ' + (approvedCount + 1) + ' · REVIEW REQUIRED</span><span class="text-[9px] text-amber-800">Not published</span></div>' +
+        '<div class="mt-2 text-xs font-black text-emerald-950">' + safe(q.question || "") + '</div>' +
+        '<div class="mt-2 space-y-1">' + (q.options || []).map(function (option,i) {
+          return '<div class="rounded-lg bg-white p-2 text-[10px] ' + (i === Number(q.correctIndex) ? 'font-black text-emerald-800 border border-emerald-200' : 'text-slate-700') + '">' + String.fromCharCode(65+i) + '. ' + safe(option) + (i === Number(q.correctIndex) ? ' ✓ Correct' : '') + '</div>';
+        }).join("") + '</div>' +
+        '<div class="mt-2 text-[9px] text-slate-600">' + safe(q.explanation || "") + '</div>' +
+        '<div class="mt-3 grid grid-cols-3 gap-2">' +
+          '<button type="button" onclick="reviewAIQuizQuestion(\'' + pending.id + '\',\'approved\')" class="rounded-lg bg-emerald-700 py-2 text-[10px] font-black text-white">Approve</button>' +
+          '<button type="button" onclick="reviewAIQuizQuestion(\'' + pending.id + '\',\'rejected\')" class="rounded-lg border border-amber-300 bg-white py-2 text-[10px] font-black text-amber-800">Reject</button>' +
+          '<button type="button" onclick="deleteAIQuizQuestion(\'' + pending.id + '\')" class="rounded-lg border border-rose-200 bg-white py-2 text-[10px] font-black text-rose-700">Delete</button>' +
+        '</div></div>' + approvedHtml;
     } else {
-      root.innerHTML = approvedHtml + '<div class="mt-2 rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">' + (approved.length === 5 ? 'Five approved questions are ready. Publish when you are satisfied.' : 'No question is waiting for review. Generate the next question when ready.') + '</div>';
+      const queueMessage = approvedCount === 5
+        ? "Five approved questions are ready. Publish when you are satisfied."
+        : selectedQuizSummary
+          ? "Summary saved. Generate the next question when you are ready."
+          : "Generate the video summary first. No questions will be created in the same request.";
+      root.innerHTML = summaryHtml + approvedHtml +
+        '<div class="rounded-lg border border-dashed border-emerald-200 bg-white p-3 text-[10px] text-slate-500">' + queueMessage + '</div>';
     }
-    if (status && !status.textContent) status.textContent = "";
   } catch (err) {
     console.error("AI quiz approvals could not be loaded:", err);
-    root.textContent = "Could not load the approval queue.";
+    root.textContent = "Could not load the approval queue. Check your connection and try again.";
   }
 }
+
 window.reviewAIQuizQuestion = async function (draftId, decision) {
   if (!isAdmin() || !["approved","rejected"].includes(decision)) return;
   const draft = quizDrafts.find(function (d) { return d.id === draftId; });
   if (!draft || draft.status !== "pending") return;
-  const approvedCount = quizDrafts.filter(function (d) { return d.resourceId === draft.resourceId && d.status === "approved"; }).length;
+  const approvedCount = quizDrafts.filter(function (d) {
+    return d.resourceId === draft.resourceId && (d.status === "approved" || d.status === "published");
+  }).length;
   if (decision === "approved" && approvedCount >= 5) {
     const status = document.getElementById("hub-quiz-ai-status");
     if (status) status.textContent = "Five questions are already approved. Publish this quiz before approving more.";
@@ -1171,9 +1330,29 @@ window.reviewAIQuizQuestion = async function (draftId, decision) {
     await updateDoc(baseDoc("quiz_question_drafts", draftId), { status: decision, reviewedAt: Date.now(), reviewedBy: uid });
     await renderAdminQuizWorkspace(draft.resourceId);
     const status = document.getElementById("hub-quiz-ai-status");
-    if (status) status.textContent = decision === "approved" ? "Question approved. Generate the next one when ready." : "Question rejected. You can generate another question now.";
+    if (status) status.textContent = decision === "approved"
+      ? "Question approved. Generate the next question when ready."
+      : "Question rejected. You can generate a replacement now.";
   } catch (err) {
     console.error("Could not review AI quiz question:", err);
+    const status = document.getElementById("hub-quiz-ai-status");
+    if (status) status.textContent = "Could not update this question. Check administrator access.";
+  }
+};
+
+window.deleteAIQuizQuestion = async function (draftId) {
+  if (!isAdmin() || !db()) return;
+  const draft = quizDrafts.find(function (d) { return d.id === draftId; });
+  if (!draft || draft.status === "published") return;
+  try {
+    await deleteDoc(baseDoc("quiz_question_drafts", draftId));
+    await renderAdminQuizWorkspace(draft.resourceId);
+    const status = document.getElementById("hub-quiz-ai-status");
+    if (status) status.textContent = "Question deleted. Generate a replacement when ready.";
+  } catch (err) {
+    console.error("Could not delete AI quiz question:", err);
+    const status = document.getElementById("hub-quiz-ai-status");
+    if (status) status.textContent = "Could not delete this question. Check administrator access.";
   }
 };
 window.publishApprovedVideoQuiz = async function () {
