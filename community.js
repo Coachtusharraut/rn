@@ -199,7 +199,7 @@ function renderFeed() {
     const viewerCount=viewCountCache.has(post.id)?viewCountCache.get(post.id):"…";
     html += '<article data-community-post-id="' + safe(post.id) + '" class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
     html += '<div class="flex items-center gap-3"><div data-community-avatar-placeholder="' + safe(post.uid) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-xl">🦅</div><div class="min-w-0 flex-1"><div class="text-sm font-black leading-tight text-emerald-950 break-words">' + safe(post.name || "RN Champion") + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + safe(formatDate(post.createdAt)) + '</div></div>';
-    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityPostViews(this.dataset.postId)" title="Admin only: see who viewed this post" aria-label="See post viewers" class="rounded-lg bg-sky-50 px-2 py-1 text-base text-sky-700">👁</button><button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
+    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
     else if (post.uid === uid) html += '<button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
     else html += '<button data-post-id="' + safe(post.id) + '" onclick="reportCommunityPost(this.dataset.postId)" class="text-[10px] text-slate-400">Report</button>';
     html += '</div>';
@@ -208,9 +208,9 @@ function renderFeed() {
     else if (post.hasImage) html += '<div data-community-image="' + safe(post.id) + '" class="mt-3 flex min-h-36 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-[10px] font-semibold text-emerald-700">Loading photo…</div>';
     html += '<div class="mt-3 flex items-center justify-between gap-2 border-t border-b border-emerald-50 py-2"><div class="flex min-w-0 items-center gap-4">';
     html += '<div class="flex items-center gap-1"><button data-post-id="' + safe(post.id) + '" onclick="toggleCommunityLike(this.dataset.postId)" class="text-lg leading-none ' + (liked ? 'text-rose-600' : 'text-slate-600') + '" aria-label="' + (liked ? 'Unlike post' : 'Like post') + '">' + (liked ? '♥' : '♡') + '</button><button data-post-id="' + safe(post.id) + '" onclick="openCommunityLikes(this.dataset.postId)" class="text-[11px] font-semibold text-slate-600" aria-label="See people who liked this post">' + likeCount + '</button></div>';
-    html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityComments(this.dataset.postId)" class="flex items-center gap-1 text-[11px] font-semibold text-slate-700" aria-label="See comments"><span class="text-base">◯</span><span data-comment-count="' + safe(post.id) + '">' + commentCount + '</span></button>';
-    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityPostViews(this.dataset.postId)" class="flex items-center gap-1 text-[11px] font-semibold text-slate-600" aria-label="Admin only: see viewers"><span class="text-base">◎</span><span data-view-count="' + safe(post.id) + '">' + viewerCount + '</span></button>';
-    html += '</div><button data-post-id="' + safe(post.id) + '" onclick="shareCommunityPost(this.dataset.postId)" class="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-700"><span class="text-base">♧</span> Share</button></div>';
+    html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityComments(this.dataset.postId)" class="flex items-center gap-1 text-[11px] font-semibold text-slate-700" aria-label="See comments"><span class="text-base">💬</span><span data-comment-count="' + safe(post.id) + '">' + commentCount + '</span></button>';
+    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityPostViews(this.dataset.postId)" class="flex items-center gap-1 text-[11px] font-semibold text-slate-600" aria-label="Admin only: see viewers"><span class="text-base">👁</span><span data-view-count="' + safe(post.id) + '">' + viewerCount + '</span></button>';
+    html += '</div><button data-post-id="' + safe(post.id) + '" onclick="shareCommunityPost(this.dataset.postId)" class="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-700"><span class="text-base">↗</span> Share</button></div>';
     html += '<div class="mt-2"><span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-[9px] font-semibold text-slate-600">' + safe(post.category || "Progress") + '</span></div></article>';
   });
   return html;
@@ -518,6 +518,8 @@ window.openCommunityComments = async function (postId) {
   list.innerHTML = '<div class="p-4 text-center text-xs text-slate-500">Loading comments…</div>';
   try {
     const snap = await getDocs(query(commentsCol(postId), orderBy("createdAt", "asc")));
+    commentCountCache.set(postId, snap.size);
+    document.querySelectorAll("[data-comment-count]").forEach(function(el) { if (el.getAttribute("data-comment-count") === postId) el.textContent = String(snap.size); });
     if (count) count.textContent = snap.size + (snap.size === 1 ? " comment" : " comments");
     if (!snap.size) {
       list.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">No comments yet. Start the conversation.</div>';
@@ -543,6 +545,9 @@ window.deleteCommunityComment = async function (postId, commentId) {
     const comment = snap.data();
     if (!isAdmin() && comment.uid !== uid) return;
     await deleteDoc(doc(commentsCol(postId), commentId));
+    commentCountCache.delete(postId);
+    engagementCountLoads.delete(postId);
+    await loadCommunityEngagementCounts(postId);
     await window.openCommunityComments(postId);
   } catch (err) { console.error("Could not delete community comment:", err); }
 };
@@ -559,6 +564,9 @@ window.publishCommunityComment = async function () {
       avatar: String(ctx.state.profile.avatar || me.photoURL || "").slice(0, 50000),
       text: text, createdAt: Date.now()
     });
+    commentCountCache.delete(commentsPostId);
+    engagementCountLoads.delete(commentsPostId);
+    await loadCommunityEngagementCounts(commentsPostId);
     const post = posts.find(function (p) { return p.id === commentsPostId; });
     if (post) await sendCommunityNotification(post.uid, "comment", commentsPostId, "commented on your post");
     input.value = "";
