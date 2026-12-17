@@ -5264,10 +5264,10 @@
         const done = await window.clearTeamProgressForDate(RN_PRE_CHALLENGE_DATE_TO_REMOVE, { silent:true });
         session.completed = done === true;
         if (session.completed) {
+          // Cleanup is automatic and idempotent. Keep it silent on every later login.
           renderAdminOverview();
           renderLeaderboard();
           updateHomeRank();
-          showToast('Challenge history now starts from 17 Dec', '✅');
         }
       } catch (err) {
         console.error('Automatic challenge launch cleanup failed:', err);
