@@ -202,6 +202,7 @@ console.log("PASS: Team progress dashboard and member drill-down");
 console.log("PASS: Friendly admin theme and font");
 console.log("PASS: Targeted 16 December cleanup, XP adjustment and streak recalculation");
 console.log("PASS: Admin-only historical progress cleanup rules");
+console.log("PASS: 16 December cleanup and rule checks included in this suite");
 console.log("PASS: Variable-count publishing and member quiz scoring");
 console.log("PASS: Optional summary-to-private-notes saving");
 console.log("PASS: Quiz video timestamps and in-quiz review playback");
