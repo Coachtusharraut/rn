@@ -1,5 +1,5 @@
 import {
-  collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
+  collection, doc, addDoc, getDoc, getDocs, getCountFromServer, setDoc, updateDoc, deleteDoc,
   onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
@@ -9,6 +9,10 @@ let ctx = null;
 let uid = "";
 let posts = [];
 let trackedPostViews = new Set();
+let memberProfileCache = new Map();
+let commentCountCache = new Map();
+let viewCountCache = new Map();
+let engagementCountLoads = new Set();
 let communityNotifications = [];
 let quizzes = {};
 let currentView = "feed";
@@ -121,12 +125,66 @@ export function renderCurrent() {
   if (currentView === "quizzes") html += renderQuizzes();
   if (currentView === "games") html += renderGames();
   root.innerHTML = html;
-  if (currentView === "feed") { loadCommunityPostImages(root); observeCommunityPostViews(root); }
+  if (currentView === "feed") { loadCommunityPostImages(root); hydrateCommunityAvatars(root); observeCommunityPostViews(root); }
   if (currentView === "games") loadGameScores();
 }
 window.showCommunityView = function (view) {
   currentView = ["feed", "quizzes", "games"].includes(view) ? view : "feed";
   renderCurrent();
+};
+async function getCommunityMemberProfile(memberUid) {
+  if (!memberUid) return null;
+  if (memberProfileCache.has(memberUid)) return memberProfileCache.get(memberUid);
+  try {
+    if (memberUid === uid && ctx?.state?.profile) {
+      const local = { name:ctx.state.profile.name || "", avatar:ctx.state.profile.avatar || "" };
+      memberProfileCache.set(memberUid, local);
+      return local;
+    }
+    const snap = await getDoc(baseDoc("eagle_users", memberUid));
+    const profile = snap.exists() ? { name:snap.data().name || "", avatar:snap.data().avatar || "" } : null;
+    memberProfileCache.set(memberUid, profile);
+    return profile;
+  } catch (err) { console.warn("Could not load member avatar:", memberUid, err); return null; }
+}
+function communityAvatarPlaceholder(name) {
+  const box = document.createElement("div");
+  box.className = "h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-xl";
+  box.textContent = String(name || "").trim().charAt(0).toUpperCase() || "🦅";
+  return box;
+}
+async function hydrateCommunityAvatars(root) {
+  if (!root) return;
+  const holders = Array.from(root.querySelectorAll("[data-community-avatar-placeholder]"));
+  await Promise.all(holders.map(async function(holder) {
+    if (!holder.isConnected) return;
+    const memberUid = holder.getAttribute("data-community-avatar-placeholder");
+    const profile = await getCommunityMemberProfile(memberUid);
+    if (!holder.isConnected) return;
+    const avatar = String(profile?.avatar || "");
+    const remote = avatar.startsWith("http://") || avatar.startsWith("https://");
+    if (!avatar || !(avatar.startsWith("data:image/") || remote)) {
+      holder.textContent = String(profile?.name || "").trim().charAt(0).toUpperCase() || "🦅";
+      return;
+    }
+    const img = document.createElement("img");
+    img.src = avatar; img.alt = profile?.name || "Member";
+    img.className = "h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 object-cover";
+    img.onerror = function() { img.replaceWith(communityAvatarPlaceholder(profile?.name)); };
+    holder.replaceWith(img);
+  }));
+}
+window.recoverCommunityAvatar = async function(img) {
+  if (!img) return;
+  const memberUid = img.getAttribute("data-member-uid") || "";
+  img.onerror = null;
+  const profile = await getCommunityMemberProfile(memberUid);
+  const avatar = String(profile?.avatar || "");
+  const remote = avatar.startsWith("http://") || avatar.startsWith("https://");
+  if (avatar && (avatar.startsWith("data:image/") || remote)) {
+    img.src = avatar;
+    img.onerror = function() { img.replaceWith(communityAvatarPlaceholder(profile?.name)); };
+  } else img.replaceWith(communityAvatarPlaceholder(profile?.name));
 };
 function renderFeed() {
   let html = '<section class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
@@ -135,22 +193,43 @@ function renderFeed() {
   html += '<div class="mt-2 flex items-center gap-2"><select id="community-post-category" class="min-w-0 flex-1 rounded-lg border border-emerald-100 bg-white p-2 text-[10px] text-emerald-900"><option>Progress</option><option>Workout</option><option>Learning</option><option>Client Work</option><option>Personal Growth</option><option>Achievement</option></select><label class="relative overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-800">📷 Photo<input id="community-post-photo" type="file" accept="image/*" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" onchange="communityPhotoSelected(this.files[0])"></label><button onclick="publishCommunityPost()" class="rounded-lg bg-emerald-700 px-4 py-2 text-[10px] font-black text-white">Post</button></div>';
   html += '<div id="community-photo-status" class="mt-1 text-[9px] text-emerald-700"></div><div id="community-post-status" class="mt-1 text-[9px] text-rose-600"></div></section>';
   if (!posts.length) html += '<div class="rounded-2xl border border-dashed border-emerald-200 bg-white p-6 text-center"><div class="text-3xl mb-2">🌱</div><div class="text-sm font-extrabold text-emerald-950">Your team feed starts here</div><div class="mt-1 text-[10px] text-slate-500">Share a useful learning or a small win with the team.</div></div>';
-  posts.forEach(function (post) {
-    const liked = (post.likes || []).includes(uid);
+  posts.forEach(function(post) {
+    const liked=(post.likes || []).includes(uid), likeCount=(post.likes || []).length;
+    const commentCount=commentCountCache.has(post.id)?commentCountCache.get(post.id):"…";
+    const viewerCount=viewCountCache.has(post.id)?viewCountCache.get(post.id):"…";
     html += '<article data-community-post-id="' + safe(post.id) + '" class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm mb-3">';
-    html += '<div class="flex items-center gap-3">' + (post.avatar ? '<img src="' + safe(post.avatar) + '" class="w-12 h-12 shrink-0 rounded-full object-cover border-2 border-emerald-200 ring-2 ring-emerald-50 shadow-sm" alt="' + safe(post.name || "Member") + '">' : '<div class="w-12 h-12 shrink-0 rounded-full bg-emerald-100 border-2 border-emerald-200 flex items-center justify-center text-xl">🦅</div>') + '<div class="min-w-0 flex-1"><div class="text-[9px] font-bold tracking-wide text-emerald-600">POSTED BY</div><div class="text-sm font-black leading-tight text-emerald-950 break-words">' + safe(post.name || "Member") + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + safe(post.category || "Progress") + ' · ' + safe(formatDate(post.createdAt)) + '</div></div>';
-    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityPostViews(this.dataset.postId)" title="See who viewed this post" class="rounded-lg bg-sky-50 px-2 py-1 text-base text-sky-700">👁</button><button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
+    html += '<div class="flex items-center gap-3"><div data-community-avatar-placeholder="' + safe(post.uid) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-xl">🦅</div><div class="min-w-0 flex-1"><div class="text-sm font-black leading-tight text-emerald-950 break-words">' + safe(post.name || "RN Champion") + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + safe(formatDate(post.createdAt)) + '</div></div>';
+    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityPostViews(this.dataset.postId)" title="Admin only: see who viewed this post" aria-label="See post viewers" class="rounded-lg bg-sky-50 px-2 py-1 text-base text-sky-700">👁</button><button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
     else if (post.uid === uid) html += '<button data-post-id="' + safe(post.id) + '" onclick="deleteCommunityPost(this.dataset.postId)" class="text-[10px] font-bold text-rose-600">Delete</button>';
     else html += '<button data-post-id="' + safe(post.id) + '" onclick="reportCommunityPost(this.dataset.postId)" class="text-[10px] text-slate-400">Report</button>';
     html += '</div>';
     if (post.text) html += '<p class="mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-800">' + safe(post.text) + '</p>';
-    if (post.imageUrl) html += '<img src="' + safe(post.imageUrl) + '" alt="Community post image" loading="lazy" class="mt-3 max-h-[340px] w-full rounded-xl object-cover border border-emerald-50">';
+    if (post.imageUrl) html += '<img src="' + safe(post.imageUrl) + '" alt="Community post image" loading="lazy" class="mt-3 max-h-[420px] w-full rounded-xl object-cover border border-emerald-50">';
     else if (post.hasImage) html += '<div data-community-image="' + safe(post.id) + '" class="mt-3 flex min-h-36 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-[10px] font-semibold text-emerald-700">Loading photo…</div>';
-    html += '<div class="mt-3 pt-2 border-t border-emerald-50 flex items-center gap-4"><button onclick="toggleCommunityLike(\'' + post.id + '\')" class="text-[11px] font-bold ' + (liked ? 'text-rose-600' : 'text-slate-600') + '">' + (liked ? '♥ Liked' : '♡ Like') + '</button><button onclick="openCommunityLikes(\'' + post.id + '\')" class="text-[11px] font-semibold text-slate-600">' + (post.likes || []).length + ' ' + ((post.likes || []).length === 1 ? 'like' : 'likes') + ' · See who</button><button onclick="openCommunityComments(\'' + post.id + '\')" class="text-[11px] font-bold text-emerald-800">💬 Comments</button></div></article>';
+    html += '<div class="mt-3 flex items-center justify-between gap-2 border-t border-b border-emerald-50 py-2"><div class="flex min-w-0 items-center gap-4">';
+    html += '<div class="flex items-center gap-1"><button data-post-id="' + safe(post.id) + '" onclick="toggleCommunityLike(this.dataset.postId)" class="text-lg leading-none ' + (liked ? 'text-rose-600' : 'text-slate-600') + '" aria-label="' + (liked ? 'Unlike post' : 'Like post') + '">' + (liked ? '♥' : '♡') + '</button><button data-post-id="' + safe(post.id) + '" onclick="openCommunityLikes(this.dataset.postId)" class="text-[11px] font-semibold text-slate-600" aria-label="See people who liked this post">' + likeCount + '</button></div>';
+    html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityComments(this.dataset.postId)" class="flex items-center gap-1 text-[11px] font-semibold text-slate-700" aria-label="See comments"><span class="text-base">◯</span><span data-comment-count="' + safe(post.id) + '">' + commentCount + '</span></button>';
+    if (isAdmin()) html += '<button data-post-id="' + safe(post.id) + '" onclick="openCommunityPostViews(this.dataset.postId)" class="flex items-center gap-1 text-[11px] font-semibold text-slate-600" aria-label="Admin only: see viewers"><span class="text-base">◎</span><span data-view-count="' + safe(post.id) + '">' + viewerCount + '</span></button>';
+    html += '</div><button data-post-id="' + safe(post.id) + '" onclick="shareCommunityPost(this.dataset.postId)" class="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-700"><span class="text-base">♧</span> Share</button></div>';
+    html += '<div class="mt-2"><span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-[9px] font-semibold text-slate-600">' + safe(post.category || "Progress") + '</span></div></article>';
   });
   return html;
 }
 function communityViewsCol(postId) { return collection(db(), "artifacts", appId(), "public", "data", "community_posts", postId, "views"); }
+async function loadCommunityEngagementCounts(postId) {
+  if (!postId || engagementCountLoads.has(postId)) return;
+  engagementCountLoads.add(postId);
+  try {
+    const commentPromise=getCountFromServer(commentsCol(postId));
+    const viewerPromise=isAdmin()?getCountFromServer(communityViewsCol(postId)):Promise.resolve(null);
+    const [commentSnap,viewerSnap]=await Promise.all([commentPromise,viewerPromise]);
+    commentCountCache.set(postId,Number(commentSnap.data().count || 0));
+    if (viewerSnap) viewCountCache.set(postId,Number(viewerSnap.data().count || 0));
+    document.querySelectorAll("[data-comment-count]").forEach(function(el){if(el.getAttribute("data-comment-count")===postId)el.textContent=String(commentCountCache.get(postId));});
+    if (isAdmin()) document.querySelectorAll("[data-view-count]").forEach(function(el){if(el.getAttribute("data-view-count")===postId)el.textContent=String(viewCountCache.get(postId)||0);});
+  } catch(err) { console.warn("Could not load community engagement counts:",postId,err); }
+  finally { engagementCountLoads.delete(postId); }
+}
 async function recordCommunityPostView(postId) {
   if (!uid || !postId || trackedPostViews.has(postId)) return;
   trackedPostViews.add(postId);
@@ -159,7 +238,7 @@ async function recordCommunityPostView(postId) {
   const now = Date.now();
   try {
     const existing = await getDoc(ref), profile = ctx?.state?.profile || {};
-    const data = {uid:uid,name:String(profile.name || me.displayName || "RN Champion").slice(0,80),avatar:String(profile.avatar || me.photoURL || "").slice(0,1200),lastViewedAt:now};
+    const data = {uid:uid,name:String(profile.name || me.displayName || "RN Champion").slice(0,80),avatar:String(profile.avatar || me.photoURL || "").slice(0,50000),lastViewedAt:now};
     if (existing.exists()) await updateDoc(ref,data);
     else await setDoc(ref,Object.assign({firstViewedAt:now},data));
   } catch(err) { trackedPostViews.delete(postId); console.warn("Could not record community post view:",err); }
@@ -172,7 +251,9 @@ function observeCommunityPostViews(root) {
     entries.forEach(function(entry) {
       if (!entry.isIntersecting || entry.intersectionRatio < 0.35) return;
       const postId = entry.target.getAttribute("data-community-post-id");
-      observer.unobserve(entry.target); recordCommunityPostView(postId);
+      observer.unobserve(entry.target);
+      loadCommunityEngagementCounts(postId);
+      recordCommunityPostView(postId).then(function(){if(isAdmin()){viewCountCache.delete(postId);engagementCountLoads.delete(postId);loadCommunityEngagementCounts(postId);}});
     });
   },{threshold:[0.35]});
   cards.forEach(function(card) { if (!trackedPostViews.has(card.getAttribute("data-community-post-id"))) observer.observe(card); });
@@ -191,7 +272,7 @@ window.openCommunityPostViews = async function(postId) {
     if (!snap.size) { list.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">No views recorded yet. Views are recorded when a member opens this post on screen.</div>'; return; }
     list.innerHTML = snap.docs.map(function(d) {
       const v=d.data();
-      const avatar=v.avatar?'<img src="' + safe(v.avatar) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-sky-100 object-cover" alt="' + safe(v.name || "Member") + '">':'<div class="h-11 w-11 shrink-0 rounded-full border-2 border-sky-100 bg-sky-50 flex items-center justify-center text-lg">👤</div>';
+      const avatar=v.avatar?'<img data-member-uid="' + safe(v.uid) + '" onerror="recoverCommunityAvatar(this)" src="' + safe(v.avatar) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-sky-100 object-cover" alt="' + safe(v.name || "Member") + '">':'<div class="h-11 w-11 shrink-0 rounded-full border-2 border-sky-100 bg-sky-50 flex items-center justify-center text-lg">👤</div>';
       return '<div class="flex items-center gap-3 rounded-xl border border-sky-50 bg-white p-3">' + avatar + '<div class="min-w-0 flex-1"><div class="break-words text-xs font-black text-emerald-950">' + safe(v.name || "RN Champion") + '</div><div class="text-[9px] text-slate-500">Last viewed: ' + safe(formatDate(v.lastViewedAt || v.firstViewedAt)) + '</div></div><span class="text-[9px] font-bold text-sky-700">Viewed</span></div>';
     }).join("");
   } catch(err) { console.error("Could not load post viewers:",err); list.innerHTML='<div class="p-4 text-xs text-rose-600">Could not load viewers. Check admin access and try again.</div>'; if(count) count.textContent="Unable to load"; }
@@ -314,7 +395,7 @@ window.publishCommunityPost = async function () {
     const postRef=doc(baseCol("community_posts"));
     const postData={
       uid:me.uid,name:String(ctx.state.profile.name||me.displayName||"Member").slice(0,80),
-      avatar:String(ctx.state.profile.avatar||me.photoURL||"").slice(0,1200),
+      avatar:String(ctx.state.profile.avatar||me.photoURL||"").slice(0,50000),
       text:text,category:category,imageUrl:"",imagePath:"",hasImage:!!imageBase64,
       likes:[],likeCount:0,createdAt:Date.now()
     };
@@ -367,11 +448,21 @@ window.openCommunityLikes = async function (postId) {
     return { uid: memberUid, name: "RN Champion", avatar: "" };
   }));
   list.innerHTML = profiles.map(function (member) {
-    const avatar = member.avatar ? '<img src="' + safe(member.avatar) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 object-cover" alt="' + safe(member.name) + '">' : '<div class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-lg">🦅</div>';
+    const avatar = member.avatar ? '<img data-member-uid="' + safe(member.uid) + '" onerror="recoverCommunityAvatar(this)" src="' + safe(member.avatar) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 object-cover" alt="' + safe(member.name) + '">' : '<div class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-lg">🦅</div>';
     return '<div class="flex items-center gap-3 rounded-xl border border-emerald-50 bg-white p-3">' + avatar + '<div class="min-w-0 flex-1"><div class="break-words text-xs font-black text-emerald-950">' + safe(member.name) + (member.uid === uid ? ' <span class="text-emerald-600">(You)</span>' : '') + '</div><div class="text-[9px] text-slate-500">Liked this post</div></div><span class="text-lg text-rose-500">♥</span></div>';
   }).join("");
 };
 window.closeCommunityLikes = function () { document.getElementById("modal-community-likes")?.classList.add("hidden"); };
+window.shareCommunityPost=async function(postId){
+  const post=posts.find(function(p){return p.id===postId;});if(!post)return;
+  const text=(post.name||"An RN Champion")+" shared an update in RN Champions: "+(post.text||post.category||"Progress update");
+  const url=window.location.href;
+  try{
+    if(navigator.share){await navigator.share({title:"RN Champions · Community",text:text,url:url});return;}
+    if(navigator.clipboard && navigator.clipboard.writeText){await navigator.clipboard.writeText(text+"\\n"+url);alert("Post details copied. Share them with your team.");return;}
+    window.prompt("Copy this post to share:",text+"\\n"+url);
+  }catch(err){if(err?.name!=="AbortError"){try{await navigator.clipboard.writeText(text+"\\n"+url);alert("Post details copied. Share them with your team.");}catch(_){console.warn("Share action unavailable:",err);}}}
+};
 window.toggleCommunityLike = async function (postId) {
   const post = posts.find(function (p) { return p.id === postId; });
   if (!post || !uid) return;
@@ -434,7 +525,7 @@ window.openCommunityComments = async function (postId) {
       list.innerHTML = snap.docs.map(function (d) {
         const comment = d.data();
         const canDelete = isAdmin() || comment.uid === uid;
-        const avatar = comment.avatar ? '<img src="' + safe(comment.avatar) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 object-cover" alt="' + safe(comment.name || "Member") + '">' : '<div class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-lg">🦅</div>';
+        const avatar = comment.avatar ? '<img data-member-uid="' + safe(comment.uid) + '" onerror="recoverCommunityAvatar(this)" src="' + safe(comment.avatar) + '" class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 object-cover" alt="' + safe(comment.name || "Member") + '">' : '<div class="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-100 bg-emerald-50 flex items-center justify-center text-lg">🦅</div>';
         return '<div class="mb-2 flex gap-3 rounded-xl border border-emerald-100 bg-white p-3 shadow-sm">' + avatar + '<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center justify-between gap-2"><div class="break-words text-xs font-black text-emerald-950">' + safe(comment.name || "Member") + (comment.uid === uid ? ' <span class="text-emerald-600">(You)</span>' : '') + '</div><div class="text-[8px] text-slate-400">' + safe(formatDate(comment.createdAt)) + '</div></div><div class="mt-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-slate-700">' + safe(comment.text || "") + '</div></div>' + (canDelete ? '<button onclick="deleteCommunityComment(\'' + commentsPostId + '\',\'' + d.id + '\')" class="shrink-0 text-[9px] font-bold text-rose-600">Delete</button>' : '') + '</div>';
       }).join("");
     }
@@ -465,7 +556,7 @@ window.publishCommunityComment = async function () {
     const me = user();
     await addDoc(commentsCol(commentsPostId), {
       uid: uid, name: String(ctx.state.profile.name || me.displayName || "Member").slice(0, 80),
-      avatar: String(ctx.state.profile.avatar || me.photoURL || "").slice(0, 1200),
+      avatar: String(ctx.state.profile.avatar || me.photoURL || "").slice(0, 50000),
       text: text, createdAt: Date.now()
     });
     const post = posts.find(function (p) { return p.id === commentsPostId; });

@@ -224,7 +224,7 @@ service cloud.firestore {
 
       // View history is private to the verified administrator.
       match /views/{viewerUid} {
-        allow read: if isAdmin();
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == viewerUid);
         allow create, update: if signedIn()
           && isEmailNotBlocked(appId)
           && isNotBlocked(appId, request.auth.uid)
@@ -234,7 +234,7 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() <= 80
           && request.resource.data.avatar is string
-          && request.resource.data.avatar.size() <= 1200
+          && request.resource.data.avatar.size() <= 50000
           && request.resource.data.lastViewedAt is number
           && request.resource.data.firstViewedAt is number;
         allow delete: if isAdmin();
