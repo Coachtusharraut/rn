@@ -1023,7 +1023,8 @@ async function getQuizAIModel() {
     const ai = aiSdk.getAI(quizAIApp, { backend: new aiSdk.GoogleAIBackend() });
     return aiSdk.getGenerativeModel(ai, {
       model: "gemini-3.5-flash-lite",
-      generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 2200 }
+      // Gemini 3.x models do not accept temperature; keep the request to supported settings.
+      generationConfig: { responseMimeType: "application/json", maxOutputTokens: 2200 }
     });
   })().catch(function (err) { quizAIModelPromise = null; throw err; });
   return quizAIModelPromise;
