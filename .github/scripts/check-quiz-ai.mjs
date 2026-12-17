@@ -86,7 +86,7 @@ must(
   "The admin workspace must use the friendly font and light progress-dashboard theme."
 );
 must(
-  (index.match(/function renderAdminOverview\\(\\)/g) || []).length === 1 &&
+  (index.match(/function renderAdminOverview\(\)/g) || []).length === 1 &&
   !index.includes("adminProgressDays") &&
   index.includes("function renderAdminMemberDetail()"),
   "Only the new dashboard renderer may remain, and it must support the full member detail view."
