@@ -33,6 +33,8 @@ let quizNotesResourceId = "";
 let quizNotesLoadToken = 0;
 let quizNotesLoadPromise = Promise.resolve();
 let quizAIModelPromise = null;
+let quizAIApp = null;
+let quizAIAppCheck = null;
 let selectedQuizSummary = "";
 let quizSummaryResourceId = "";
 let quizGenerationBusy = false;
@@ -975,27 +977,53 @@ async function getQuizAIModel() {
     const config = ctx && ctx.firebaseConfig;
     const siteKey = String(config?.recaptchaSiteKey || "").trim();
     if (!config || !siteKey || siteKey.length < 20) {
-      throw new Error("AI setup is incomplete. Add your reCAPTCHA Enterprise site key to firebaseConfig.recaptchaSiteKey, register that key in Firebase App Check, and enable Firebase AI Logic in the Firebase Console.");
+      throw new Error("The reCAPTCHA Enterprise site key is missing from this app's Firebase configuration.");
     }
+
     const [appSdk, aiSdk, appCheckSdk] = await Promise.all([
       import("https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js"),
       import("https://www.gstatic.com/firebasejs/13.3.0/firebase-ai.js"),
       import("https://www.gstatic.com/firebasejs/13.3.0/firebase-app-check.js")
     ]);
-    let aiApp = appSdk.getApps().find(function (entry) { return entry.name === "rn-ai-logic"; });
-    if (!aiApp) aiApp = appSdk.initializeApp(config, "rn-ai-logic");
-    try {
-      appCheckSdk.initializeAppCheck(aiApp, {
-        provider: new appCheckSdk.ReCaptchaEnterpriseProvider(siteKey),
-        isTokenAutoRefreshEnabled: true
-      });
-    } catch (err) {
-      if (!String(err?.code || "").includes("already-initialized") && !String(err?.message || "").toLowerCase().includes("already")) throw err;
+
+    if (!quizAIApp) {
+      quizAIApp = appSdk.getApps().find(function (entry) { return entry.name === "rn-ai-logic"; });
+      if (!quizAIApp) quizAIApp = appSdk.initializeApp(config, "rn-ai-logic");
     }
-    const ai = aiSdk.getAI(aiApp, { backend: new aiSdk.GoogleAIBackend() });
+
+    // App Check is mandatory for Firebase AI Logic. Initialize it once and
+    // explicitly obtain a token before sending the slower video request.
+    if (!quizAIAppCheck) {
+      try {
+        quizAIAppCheck = appCheckSdk.initializeAppCheck(quizAIApp, {
+          provider: new appCheckSdk.ReCaptchaEnterpriseProvider(siteKey),
+          isTokenAutoRefreshEnabled: true
+        });
+      } catch (err) {
+        const code = String(err?.code || "");
+        const message = String(err?.message || "");
+        if (/already-initialized|already initialized/i.test(code + " " + message)) {
+          throw new Error("App Check is already initialized for the AI app, but this page could not reuse its instance. Refresh the app and try again.");
+        }
+        throw err;
+      }
+    }
+
+    let appCheckToken;
+    try {
+      appCheckToken = await appCheckSdk.getToken(quizAIAppCheck, false);
+    } catch (err) {
+      const detail = String(err?.message || err || "Token request failed");
+      throw new Error("App Check could not obtain a valid reCAPTCHA token. Check that this Web app is registered in Firebase Console → Security → App Check and that its reCAPTCHA Enterprise key allows rnchamps.web.app. Details: " + detail.slice(0, 220));
+    }
+    if (!appCheckToken || !appCheckToken.token) {
+      throw new Error("App Check did not return a token. Register the Web app with its reCAPTCHA Enterprise provider in Firebase Console → Security → App Check.");
+    }
+
+    const ai = aiSdk.getAI(quizAIApp, { backend: new aiSdk.GoogleAIBackend() });
     return aiSdk.getGenerativeModel(ai, {
-      model: "gemini-3.8-flash",
-      generationConfig: { temperature: 0.25, responseMimeType: "application/json", maxOutputTokens: 4500 }
+      model: "gemini-3.5-flash-lite",
+      generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 2200 }
     });
   })().catch(function (err) { quizAIModelPromise = null; throw err; });
   return quizAIModelPromise;
@@ -1102,7 +1130,7 @@ window.generateAdminQuizQuestion = async function () {
     await new Promise(function (resolve) { requestAnimationFrame(resolve); });
 
     const [draftSnap, summarySnap] = await Promise.all([
-      getDocs(baseCol("quiz_question_drafts")),
+      getDocs(query(baseCol("quiz_question_drafts"), where("resourceId", "==", resourceId))),
       getDoc(baseDoc("quiz_video_summaries", resourceId))
     ]);
     quizDrafts = draftSnap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
@@ -1220,9 +1248,17 @@ window.generateAdminQuizQuestion = async function () {
   } catch (err) {
     console.error("AI video quiz generation failed:", err);
     const message = String(err?.message || "Could not process this video.");
-    finalMessage = /App Check|reCAPTCHA|AI setup is incomplete|PERMISSION_DENIED/i.test(message)
-      ? message + " Check the one-time Firebase AI Logic / App Check setup."
-      : "Could not complete this step: " + message;
+    const code = String(err?.code || "");
+    const combined = code + " " + message;
+    if (/App Check|reCAPTCHA/i.test(combined)) {
+      finalMessage = message;
+    } else if (/Failed to fetch|NetworkError|Load failed|AI\/error/i.test(combined)) {
+      finalMessage = "Firebase AI Logic could not be reached. Check project rnteam: Firebase Console → AI Services → AI Logic must be set up for Gemini Developer API; Google Cloud → APIs & Services → Credentials → this app's API key must allow Firebase AI Logic API (firebasevertexai.googleapis.com); and Firebase Console → Security → App Check must show this Web app as registered. The reCAPTCHA key must allow rnchamps.web.app.";
+    } else if (/PERMISSION_DENIED|403/i.test(combined)) {
+      finalMessage = "Firebase denied the AI request. Check App Check enforcement and confirm the Web app is registered with its reCAPTCHA Enterprise key.";
+    } else {
+      finalMessage = "Could not complete this step: " + message;
+    }
   } finally {
     setQuizGenerationProgress("", "", false);
     await renderAdminQuizWorkspace(resourceId);
@@ -1244,7 +1280,7 @@ async function renderAdminQuizWorkspace(resourceId) {
   }
   try {
     const results = await Promise.all([
-      getDocs(baseCol("quiz_question_drafts")),
+      getDocs(query(baseCol("quiz_question_drafts"), where("resourceId", "==", resourceId))),
       getDoc(baseDoc("quiz_video_summaries", resourceId))
     ]);
     quizDrafts = results[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
@@ -1362,7 +1398,7 @@ window.publishApprovedVideoQuiz = async function () {
   const item = (ctx.getTVItems ? ctx.getTVItems() : []).find(function (x) { return x.id === resourceId; });
   if (!resourceId) { if (status) status.textContent = "Choose a video first."; return; }
   try {
-    const snap = await getDocs(baseCol("quiz_question_drafts"));
+    const snap = await getDocs(query(baseCol("quiz_question_drafts"), where("resourceId", "==", resourceId)));
     const approved = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
       .filter(function (d) { return d.resourceId === resourceId && d.status === "approved"; })
       .sort(function (a,b) { return Number(a.reviewedAt || a.createdAt || 0) - Number(b.reviewedAt || b.createdAt || 0); })
