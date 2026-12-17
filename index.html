@@ -1960,9 +1960,20 @@
           </section>
           <section class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
             <div class="text-sm font-black text-emerald-950">🧠 AI Quiz Builder · approval required</div>
-            <p class="text-[9px] leading-relaxed text-emerald-800">Select an RN TV YouTube video. Gemini analyzes the audio and visual frames directly—no transcript, summary or notes required. It creates up to five draft questions. Review and approve each question before anything is published to members.</p>
+            <p class="text-[9px] leading-relaxed text-emerald-800">Select an RN TV YouTube video. Gemini analyzes its audio and visual frames. You may also include your saved RN TV notes and/or separate extra context. Both are optional and never overwrite your original notes. Review and approve every draft before publishing.</p>
             <select id="hub-quiz-resource" onchange="loadAdminQuizWorkspace(this.value)" class="w-full rounded-lg border border-emerald-200 bg-white p-2 text-xs text-slate-800"><option value="">Choose a video…</option></select>
             <div class="rounded-lg border border-emerald-100 bg-white p-2 text-[9px] leading-relaxed text-slate-600">Supported: public or unlisted YouTube videos in RN TV. Private videos and non-YouTube file links are not supported by this direct video route.</div>
+            <div class="rounded-lg border border-emerald-200 bg-white p-2 space-y-1.5">
+              <div class="text-[10px] font-extrabold text-emerald-950">📝 Your saved RN TV notes · optional</div>
+              <div id="hub-quiz-notes-status" class="text-[9px] text-slate-500">Choose a video to check whether you have saved RN TV notes.</div>
+              <textarea id="hub-quiz-saved-notes" rows="4" readonly placeholder="Your private notes for the selected video will appear here…" class="w-full resize-y rounded-lg border border-emerald-100 bg-emerald-50 p-2 text-[10px] leading-relaxed text-slate-700"></textarea>
+              <label class="flex items-start gap-2 text-[10px] font-bold text-emerald-900"><input id="hub-quiz-include-saved-notes" type="checkbox" disabled class="mt-0.5"><span>Include my saved notes when generating questions</span></label>
+              <p class="text-[9px] text-slate-500">These notes are read-only here. Changes in this quiz builder will never edit your original RN TV notes.</p>
+            </div>
+            <label class="block text-[10px] font-extrabold text-emerald-950">➕ Additional context for this quiz · optional
+              <textarea id="hub-quiz-extra-context" rows="3" maxlength="6000" placeholder="Add extra points, examples or concepts you want the quiz to cover…" class="mt-1 w-full rounded-lg border border-emerald-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea>
+            </label>
+            <p class="text-[9px] text-slate-500">Additional context is separate from your saved video notes. Leave it blank when you do not need it.</p>
             <button type="button" onclick="generateAdminQuizQuestion()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white">✨ Analyze video & generate draft questions</button>
             <div id="hub-quiz-ai-status" class="text-center text-[9px] text-emerald-800">Select a video to begin.</div>
             <div id="hub-quiz-approval-queue" class="space-y-2"></div>
@@ -2329,7 +2340,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.7').then((module) => {
+    import('./community.js?v=20261217.8').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
