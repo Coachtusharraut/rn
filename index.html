@@ -2296,7 +2296,7 @@
       notifications: [],
       communityNotifications: [],
       unsubNotifications: null,
-      lbFilter: 'weekly',
+      lbFilter: 'today',
       activeTab: 'home',
       unsubUsers: null,
       unsubTasks: null,
@@ -2319,7 +2319,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.2').then((module) => {
+    import('./community.js?v=20261217.3').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
@@ -4725,7 +4725,7 @@
     }
 
     window.setLeaderboardFilter = (period) => {
-      state.lbFilter = ['today','weekly','all'].includes(period)?period:'weekly';
+      state.lbFilter = ['today','weekly','all'].includes(period)?period:'today';
       ['today','weekly','all'].forEach(key => {
         const button = document.getElementById(`lb-filter-${key}`);
         if (button) button.classList.toggle('active',state.lbFilter===key);
