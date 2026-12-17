@@ -31,6 +31,7 @@ let selectedQuizResourceId = "";
 let selectedQuizNotes = "";
 let quizNotesResourceId = "";
 let quizNotesLoadToken = 0;
+let quizNotesLoadPromise = Promise.resolve();
 let quizAIModelPromise = null;
 let communityPhotoCache = new Map();
 let communityPhotoObserver = null;
@@ -800,7 +801,7 @@ export async function openAdminHub() {
     renderAdminRoadmapDay();
     populateQuizResourceSelect();
     renderAdminQuizWorkspace(selectedQuizResourceId);
-    loadAdminQuizNotes(selectedQuizResourceId);
+    quizNotesLoadPromise = loadAdminQuizNotes(selectedQuizResourceId);
     renderModeration();
   } catch (err) { console.error("Admin Hub load failed:", err); }
 }
@@ -872,10 +873,9 @@ function populateQuizResourceSelect() {
 }
 window.loadAdminQuizWorkspace = async function (resourceId) {
   selectedQuizResourceId = String(resourceId || "");
-  await Promise.all([
-    renderAdminQuizWorkspace(selectedQuizResourceId),
-    loadAdminQuizNotes(selectedQuizResourceId)
-  ]);
+  const notesLoad = loadAdminQuizNotes(selectedQuizResourceId);
+  quizNotesLoadPromise = notesLoad;
+  await Promise.all([renderAdminQuizWorkspace(selectedQuizResourceId), notesLoad]);
 };
 function getAdminQuizNoteDocId(item) {
   const option = item || {};
@@ -1040,7 +1040,10 @@ window.generateAdminQuizQuestion = async function () {
     }
     const remaining = Math.max(0, 5 - approvedCount);
     if (!remaining) return;
-    if (quizNotesResourceId !== resourceId) await loadAdminQuizNotes(resourceId);
+    if (quizNotesResourceId !== resourceId) {
+      quizNotesLoadPromise = loadAdminQuizNotes(resourceId);
+    }
+    await quizNotesLoadPromise;
     const includeSavedNotes = !!document.getElementById("hub-quiz-include-saved-notes")?.checked;
     const savedNotesForQuiz = includeSavedNotes ? String(selectedQuizNotes || "").trim().slice(0, 12000) : "";
     const additionalContext = String(document.getElementById("hub-quiz-extra-context")?.value || "").trim().slice(0, 6000);
@@ -1052,9 +1055,9 @@ window.generateAdminQuizQuestion = async function () {
       "Optional saved RN TV notes and extra admin context may supplement the video and may identify additional learning points to test. Do not claim that supplemental points were spoken or shown in the video. When supplemental material conflicts with the video, prefer the video and avoid the conflicting claim.",
       savedNotesForQuiz ? "The administrator explicitly chose to include their own saved private RN TV notes for this resource. Use them as supplementary learning material:\\n" + savedNotesForQuiz : "Do not use the administrator’s saved RN TV notes; they were not selected.",
       additionalContext ? "Additional context supplied just for this quiz (optional; separate from saved RN TV notes):\\n" + additionalContext : "No additional admin context was supplied.",
-      "Create exactly " + remaining + " distinct multiple-choice questions. Each question must have exactly four concise answer options, exactly one correctIndex from 0 to 3, and one short explanation grounded in the video.",
-      "Questions must test understanding and practical recall, be clear for a beginner, and not depend on information outside the video. Make distractors plausible but unambiguously wrong according to the video. Avoid duplicate questions and avoid asking only about the speaker identity or video production.",
-      "If the video is unclear, inaccessible, has no meaningful educational content, or does not support enough distinct questions, return { \"error\": \"brief reason\" } rather than guessing.",
+      "Create exactly " + remaining + " distinct multiple-choice questions. Each question must have exactly four concise answer options, exactly one correctIndex from 0 to 3, and one short explanation grounded in the video or clearly supplied supplemental material.",
+      "Questions must test understanding and practical recall, be clear for a beginner, and may draw from the video, selected saved notes, or additional context. Do not invent facts. Do not present supplemental-only details as if they appeared in the video. Make distractors plausible but unambiguously wrong according to the source material. Avoid duplicate questions and avoid asking only about the speaker identity or video production.",
+      "If the video is unclear or inaccessible, return { \"error\": \"brief reason\" }. If the video alone does not support enough distinct questions, use the selected saved notes or additional context if they provide enough supported learning points; otherwise return an error rather than guessing.",
       "Return valid JSON only, with this exact shape: { \"questions\": [ { \"question\": string, \"options\": [string,string,string,string], \"correctIndex\": integer, \"explanation\": string } ] }. Do not include markdown or any text outside JSON.",
       "Video title: " + String(item?.title || resourceId).slice(0, 200)
     ].join("\n\n");
