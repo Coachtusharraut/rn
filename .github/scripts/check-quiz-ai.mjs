@@ -224,6 +224,11 @@ must(
   "Only admins may update historical team snapshots or delete daily progress records."
 );
 must(
+  !index.includes("Challenge history now starts from 17 Dec") &&
+  index.includes("Cleanup is automatic and idempotent. Keep it silent on every later login."),
+  "Automatic challenge cleanup must not show a recurring success notification."
+);
+must(
   index.includes("RN_PRE_CHALLENGE_DATE_TO_REMOVE = '2026-12-16'") &&
   index.includes("RN_CHALLENGE_START_DATE = '2026-12-17'") &&
   index.includes("async function maybeRunAdminLaunchCleanup()") &&
