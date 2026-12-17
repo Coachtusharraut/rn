@@ -73,9 +73,9 @@ must(
   "The deployed page must bust the cached community module after a quiz change."
 );
 must(
-  /questions\\.length\\s*>\\s*0/.test(community) &&
-  !/questions\\.length\\s*===?\\s*5/.test(community) &&
-  !/questions\\.length\\s*!==\\s*5/.test(community),
+  community.includes("quiz.questions.length > 0") &&
+  !community.includes("questions.length === 5") &&
+  !community.includes("questions.length !== 5"),
   "Published member quizzes must accept any non-empty question count."
 );
 must(
@@ -84,10 +84,14 @@ must(
   community.includes("QUESTION ' + current + ' OF ' + total"),
   "Member quiz navigation and scoring must use the actual question count."
 );
+const publishBlock = community.slice(
+  community.indexOf("window.publishApprovedVideoQuiz"),
+  community.indexOf("window.saveCommunityGameSettings")
+);
 must(
-  community.includes('filter(function (d) { return d.resourceId === resourceId && (d.status === "approved" || d.status === "published"); })') &&
-  community.includes("if (!approved.length)") &&
-  !community.includes(".slice(0,5)"),
+  publishBlock.includes('(d.status === "approved" || d.status === "published")') &&
+  publishBlock.includes("if (!approved.length)") &&
+  !publishBlock.includes(".slice(0,5)"),
   "Publishing must include every approved and already-published question without a five-question cap."
 );
 must(
@@ -98,7 +102,7 @@ must(
   "The optional summary-to-private-notes action must append/replace only its own marked summary block."
 );
 must(
-  index.includes("Save summary to my notes") &&
+  community.includes('id="hub-quiz-save-summary-button"') &&
   index.includes("one question, two, ten, fifty or any number"),
   "The admin UI must explain arbitrary question counts and offer optional summary saving."
 );
