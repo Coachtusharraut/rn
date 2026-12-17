@@ -134,6 +134,7 @@ service cloud.firestore {
     // Only the administrator can read the collection and view the team dashboard.
     match /artifacts/{appId}/public/data/daily_progress/{recordId} {
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid && isEmailNotBlocked(appId));
+      allow update: if isAdmin();
       allow create, update: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && recordId == request.auth.uid + '_' + request.resource.data.date
