@@ -5153,9 +5153,13 @@
           const consistencyDays = (Array.isArray(member.consistencyDays) ? member.consistencyDays : []).filter(day => day !== date);
           const weeklyXPByDate = { ...(member.weeklyXPByDate || {}) };
           const row = datedRows.find(item => item.uid === uid);
-          const dayXP = Math.max(0, Number((row && row.todayXP) || weeklyXPByDate[date] || 0));
-          delete weeklyXPByDate[date];
           const hadDatedProfileActivity = member.todayDate === date;
+          const dayXP = Math.max(0,
+            Number(row?.todayXP || 0),
+            Number(weeklyXPByDate[date] || 0),
+            hadDatedProfileActivity ? Number(member.todayXP || 0) : 0
+          );
+          delete weeklyXPByDate[date];
           const totalXP = Math.max(0, Number(member.totalXP || 0) - dayXP);
           const tvWatchProgress = { ...(member.tvWatchProgress || {}) };
           Object.keys(tvWatchProgress).forEach(resourceId => {
@@ -5187,6 +5191,7 @@
             streak: getCurrentStreak(missionDays, getTodayKey()),
             weeklyXPByDate,
             totalXP,
+            todayDate: hadDatedProfileActivity ? getTodayKey() : member.todayDate,
             todayXP: hadDatedProfileActivity ? 0 : Number(member.todayXP || 0),
             completedTasks: hadDatedProfileActivity ? {} : (member.completedTasks || {}),
             dailyMissionCounts: hadDatedProfileActivity ? {} : (member.dailyMissionCounts || {}),
@@ -5200,7 +5205,7 @@
             streak: nextProfile.streak,
             weeklyXPByDate: nextProfile.weeklyXPByDate,
             totalXP: nextProfile.totalXP,
-            ...(hadDatedProfileActivity ? { todayXP:0, completedTasks:{}, dailyMissionCounts:{}, dailyNote:'' } : {}),
+            ...(hadDatedProfileActivity ? { todayDate:getTodayKey(), todayXP:0, completedTasks:{}, dailyMissionCounts:{}, dailyNote:'' } : {}),
             tvWatchProgress: nextProfile.tvWatchProgress,
             clearedProgressDates: nextProfile.clearedProgressDates
           }, { merge: true });
