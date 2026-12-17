@@ -173,6 +173,25 @@ must(
   rules.includes("quiz_notes/{noteId}"),
   "Firestore must accept variable-length quiz attempts and private per-user quiz notes."
 );
+must(
+  index.includes("clearTeamProgressForDate('2026-12-16')") &&
+  index.includes("clearedProgressDates") &&
+  index.includes("getCurrentStreak(missionDays, getTodayKey())") &&
+  index.includes("weeklyXPByDate") &&
+  index.includes("cleanSnapshotRows") &&
+  index.includes("tvWatchProgress") &&
+  index.includes("getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'eagle_users', uid))"),
+  "16 December cleanup must remove dated records, streak pointers, weekly XP and date-specific watch sessions, with safe retry markers."
+);
+const dailyProgressRules = rules.slice(
+  rules.indexOf("match /artifacts/{appId}/public/data/daily_progress/{recordId}"),
+  rules.indexOf("// Shared mission configuration")
+);
+must(
+  dailyProgressRules.includes("allow update: if isAdmin();") &&
+  dailyProgressRules.includes("allow delete: if isAdmin();"),
+  "Only admins may update historical team snapshots or delete daily progress records."
+);
 console.log("PASS: Gemini 3.x model configuration");
 console.log("PASS: App Check / reCAPTCHA token validation");
 console.log("PASS: Firebase AI Logic backend selection");
@@ -181,6 +200,8 @@ console.log("PASS: Optional summary and direct video question generation");
 console.log("PASS: Gemini overload retry and retired diagnostic removal");
 console.log("PASS: Team progress dashboard and member drill-down");
 console.log("PASS: Friendly admin theme and font");
+console.log("PASS: Targeted 16 December cleanup, XP adjustment and streak recalculation");
+console.log("PASS: Admin-only historical progress cleanup rules");
 console.log("PASS: Variable-count publishing and member quiz scoring");
 console.log("PASS: Optional summary-to-private-notes saving");
 console.log("PASS: Quiz video timestamps and in-quiz review playback");
