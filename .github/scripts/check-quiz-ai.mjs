@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const community = readFileSync("community.js", "utf8");
 const index = readFileSync("index.html", "utf8");
+const rules = readFileSync("firestore.rules", "utf8");
 
 function must(condition, message) {
   assert.ok(condition, message);
