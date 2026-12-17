@@ -1055,6 +1055,34 @@
     #modal-admin .admin-member-row:active { transform:scale(.99); }
     #modal-admin .admin-soft-panel { background:#F7FAF3; border:1px solid #E4ECDD; }
 
+    /* Compact-first layout: reduce empty space and keep icon actions readable. */
+    #tab-tv, #tab-community, #tab-library, #tab-leaderboard, #tab-profile {
+      padding:8px !important;
+    }
+    #tab-tv, #tab-library, #tab-leaderboard, #tab-profile { gap:8px !important; }
+    #tab-community { gap:6px !important; }
+    #community-content { padding-bottom:4px !important; }
+    #community-content article { padding:8px !important; margin-bottom:6px !important; }
+    #community-content article .mt-3 { margin-top:8px !important; }
+    #community-content article .gap-3 { gap:8px !important; }
+    #tab-tv #tv-resource-list { gap:5px !important; }
+    #tab-tv .tv-quickbar { min-height:50px !important; flex-basis:50px !important; }
+    #tab-tv .tv-collection-filter, #tab-tv .tv-filter { padding:5px 8px !important; }
+    #tab-library #library-content { gap:6px !important; }
+    #tab-library .library-book-card { gap:7px !important; padding:7px !important; border-radius:12px !important; }
+    #tab-library .library-book-cover { width:36px !important; height:44px !important; flex-basis:36px !important; font-size:19px !important; }
+    #tab-library .library-book-copy { gap:1px !important; }
+    #tab-library .library-chapter-row { min-height:46px !important; padding:6px !important; gap:6px !important; }
+    #tab-library .library-detail-head { padding:9px !important; }
+    #tab-library .library-back-button { margin-bottom:4px !important; }
+    #tab-library .library-detail-summary { margin-top:4px !important; }
+    #tab-leaderboard .lb-period-label { padding:0 2px !important; }
+    #tab-leaderboard #lb-podium { padding:8px !important; }
+    #tab-leaderboard .lb-winner-card { padding:7px 9px !important; }
+    #tab-leaderboard .lb-winner-avatar { width:48px !important; height:48px !important; }
+    #tab-leaderboard .leaderboard-row { min-height:46px !important; padding:6px 8px !important; }
+    #tab-profile > .glass-card { padding:10px !important; }
+
   </style>
 </head>
 <body class="flex justify-center">
@@ -1311,7 +1339,7 @@
       </main>
 
       <!-- ==================== TAB TV: LEARNING LIBRARY ==================== -->
-      <main id="tab-tv" class="hidden flex-1 px-3 py-3 space-y-3">
+      <main id="tab-tv" class="hidden flex-1 px-2 py-2 space-y-2">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-base font-extrabold text-emerald-900">📺 RN TV</h2>
@@ -1348,16 +1376,16 @@
       </main>
 
       <!-- ==================== TAB: COMMUNITY ==================== -->
-      <main id="tab-community" class="hidden flex-1 min-h-0 flex flex-col px-3 py-3">
+      <main id="tab-community" class="hidden flex-1 min-h-0 flex flex-col px-2 py-2">
         <div class="flex items-center justify-between gap-2 mb-3">
           <div><h2 class="text-base font-extrabold text-emerald-950">🤝 Community</h2></div>
-          <span class="rounded-full bg-emerald-50 border border-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-800">RN CHAMPIONS</span>
+          
         </div>
         <div id="community-content" class="flex-1 min-h-0 overflow-y-auto pb-3"><div class="rounded-xl border border-emerald-100 bg-white p-4 text-center text-xs text-slate-500">Loading Community…</div></div>
       </main>
 
       <!-- ==================== TAB: BOOK LIBRARY ==================== -->
-      <main id="tab-library" class="hidden flex-1 px-3 py-3 space-y-2">
+      <main id="tab-library" class="hidden flex-1 px-2 py-2 space-y-2">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-base font-extrabold text-emerald-900">📚 Library</h2>
@@ -1366,16 +1394,16 @@
           
         </div>
 
-        <section class="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-2.5">
-          <div class="flex items-center justify-between mb-1">
-            <span id="library-today-badge" class="text-[8px] font-black tracking-widest text-amber-800">TODAY'S RECOMMENDED READING</span>
-            <span class="text-[9px] font-bold text-emerald-700">📖 Daily pick</span>
-          </div>
-          <div id="library-today-title" class="text-xs font-extrabold leading-snug text-emerald-950">Finding today's chapter…</div>
-          <div id="library-today-meta" class="mt-1 text-[9px] text-emerald-700">Mindset · Reading</div>
-          <div class="mt-2 flex gap-2">
-            <button id="library-today-open" type="button" onclick="readTodayBook()" class="flex-1 rounded-xl gold-gradient py-2 text-[10px] font-extrabold">📖 Read today's chapter</button>
-            <button type="button" onclick="shuffleBookChapter()" class="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-[10px] font-extrabold text-emerald-800">🎲 Shuffle</button>
+        <section class="rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-2">
+          <div class="flex items-center gap-2">
+            <span class="text-base">📖</span>
+            <div class="min-w-0 flex-1">
+              <div id="library-today-title" class="text-[11px] font-extrabold leading-tight text-emerald-950">Today's chapter…</div>
+              <div id="library-today-meta" class="hidden">Mindset · Reading</div>
+              <span id="library-today-badge" class="hidden">TODAY'S RECOMMENDED READING</span>
+            </div>
+            <button id="library-today-open" type="button" onclick="readTodayBook()" title="Read today's chapter" aria-label="Read today's chapter" class="h-9 w-9 shrink-0 rounded-lg gold-gradient text-sm font-black">▶</button>
+            <button type="button" onclick="shuffleBookChapter()" title="Shuffle" aria-label="Shuffle" class="h-9 w-9 shrink-0 rounded-lg border border-emerald-200 bg-white text-base">🎲</button>
           </div>
         </section>
 
@@ -1410,12 +1438,12 @@
       </main>
 
       <!-- ==================== TAB 3: LEADERBOARD ==================== -->
-      <main id="tab-leaderboard" class="hidden flex-1 px-3 py-3 space-y-3">
+      <main id="tab-leaderboard" class="hidden flex-1 px-2 py-2 space-y-2">
         <div class="lb-header">
           <div class="min-w-0">
-            <div class="lb-eyebrow">RN CHAMPIONS ARENA</div>
+            
             <h2 class="text-base font-extrabold text-emerald-950 flex items-center gap-1.5"><span>🏆</span> Team Leaderboard</h2>
-            <p class="text-[9px] text-emerald-700 font-bold">Celebrate progress. Grow together.</p>
+            
           </div>
           <div class="lb-filter-pills" role="group" aria-label="Leaderboard period">
             <button id="lb-filter-today" onclick="setLeaderboardFilter('today')" class="lb-filter-btn active">Today</button>
@@ -1431,7 +1459,7 @@
         </div>
 
         <div id="lb-your-progress" class="lb-you-progress"></div>
-        <div class="lb-list-heading">TEAM STANDINGS · RANKED BY LEVEL, THEN XP</div>
+        <div class="lb-list-heading">👥 TEAM</div>
         <!-- Full Ranked List -->
         <div id="lb-list" class="space-y-2">
           <!-- Rendered dynamically -->
@@ -1439,7 +1467,7 @@
       </main>
 
       <!-- ==================== TAB 4: PROFILE ==================== -->
-      <main id="tab-profile" class="hidden flex-1 px-3 py-3 space-y-3">
+      <main id="tab-profile" class="hidden flex-1 px-2 py-2 space-y-2">
         <div class="glass-card rounded-2xl p-4 flex flex-col items-center text-center">
           <div class="relative mb-2">
             <img id="profile-avatar-img" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80"
@@ -2387,7 +2415,7 @@
         getTVItems: () => getTVItems(), getCurrentActivity: () => currentActivity };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.25').then((module) => {
+    import('./community.js?v=20261217.26').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
