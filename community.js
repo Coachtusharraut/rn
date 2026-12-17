@@ -675,7 +675,7 @@ function renderQuizzes() {
     const quiz = quizzes[x.id];
     return quiz && quiz.published === true && Array.isArray(quiz.questions) && quiz.questions.length > 0;
   });
-  let html = '<div class="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-3 mb-3"><div class="font-black text-sm text-emerald-950">🧠 Video Quizzes</div><div class="mt-1 text-[10px] leading-relaxed text-emerald-800">Learn from the video, try the quiz, review mistakes and try again. Every attempt is saved.</div><div class="mt-2 flex items-center justify-between gap-2"><span class="text-[9px] font-bold text-emerald-700">' + available.length + ' quizzes · ' + items.length + ' videos</span><button type="button" onclick="openCommunityQuizNotes()" class="rounded-lg bg-white px-3 py-2 text-[10px] font-extrabold text-emerald-800 border border-emerald-100">📝 My quiz notes</button></div></div>';
+  let html = '<div class="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-3 mb-3"><div class="font-black text-sm text-emerald-950">🧠 Video Quizzes</div><div class="mt-1 text-[10px] leading-relaxed text-emerald-800">Learn from the video, try the quiz, review mistakes and try again. Every attempt is saved.</div><div class="mt-2 flex items-center justify-between gap-2"><span class="text-[9px] font-bold text-emerald-700">' + available.length + ' quizzes · ' + items.length + ' videos</span><button type="button" onclick="openCommunityQuizNotes()" title="My quiz notes" aria-label="My quiz notes" class="h-8 w-8 rounded-full bg-white border border-emerald-100 text-base text-emerald-800 shadow-sm">📝</button></div></div>';
   if (quizUserDataLoadedUid !== uid) html += '<div class="rounded-xl bg-white p-3 text-center text-[10px] text-emerald-700">Loading your attempts and notes…</div>';
   if (!available.length) html += '<div class="rounded-xl border border-dashed border-emerald-200 bg-white p-5 text-center text-xs text-slate-500">No video quizzes have been published yet.</div>';
   available.forEach(function (item) {
@@ -686,7 +686,7 @@ function renderQuizzes() {
     const hasNotes = !!(String(note.generalNotes || "").trim() || Object.values(note.questionNotes || {}).some(function (value) { return String(value || "").trim(); }));
     html += '<article class="rounded-xl border border-emerald-100 bg-white p-3 mb-2">' +
       '<div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-xl">▶</div><div class="flex-1 min-w-0"><div class="text-xs font-extrabold text-emerald-950 truncate">' + safe(item.title) + '</div><div class="text-[9px] text-emerald-700">' + safe(item.subcategory || item.category || "Video") + ' · ' + questionCount + (questionCount === 1 ? ' question' : ' questions') + '</div><div class="mt-0.5 text-[9px] text-slate-500">' + attempts.length + ' attempt(s)' + (attempts.length ? ' · best ' + best + '%' : '') + '</div></div></div>' +
-      '<div class="mt-3 grid grid-cols-3 gap-1.5"><button type="button" onclick="openCommunityQuizVideo(\'' + safe(item.id) + '\',0,false)" class="rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-[9px] font-extrabold text-emerald-800">▶ Watch video</button><button type="button" onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" class="rounded-lg gold-gradient py-2 text-[9px] font-black text-amber-950">' + (attempts.length ? '↻ Try again' : 'Start quiz') + '</button><button type="button" onclick="openCommunityQuizNotes(\'' + safe(item.id) + '\')" class="rounded-lg border border-amber-200 bg-amber-50 py-2 text-[9px] font-extrabold text-amber-900">📝 ' + (hasNotes ? 'Notes' : 'Add notes') + '</button></div>' +
+      '<div class="mt-3 grid grid-cols-[1fr_1fr_auto] gap-1.5"><button type="button" onclick="openCommunityQuizVideo(\'' + safe(item.id) + '\',0,false)" class="rounded-lg border border-emerald-200 bg-emerald-50 py-2 text-[9px] font-extrabold text-emerald-800">▶ Watch video</button><button type="button" onclick="openCommunityQuiz(\'' + safe(item.id) + '\')" class="rounded-lg gold-gradient py-2 text-[9px] font-black text-amber-950">' + (attempts.length ? '↻ Try again' : 'Start quiz') + '</button><button type="button" title="Quiz notes" aria-label="Quiz notes" onclick="openCommunityQuizNotes(\'' + safe(item.id) + '\')" class="h-9 w-9 justify-self-center rounded-full border border-amber-200 bg-amber-50 text-base text-amber-900" title="Quiz notes" aria-label="Quiz notes">📝</button></div>' +
       renderQuizAttemptHistory(item.id) + '</article>';
   });
   return html;
@@ -807,7 +807,10 @@ window.openCommunityQuiz = async function (resourceId) {
     attemptNumber: attempts.length + 1,
     generalNotes: String(note.generalNotes || ""),
     questionNotes: Object.assign({}, note.questionNotes || {}),
-    returnAfterVideo: false
+    returnAfterVideo: false,
+    questionNoteOpen: false,
+    generalNoteOpen: false,
+    resultNoteOpen: false
   };
   document.getElementById("modal-community-quiz")?.classList.remove("hidden");
   renderActiveQuiz();
@@ -833,17 +836,32 @@ function renderActiveQuiz() {
   const timestamp = q.videoTimestamp != null && Number.isFinite(Number(q.videoTimestamp)) && Number(q.videoTimestamp) >= 0 ? Number(q.videoTimestamp) : null;
   const watchLabel = timestamp !== null ? "▶ Review video · " + formatQuizTimestamp(timestamp) : "▶ Watch video";
   let html = '<div class="flex items-center justify-between gap-2"><div class="text-[9px] font-black tracking-wider text-emerald-700">QUESTION ' + current + ' OF ' + total + '</div><div class="text-[9px] text-slate-500">Attempt ' + activeQuiz.attemptNumber + '</div></div><div class="mt-2 h-1.5 rounded-full bg-emerald-100"><div class="h-full rounded-full bg-emerald-500" style="width:' + progress + '%"></div></div>';
-  html += '<div class="mt-3 flex items-center justify-between gap-2"><h3 class="text-sm font-black leading-relaxed text-emerald-950">' + safe(q.question) + '</h3><button type="button" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',' + (timestamp === null ? '0' : timestamp) + ',true)" class="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-2 text-[9px] font-extrabold text-emerald-800">' + watchLabel + '</button></div><div class="mt-3 space-y-2">';
+  html += '<div class="mt-3 flex items-start justify-between gap-2"><h3 class="min-w-0 flex-1 text-sm font-black leading-relaxed text-emerald-950">' + safe(q.question) + '</h3><div class="flex shrink-0 items-center gap-1"><button type="button" title="Question note" aria-label="Question note" onclick="toggleCommunityQuizQuestionNote()" class="h-8 w-8 rounded-full border border-amber-200 bg-amber-50 text-sm text-amber-900">📝</button><button type="button" title="Overall quiz notes" aria-label="Overall quiz notes" onclick="toggleCommunityQuizGeneralNote()" class="h-8 w-8 rounded-full border border-emerald-200 bg-white text-sm text-emerald-800">📒</button><button type="button" title="' + watchLabel + '" aria-label="' + watchLabel + '" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',' + (timestamp === null ? '0' : timestamp) + ',true)" class="h-8 w-8 rounded-full border border-emerald-200 bg-emerald-50 text-sm text-emerald-800">▶</button></div></div><div class="mt-3 space-y-2">';
   (q.options || []).forEach(function (opt, i) {
     const selected = chosen === i;
     html += '<button type="button" ' + (chosen !== null ? 'disabled' : 'onclick="selectCommunityAnswer(' + i + ')"') + ' class="w-full rounded-xl border p-3 text-left text-xs font-semibold ' + (selected ? 'border-amber-400 bg-amber-50 text-amber-950' : 'border-slate-200 bg-white text-slate-800') + '">' + String.fromCharCode(65+i) + '. ' + safe(opt) + (selected ? ' ✓ Selected' : '') + '</button>';
   });
   html += '</div>';
-  html += '<div class="mt-3 rounded-xl border border-amber-100 bg-amber-50/60 p-2.5"><div class="text-[10px] font-extrabold text-amber-900">📝 Note for this question</div><textarea id="community-quiz-current-note" rows="2" maxlength="3000" class="mt-1 w-full rounded-lg border border-amber-100 bg-white p-2 text-[10px] text-slate-800" placeholder="Write a quick note…">' + safe(activeQuiz.questionNotes[String(activeQuiz.index)] || "") + '</textarea><div class="mt-1 flex items-center justify-between"><button type="button" onclick="saveCommunityQuizQuestionNote()" class="rounded-lg bg-white px-3 py-1.5 text-[9px] font-extrabold text-amber-900 border border-amber-200">Save note</button><span id="community-quiz-current-note-status" class="text-[9px] text-amber-800"></span></div></div>';
-  html += '<details class="mt-2 rounded-xl border border-emerald-100 bg-white p-2"><summary class="cursor-pointer text-[10px] font-extrabold text-emerald-800">📝 Overall quiz notes</summary><textarea id="community-quiz-general-note" rows="2" maxlength="12000" class="mt-2 w-full rounded-lg border border-emerald-100 bg-emerald-50 p-2 text-[10px] text-slate-800" placeholder="Your key learnings…">' + safe(activeQuiz.generalNotes || "") + '</textarea><button type="button" onclick="saveCommunityQuizGeneralNote()" class="mt-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[9px] font-extrabold text-white">Save</button></details>';
+  if (activeQuiz.questionNoteOpen) html += '<div class="mt-3 rounded-xl border border-amber-100 bg-amber-50/60 p-2.5"><div class="text-[10px] font-extrabold text-amber-900">Question note</div><textarea id="community-quiz-current-note" rows="2" maxlength="3000" class="mt-1 w-full rounded-lg border border-amber-100 bg-white p-2 text-[10px] text-slate-800" placeholder="Write a quick note…">' + safe(activeQuiz.questionNotes[String(activeQuiz.index)] || "") + '</textarea><div class="mt-1 flex items-center justify-between"><button type="button" onclick="saveCommunityQuizQuestionNote()" class="rounded-lg bg-white px-3 py-1.5 text-[9px] font-extrabold text-amber-900 border border-amber-200">Save</button><span id="community-quiz-current-note-status" class="text-[9px] text-amber-800"></span></div></div>';
+  if (activeQuiz.generalNoteOpen) html += '<div class="mt-2 rounded-xl border border-emerald-100 bg-white p-2"><div class="text-[10px] font-extrabold text-emerald-800">Overall quiz notes</div><textarea id="community-quiz-general-note" rows="2" maxlength="12000" class="mt-2 w-full rounded-lg border border-emerald-100 bg-emerald-50 p-2 text-[10px] text-slate-800" placeholder="Your key learnings…">' + safe(activeQuiz.generalNotes || "") + '</textarea><button type="button" onclick="saveCommunityQuizGeneralNote()" class="mt-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[9px] font-extrabold text-white">Save</button></div>';
   html += '<div class="mt-3 flex items-center justify-between gap-2"><span class="text-[9px] text-slate-500">Results at the end</span><button type="button" ' + (chosen === null || activeQuiz.saving ? 'disabled' : 'onclick="nextCommunityQuizQuestion()"') + ' class="rounded-xl gold-gradient px-5 py-2.5 text-xs font-black text-amber-950 disabled:opacity-40">' + (activeQuiz.index === total - 1 ? 'Finish quiz' : 'Next question') + '</button></div>';
   root.innerHTML = html;
 }
+window.toggleCommunityQuizQuestionNote = function () {
+  if (!activeQuiz || activeQuiz.finished) return;
+  activeQuiz.questionNoteOpen = !activeQuiz.questionNoteOpen;
+  renderActiveQuiz();
+};
+window.toggleCommunityQuizGeneralNote = function () {
+  if (!activeQuiz || activeQuiz.finished) return;
+  activeQuiz.generalNoteOpen = !activeQuiz.generalNoteOpen;
+  renderActiveQuiz();
+};
+window.toggleCommunityQuizResultNote = function () {
+  if (!activeQuiz?.finished) return;
+  activeQuiz.resultNoteOpen = !activeQuiz.resultNoteOpen;
+  renderCommunityQuizResult();
+};
 window.saveCommunityQuizQuestionNote = async function () {
   if (!activeQuiz) return;
   const input = document.getElementById("community-quiz-current-note");
@@ -892,6 +910,8 @@ window.nextCommunityQuizQuestion = async function () {
   if (activeQuiz.index < total - 1) {
     activeQuiz.index++;
     activeQuiz.selected = null;
+    activeQuiz.questionNoteOpen = false;
+    activeQuiz.generalNoteOpen = false;
     renderActiveQuiz();
     return;
   }
@@ -951,7 +971,8 @@ function renderCommunityQuizResult() {
   const notes = getQuizNoteRecord(activeQuiz.resourceId);
   root.innerHTML = '<div class="py-4 text-center"><div class="text-4xl mb-2">' + (percentage >= 85 ? '🏆' : percentage >= 60 ? '👏' : '🌱') + '</div><div class="text-lg font-black text-emerald-950">' + score + ' / ' + total + ' correct</div><div class="mt-1 text-xs text-emerald-700">' + percentage + '% · ' + safe(activeQuiz.title) + '</div><div class="mt-1 text-[9px] text-slate-500">Attempt ' + activeQuiz.attemptNumber + ' · ' + (activeQuiz.resultSaved ? 'Saved to your history' : 'Could not save history — check connection') + '</div></div>' +
     '<div class="mb-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3"><div class="text-xs font-extrabold text-emerald-950">📖 Review your answers</div><div class="mt-2 space-y-2">' + review + '</div></div>' +
-    '<section class="rounded-xl border border-amber-100 bg-amber-50/60 p-3"><div class="text-[10px] font-extrabold text-amber-900">📝 Overall quiz notes</div><textarea id="community-quiz-result-note" rows="3" maxlength="12000" class="mt-2 w-full rounded-lg border border-amber-100 bg-white p-2 text-[10px] text-slate-800" placeholder="Add any final learning or reminder…">' + safe(notes.generalNotes || activeQuiz.generalNotes || "") + '</textarea><button type="button" onclick="saveCommunityQuizResultNote()" class="mt-1 rounded-lg bg-amber-500 px-3 py-2 text-[9px] font-extrabold text-amber-950">Save note</button><button type="button" onclick="openCommunityQuizNotes(\'' + safe(activeQuiz.resourceId) + '\')" class="ml-2 rounded-lg bg-white px-3 py-2 text-[9px] font-extrabold text-amber-900 border border-amber-200">All my notes</button></section>' +
+    '<section class="mt-2 flex items-center justify-end gap-2"><button type="button" title="Add final note" aria-label="Add final note" onclick="toggleCommunityQuizResultNote()" class="h-8 w-8 rounded-full border border-amber-200 bg-amber-50 text-sm text-amber-900">📝</button><button type="button" title="All my quiz notes" aria-label="All my quiz notes" onclick="openCommunityQuizNotes(\'' + safe(activeQuiz.resourceId) + '\')" class="h-8 w-8 rounded-full border border-emerald-200 bg-white text-sm text-emerald-800">📒</button></section>' +
+    (activeQuiz.resultNoteOpen ? '<section class="mt-2 rounded-xl border border-amber-100 bg-amber-50/60 p-3"><textarea id="community-quiz-result-note" rows="3" maxlength="12000" class="w-full rounded-lg border border-amber-100 bg-white p-2 text-[10px] text-slate-800" placeholder="Add a final learning or reminder…">' + safe(notes.generalNotes || activeQuiz.generalNotes || "") + '</textarea><button type="button" onclick="saveCommunityQuizResultNote()" class="mt-1 rounded-lg bg-amber-500 px-3 py-2 text-[9px] font-extrabold text-amber-950">Save</button></section>' : '') +
     '<div class="mt-3 grid grid-cols-2 gap-2"><button type="button" onclick="openCommunityQuizVideo(\'' + safe(activeQuiz.resourceId) + '\',0,true)" class="rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-[10px] font-extrabold text-emerald-800">▶ Watch video again</button><button type="button" onclick="reattemptCommunityQuiz()" class="rounded-xl gold-gradient py-2.5 text-[10px] font-black text-amber-950">↻ Try again</button></div>' +
     '<button type="button" onclick="closeCommunityQuiz()" class="mt-2 w-full rounded-xl bg-emerald-800 py-2.5 text-xs font-extrabold text-white">Done</button>';
 }
