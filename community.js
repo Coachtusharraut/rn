@@ -102,6 +102,7 @@ export function renderCurrent() {
   if (currentView === "quizzes") html += renderQuizzes();
   if (currentView === "games") html += renderGames();
   root.innerHTML = html;
+  if (currentView === "games") loadGameScores();
 }
 window.showCommunityView = function (view) {
   currentView = ["feed", "quizzes", "games"].includes(view) ? view : "feed";
@@ -321,7 +322,7 @@ function refreshCurrentQuizButton() {
   const btn = document.getElementById("media-take-quiz");
   if (!btn) return;
   const option = ctx && ctx.getCurrentActivity ? ctx.getCurrentActivity()?.option : null;
-  const isVideo = option && (option.type === "video" || /youtube\.com|youtu\.be/i.test(option.url || ""));
+  const isVideo = option && option.type === "video";
   btn.classList.toggle("hidden", !isVideo);
   if (isVideo) {
     const available = quizzes[option.id] && quizzes[option.id].published === true && quizzes[option.id].questions?.length === 5;
@@ -397,9 +398,9 @@ async function loadGameScores() {
   const el = document.getElementById("community-game-scores");
   if (!el) return;
   try {
-    const snap = await getDocs(query(baseCol("game_attempts"), where("game", "==", "memory_match"), orderBy("score", "desc"), limit(5)));
-    el.innerHTML = snap.docs.map(function (d, i) {
-      const x = d.data();
+    const snap = await getDocs(query(baseCol("game_attempts"), where("game", "==", "memory_match"), limit(100)));
+    const ranked = snap.docs.map(function (d) { return d.data(); }).sort(function (a, b) { return Number(b.score || 0) - Number(a.score || 0); }).slice(0, 5);
+    el.innerHTML = ranked.map(function (x, i) {
       return '<div class="rounded-lg border border-emerald-100 bg-white p-2 flex items-center justify-between"><span class="text-[10px] font-bold text-emerald-950">' + (i+1) + '. ' + safe(x.name || "Member") + '</span><span class="text-[10px] font-black text-amber-800">' + Number(x.score || 0) + ' pts</span></div>';
     }).join("") || '<div class="text-[10px] text-slate-500">No scores yet. Be the first!</div>';
   } catch (err) {
