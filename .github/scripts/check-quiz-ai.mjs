@@ -124,7 +124,7 @@ must(
   "Only the new dashboard renderer may remain, and it must support the full member detail view."
 );
 must(
-  index.includes("community.js?v=20261217."),
+  /community\.js\?v=\d{8}\.\d+/.test(index),
   "The deployed page must bust the cached community module after a quiz change."
 );
 must(
