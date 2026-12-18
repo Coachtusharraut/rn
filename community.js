@@ -1266,7 +1266,7 @@ function renderCoachChallenge() {
   if (!root) return;
   const days = normalizeRoadmap(roadmapDays);
   const nextDay = getNextCoachChallengeDay();
-  if (activeCoachChallengeDay > nextDay && !isCoachChallengeDayComplete(activeCoachChallengeDay)) activeCoachChallengeDay = nextDay;
+  if (!isCoachChallengeDayComplete(activeCoachChallengeDay) && activeCoachChallengeDay !== nextDay) activeCoachChallengeDay = nextDay;
   const day = days[activeCoachChallengeDay - 1];
   if (!day) return;
   const completedCount = days.filter(function (item) { return isCoachChallengeDayComplete(item.day); }).length;
