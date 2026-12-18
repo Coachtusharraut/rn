@@ -1314,11 +1314,14 @@ async function completeCoachChallengeDay(dayNumber, method) {
   });
   const next = { uid:uid, days:nextDays, updatedAt:Date.now() };
   coachChallengeProgress = next;
-  coachChallengeNotice = method === "watch" ? "Great work! Your video learning milestone is complete." : "Day completed. Your next day is now unlocked.";
-  activeCoachChallengeDay = Math.min(21, day + 1);
+  coachChallengeNotice = "";
+  // Do not advance automatically. Keep the completed day on screen.
+  activeCoachChallengeDay = day;
   renderCoachChallenge();
   try {
     await setDoc(coachChallengeProgressDoc(), next);
+    coachChallengeNotice = method === "watch" ? "Congratulations! You completed today's learning goal." : "Congratulations! You completed today's tasks.";
+    renderCoachChallenge();
     return true;
   } catch (err) {
     console.error("Coach Challenge progress could not be saved:", err);
@@ -1397,15 +1400,29 @@ function renderCoachChallenge() {
   const watchLine = videoCount
     ? '<div class="mt-2 flex items-center justify-between gap-2 text-[9px] text-sky-800"><span>Video watch time</span><b>' + watchedMinutes + ' / ' + day.completionMinutes + ' min</b></div><div class="mt-1 h-1 overflow-hidden rounded-full bg-sky-50"><div class="h-full rounded-full bg-sky-500" style="width:' + Math.min(100, Math.round(watchedSeconds / targetSeconds * 100)) + '%"></div></div><div class="mt-1 text-[9px] text-slate-500">Watch ' + day.completionMinutes + ' minutes, or mark the day done after completing the tasks.</div>'
     : '<div class="mt-2 text-[9px] text-slate-500">Complete the tasks, then mark this day done to continue.</div>';
+  const dayNavigation = '<div class="mt-3 grid grid-cols-2 gap-2">' +
+    (day.day > 1 && isCoachChallengeDayComplete(day.day - 1)
+      ? '<button type="button" onclick="goToPreviousCoachChallengeDay()" class="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2.5 text-[10px] font-bold text-emerald-800">← Previous day</button>'
+      : '<span></span>') +
+    (dayIsComplete && day.day < 21
+      ? '<button type="button" onclick="goToNextCoachChallengeDay()" class="w-full rounded-lg bg-emerald-700 px-3 py-2.5 text-[10px] font-bold text-white">Day ' + (day.day + 1) + ' unlocked →</button>'
+      : dayIsComplete && day.day === 21
+        ? '<div class="col-span-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-center text-[10px] font-bold text-emerald-800">🏆 You completed the 21-Day Coach Challenge!</div>'
+        : '<span></span>') +
+    '</div>';
+  const completionCard = dayIsComplete
+    ? '<div class="mt-3 w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-center"><div class="text-base">🎉</div><div class="mt-1 text-sm font-extrabold text-emerald-950">Congratulations!</div><div class="mt-1 text-[10px] text-emerald-800">Day ' + day.day + ' completed. ' + (day.day < 21 ? 'Day ' + (day.day + 1) + ' is unlocked whenever you are ready.' : 'You have completed all 21 days!') + '</div></div>'
+    : "";
 
   root.innerHTML =
     '<div class="mb-3"><div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Day ' + day.day + ' of 21</div><h3 class="mt-0.5 text-sm font-extrabold leading-snug text-emerald-950">' + safe(day.theme || day.title) + '</h3></div>' +
     '<div class="space-y-0.5">' + (contentHtml || '<div class="text-[11px] text-slate-500">No tasks have been added for this day yet.</div>') + '</div>' +
     watchLine +
-    '<div class="mt-3 flex items-center gap-2 border-t border-emerald-100 pt-2">' +
-      '<button type="button" onclick="shareCoachChallengeDay(' + day.day + ')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700">↗ Share</button>' +
-      (dayIsComplete ? '<span class="ml-auto text-[10px] font-bold text-emerald-700">✅ Day completed</span>' : '<button type="button" onclick="markCoachChallengeDayDone()" class="ml-auto rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-bold text-white">Mark day done ✓</button>') +
+    '<div class="mt-3 grid grid-cols-2 gap-2 border-t border-emerald-100 pt-2">' +
+      '<button type="button" onclick="shareCoachChallengeDay(' + day.day + ')" class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-bold text-slate-700">↗ Share this day</button>' +
+      (dayIsComplete ? '<span class="flex items-center justify-center rounded-lg bg-emerald-50 px-3 py-2.5 text-[10px] font-bold text-emerald-800">✅ Completed</span>' : '<button type="button" onclick="markCoachChallengeDayDone()" class="w-full rounded-lg bg-emerald-700 px-3 py-2.5 text-[10px] font-bold text-white">Mark day done ✓</button>') +
     '</div>' +
+    completionCard + dayNavigation +
     '<details class="mt-3 border-t border-emerald-100 pt-2"><summary class="cursor-pointer list-none text-center text-[10px] font-bold text-emerald-800">21-day progress · ' + completedCount + ' / 21 completed <span class="ml-1">⌄</span></summary><div class="mt-2 max-h-52 overflow-y-auto rounded-lg border border-emerald-100 bg-white px-2">' + progressRows + '</div></details>' +
     (coachChallengeNotice ? '<div class="mt-2 text-center text-[10px] font-semibold text-emerald-700">' + safe(coachChallengeNotice) + '</div>' : '');
 }
@@ -1429,6 +1446,22 @@ window.selectCoachChallengeDay = function (dayNumber) {
   const day = Math.max(1, Math.min(21, Number(dayNumber) || 1));
   if (day > getNextCoachChallengeDay() && !isCoachChallengeDayComplete(day)) return;
   activeCoachChallengeDay = day;
+  coachChallengeNotice = "";
+  renderCoachChallenge();
+};
+window.goToPreviousCoachChallengeDay = function () {
+  const target = Math.max(1, activeCoachChallengeDay - 1);
+  if (!isCoachChallengeDayComplete(target)) return;
+  activeCoachChallengeDay = target;
+  coachChallengeNotice = "";
+  renderCoachChallenge();
+};
+window.goToNextCoachChallengeDay = function () {
+  const current = activeCoachChallengeDay;
+  if (!isCoachChallengeDayComplete(current) || current >= 21) return;
+  const next = current + 1;
+  if (next > getNextCoachChallengeDay()) return;
+  activeCoachChallengeDay = next;
   coachChallengeNotice = "";
   renderCoachChallenge();
 };
