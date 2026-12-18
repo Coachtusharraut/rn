@@ -1192,6 +1192,7 @@ function getCoachChallengeResources(day) {
       if (youtubeEmbed(url) || /\.(mp4|webm|mov)(?:\?|$)/i.test(url)) type = "video";
       else if (/amazon\.|amzn\.to/i.test(host)) type = "book";
       else if (host.includes("chat.whatsapp.com")) type = "whatsapp";
+      else if (/audio|listen/i.test(lastLabel) || /\.(mp3|m4a|aac|ogg|wav)(?:\?|$)/i.test(url)) type = "audio";
       else if (host.includes("drive.google.com") || host.includes("docs.google.com")) type = "document";
       let label = lastLabel.replace(/^([0-9]+[.)]\s*|[📌✅👉⭐🎯⏰✨💡🚀📖💼🧠💊💰🤝]+\s*)/u, "").replace(/[:：]+$/g, "").trim();
       if (type === "book") {
@@ -1250,6 +1251,9 @@ function getCoachChallengeResourceCard(resource, index, day) {
   const title = safe(resource.label);
   if (resource.type === "video") {
     return '<article class="rounded-2xl border border-rose-100 bg-white p-3 shadow-sm"><div class="flex items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-lg">▶️</span><div class="min-w-0 flex-1"><div class="text-[9px] font-black text-rose-700">VIDEO LESSON</div><div class="text-xs font-extrabold text-emerald-950">' + title + '</div></div></div><button type="button" onclick="openCoachChallengeVideo(' + Number(day.day) + ',' + index + ')" class="mt-2 w-full rounded-xl bg-rose-600 py-2.5 text-[10px] font-black text-white">▶ Watch video in app</button></article>';
+  }
+  if (resource.type === "audio") {
+    return '<article class="rounded-2xl border border-violet-100 bg-white p-3 shadow-sm"><div class="flex items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-lg">🎧</span><div class="min-w-0 flex-1"><div class="text-[9px] font-black text-violet-700">AUDIO LESSON</div><div class="text-xs font-extrabold text-emerald-950">' + title + '</div></div></div><button type="button" onclick="openCoachChallengeAudio(' + Number(day.day) + ',' + index + ')" class="mt-2 w-full rounded-xl bg-violet-700 py-2.5 text-[10px] font-black text-white">▶ Play audio in app</button></article>';
   }
   let icon = "🔗", action = "Open resource", eyebrow = "LEARNING RESOURCE";
   if (resource.type === "book") { icon = "📚"; action = "Order book"; eyebrow = "BOOK RECOMMENDATION"; }
@@ -1328,6 +1332,14 @@ window.openCoachChallengeVideo = function (dayNumber, resourceIndex) {
   window.openActivityMedia("coach_challenge", resource.id, {
     id:resource.id, label:resource.label, title:resource.label, type:"video", url:resource.url,
     challengeWatchTracking:true, challengeWatchMinutes:Math.max(1,Number(day.completionMinutes || 10))
+  });
+};
+window.openCoachChallengeAudio = function (dayNumber, resourceIndex) {
+  const day = normalizeRoadmap(roadmapDays)[Math.max(0, Math.min(20, Number(dayNumber) - 1))];
+  const resource = getCoachChallengeResources(day).resources[Number(resourceIndex)];
+  if (!resource || resource.type !== "audio" || typeof window.openActivityMedia !== "function") return;
+  window.openActivityMedia("coach_challenge", resource.id, {
+    id:resource.id, label:resource.label, title:resource.label, type:"audio", url:resource.url, trackCompletion:false
   });
 };
 window.markCoachChallengeDayDone = function () {
