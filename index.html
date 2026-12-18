@@ -1083,6 +1083,40 @@
     #tab-leaderboard .leaderboard-row { min-height:46px !important; padding:6px 8px !important; }
     #tab-profile > .glass-card { padding:10px !important; }
 
+    /* Admin overview: keep one reliable vertical scroll surface on touch screens. */
+    #modal-admin { overflow:hidden; overscroll-behavior:none; touch-action:pan-y; }
+    #modal-admin > .glass-card {
+      display:flex; flex-direction:column; min-height:0;
+      height:min(92dvh, 900px); overflow:hidden;
+    }
+    #admin-overview-panel {
+      flex:1 1 auto; min-height:0; max-height:100%;
+      overflow-y:auto !important; overflow-x:hidden !important;
+      -webkit-overflow-scrolling:touch;
+      overscroll-behavior-y:contain;
+      touch-action:pan-y;
+      scrollbar-gutter:auto;
+      scroll-behavior:auto;
+    }
+    #admin-overview-dashboard { min-height:min-content; }
+    /* Avoid a second, competing scroll container inside the overview. */
+    #admin-members-list {
+      min-height:0 !important; max-height:none !important;
+      height:auto !important; overflow:visible !important;
+      overscroll-behavior: auto !important;
+      touch-action:pan-y;
+    }
+    #admin-members-list .admin-member-row {
+      touch-action:pan-y;
+      -webkit-tap-highlight-color:transparent;
+    }
+    #admin-tasks-editor, #admin-theme-panel, #admin-tv-panel,
+    #admin-notifications-panel, #admin-access-panel, #admin-hub-panel,
+    #admin-audio-panel {
+      min-height:0; overscroll-behavior-y:contain;
+      -webkit-overflow-scrolling:touch; touch-action:pan-y;
+    }
+
   </style>
 </head>
 <body class="flex justify-center">
