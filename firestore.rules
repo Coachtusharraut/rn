@@ -118,6 +118,34 @@ service cloud.firestore {
         && isEmailNotBlocked(appId);
     }
 
+    // 21-Day Coach Challenge progress is private to each member and the administrator.
+    match /artifacts/{appId}/private_user_meta/{userId}/coach_challenge_progress/{progressId} {
+      allow read: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == userId
+        && isNotBlocked(appId, userId)
+        && isEmailNotBlocked(appId)
+      );
+      allow create, update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == userId
+        && progressId == 'progress'
+        && isNotBlocked(appId, userId)
+        && isEmailNotBlocked(appId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','days','updatedAt'])
+        && request.resource.data.days is map
+        && request.resource.data.days.keys().size() <= 21
+        && request.resource.data.updatedAt is number
+      );
+      allow delete: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == userId
+        && isNotBlocked(appId, userId)
+        && isEmailNotBlocked(appId)
+      );
+    }
+
     // Email-wide app blocks. A signed-in member can check only their own email marker;
     // only the verified administrator can list, create, change or remove email blocks.
     match /artifacts/{appId}/public/data/blocked_emails/{emailId} {
