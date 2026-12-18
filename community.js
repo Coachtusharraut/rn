@@ -1320,7 +1320,8 @@ async function completeCoachChallengeDay(dayNumber, method) {
   renderCoachChallenge();
   try {
     await setDoc(coachChallengeProgressDoc(), next);
-    coachChallengeNotice = method === "watch" ? "Congratulations! You completed today's learning goal." : "Congratulations! You completed today's tasks.";
+    coachChallengeWriteBusy = false;
+    coachChallengeNotice = "";
     renderCoachChallenge();
     return true;
   } catch (err) {
@@ -1405,7 +1406,7 @@ function renderCoachChallenge() {
       ? '<button type="button" onclick="goToPreviousCoachChallengeDay()" class="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2.5 text-[10px] font-bold text-emerald-800">← Previous day</button>'
       : '<span></span>') +
     (dayIsComplete && day.day < 21
-      ? '<button type="button" onclick="goToNextCoachChallengeDay()" class="w-full rounded-lg bg-emerald-700 px-3 py-2.5 text-[10px] font-bold text-white">Day ' + (day.day + 1) + ' unlocked →</button>'
+      ? '<button type="button" onclick="goToNextCoachChallengeDay()" ' + (coachChallengeWriteBusy ? "disabled" : "") + ' class="w-full rounded-lg bg-emerald-700 px-3 py-2.5 text-[10px] font-bold text-white disabled:opacity-60">' + (coachChallengeWriteBusy ? "Saving…" : "Day " + (day.day + 1) + " unlocked →") + '</button>'
       : dayIsComplete && day.day === 21
         ? '<div class="col-span-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-center text-[10px] font-bold text-emerald-800">🏆 You completed the 21-Day Coach Challenge!</div>'
         : '<span></span>') +
@@ -1457,6 +1458,7 @@ window.goToPreviousCoachChallengeDay = function () {
   renderCoachChallenge();
 };
 window.goToNextCoachChallengeDay = function () {
+  if (coachChallengeWriteBusy) return;
   const current = activeCoachChallengeDay;
   if (!isCoachChallengeDayComplete(current) || current >= 21) return;
   const next = current + 1;
