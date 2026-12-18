@@ -2345,6 +2345,13 @@
       'Success Stories'
     ];
 
+    // Admin-only XP attribution for the member currently being inspected.
+    let adminMemberQuizAttempts = [];
+    let adminMemberQuizAttemptsUid = "";
+    let adminMemberQuizAttemptsLoaded = false;
+    let adminMemberQuizAttemptsError = false;
+    let unsubAdminMemberQuizAttempts = null;
+
     // ---------- App State ----------
     let state = {
       authMode: 'login',
@@ -2443,7 +2450,7 @@
         } };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261218.28').then((module) => {
+    import('./community.js?v=20261218.29').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
@@ -5141,12 +5148,45 @@
 
     window.openAdminMemberDetail = (uid) => {
       if (!isAdminUser()) return;
-      state.adminSelectedMemberUid = String(uid || '');
+      const memberUid = String(uid || '');
+      if (!memberUid) return;
+      if (adminMemberQuizAttemptsUid !== memberUid) {
+        if (unsubAdminMemberQuizAttempts) unsubAdminMemberQuizAttempts();
+        unsubAdminMemberQuizAttempts = null;
+        adminMemberQuizAttempts = [];
+        adminMemberQuizAttemptsUid = memberUid;
+        adminMemberQuizAttemptsLoaded = false;
+        adminMemberQuizAttemptsError = false;
+        const attemptsQuery = query(
+          collection(db, 'artifacts', appId, 'public', 'data', 'quiz_attempts'),
+          where('uid', '==', memberUid)
+        );
+        unsubAdminMemberQuizAttempts = onSnapshot(attemptsQuery, (snap) => {
+          if (state.adminSelectedMemberUid !== memberUid) return;
+          adminMemberQuizAttempts = snap.docs.map(docSnap => ({ id:docSnap.id, ...docSnap.data() }));
+          adminMemberQuizAttemptsLoaded = true;
+          adminMemberQuizAttemptsError = false;
+          renderAdminMemberDetail();
+        }, (err) => {
+          console.error('Admin quiz XP history could not be loaded:', err);
+          if (state.adminSelectedMemberUid !== memberUid) return;
+          adminMemberQuizAttemptsLoaded = true;
+          adminMemberQuizAttemptsError = true;
+          renderAdminMemberDetail();
+        });
+      }
+      state.adminSelectedMemberUid = memberUid;
       state.adminMemberRange = 'challenge';
       renderAdminOverview();
     };
     window.closeAdminMemberDetail = () => {
       state.adminSelectedMemberUid = '';
+      if (unsubAdminMemberQuizAttempts) unsubAdminMemberQuizAttempts();
+      unsubAdminMemberQuizAttempts = null;
+      adminMemberQuizAttempts = [];
+      adminMemberQuizAttemptsUid = '';
+      adminMemberQuizAttemptsLoaded = false;
+      adminMemberQuizAttemptsError = false;
       renderAdminOverview();
     };
     window.setAdminMemberRange = (range) => {
@@ -5375,6 +5415,29 @@
       return new Date(parts[0], parts[1]-1, parts[2]).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
     }
 
+    function getAdminMemberXPBreakdown(member, dateKey, totalXP) {
+      const watchMap = member?.tvWatchProgress && typeof member.tvWatchProgress === 'object' ? member.tvWatchProgress : {};
+      let playbackXP = 0;
+      Object.values(watchMap).forEach(entry => {
+        const sessions = entry?.sessions && typeof entry.sessions === 'object' ? entry.sessions : {};
+        Object.values(sessions).forEach(session => {
+          const updatedAt = Number(session?.updatedAt || 0);
+          if (updatedAt && dateToKey(new Date(updatedAt)) === dateKey) {
+            playbackXP += Math.max(0, Number(session?.xpMinutes || 0));
+          }
+        });
+      });
+      const matchingAttempts = adminMemberQuizAttempts.filter(attempt => {
+        const createdAt = Number(attempt?.createdAt || 0);
+        return createdAt && dateToKey(new Date(createdAt)) === dateKey;
+      });
+      const quizXP = matchingAttempts.reduce((sum, attempt) =>
+        sum + Math.max(0, Number(attempt?.xpAwarded ?? attempt?.score ?? 0) || 0), 0);
+      const total = Math.max(0, Number(totalXP || 0));
+      const remainingXP = Math.max(0, total - playbackXP - quizXP);
+      return { playbackXP, quizXP, remainingXP, quizAttempts:matchingAttempts.length, knownXP:playbackXP+quizXP, totalXP:total };
+    }
+
     function renderAdminMemberDetail() {
       if (!isAdminUser()) return;
       const root = document.getElementById('admin-member-detail');
@@ -5418,12 +5481,18 @@
         });
         const total = Number(row.totalTasks || state.tasks.length || 0);
         const done = getAdminDoneCount(row);
+        const rowXP = Number(row.todayXP || 0);
+        const xpBreakdown = getAdminMemberXPBreakdown(member, String(row.date || ''), rowXP);
         const pct = total ? Math.min(100, Math.round(done / total * 100)) : 0;
+        const xpSourceLine = adminMemberQuizAttemptsLoaded
+          ? '<div class="mt-2 rounded-lg border border-sky-100 bg-sky-50 px-2.5 py-2 text-[9px] leading-relaxed text-sky-900"><b>XP sources:</b> Video/audio ' + xpBreakdown.playbackXP + ' · Quiz ' + xpBreakdown.quizXP + ' · Mission/other ' + xpBreakdown.remainingXP + (xpBreakdown.quizAttempts ? ' · ' + xpBreakdown.quizAttempts + ' quiz attempt(s)' : '') + (xpBreakdown.knownXP > rowXP ? '<div class="mt-1 text-amber-800">Some learning records may have been saved on a different date than the XP total.</div>' : '') + '</div>'
+          : '<div class="mt-2 text-[9px] text-sky-800">' + (adminMemberQuizAttemptsError ? 'Quiz XP history unavailable; video/audio XP is still tracked separately.' : 'Loading XP source details…') + '</div>';
         return '<article class="rounded-xl border border-emerald-100 bg-white p-3">' +
-          '<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-950">' + formatAdminDate(row.date) + '</b><span class="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-extrabold text-amber-800">' + Number(row.todayXP || 0) + ' XP</span></div>' +
+          '<div class="flex items-center justify-between gap-2"><b class="text-xs text-emerald-950">' + formatAdminDate(row.date) + '</b><span class="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-extrabold text-amber-800">' + rowXP + ' XP</span></div>' +
           '<div class="mt-2 flex items-center justify-between text-[10px] text-emerald-800"><span>' + done + ' / ' + total + ' missions</span><b>' + pct + '%</b></div>' +
           '<div class="mt-1 h-2 overflow-hidden rounded-full bg-emerald-50"><div class="h-full rounded-full bg-gradient-to-r from-lime-300 to-emerald-400" style="width:' + pct + '%"></div></div>' +
-          '<div class="mt-2 text-[10px] leading-relaxed text-slate-600">' + (doneNames.length ? doneNames.map(escapeHtml).join(' · ') : 'No missions completed') + '</div>' +
+          '<div class="mt-2 text-[10px] leading-relaxed text-slate-600">' + (doneNames.length ? doneNames.map(escapeHtml).join(' · ') : 'No mission checkmarks recorded. XP can still come from video/audio learning or quiz answers.') + '</div>' +
+          xpSourceLine +
           (countParts.length ? '<div class="mt-2 flex flex-wrap gap-1">' + countParts.map(part => '<span class="rounded-full bg-emerald-50 px-2 py-1 text-[9px] text-emerald-800">' + escapeHtml(part) + '</span>').join('') + '</div>' : '') +
           (row.dailyNote ? '<div class="mt-2 rounded-lg bg-amber-50 p-2 text-[10px] text-amber-900">' + escapeHtml(row.dailyNote) + '</div>' : '') +
           '</article>';
