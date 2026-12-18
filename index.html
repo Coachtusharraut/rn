@@ -2019,7 +2019,7 @@
             <button type="button" onclick="saveInfoCentre()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white">Save Information Centre</button><div id="hub-info-status" class="text-center text-[9px] text-emerald-800"></div>
           </section>
           <section class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
-            <div class="text-sm font-black text-emerald-950">🗺️ Beginner Roadmap Editor</div>
+            <div class="text-sm font-black text-emerald-950">🌱 21-Day Coach Challenge Editor</div>
             <p class="text-[9px] leading-relaxed text-emerald-800">Edit all 21 days here. Members see your updates in the separate 🌱 Start Here beginner challenge. The next day stays locked until the current day is completed.</p>
             <label class="block text-[10px] font-extrabold text-emerald-950">Select day
               <select id="hub-roadmap-day" onchange="loadAdminRoadmapDay(this.value)" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-xs text-slate-800"></select>
@@ -4058,7 +4058,7 @@
       if (time) time.textContent = `${formatWatchTime(seconds)} / ${formatWatchTime(targetSeconds)}`;
       if (bar) bar.style.width = `${pct}%`;
       if (message) message.textContent = currentActivity?.noPlaybackXP
-        ? (seconds >= targetSeconds ? `Watch milestone reached · ${formatWatchTime(seconds)} recorded.` : `${formatWatchTime(seconds)} watched · ${formatWatchTime(targetSeconds-seconds)} more to this video’s 10-minute milestone.`)
+        ? (seconds >= targetSeconds ? `Watch milestone reached · ${formatWatchTime(seconds)} recorded.` : `${formatWatchTime(seconds)} watched · ${formatWatchTime(targetSeconds-seconds)} more to this video’s ${Math.round(targetSeconds/60)}-minute milestone.`)
         : (seconds >= targetSeconds ? `Goal reached · ${Math.floor(seconds/60)} XP earned · keep playing to earn more.` : `1 XP per full minute · ${Math.floor(seconds/60)} XP earned · ${formatWatchTime(targetSeconds-seconds)} to goal.`);
     }
 
@@ -4070,7 +4070,7 @@
       await saveTVWatchProgress(true,false);
       if (activity.noPlaybackXP) {
         const hint = document.getElementById('media-completion-hint');
-        if (hint) hint.textContent = '✅ The 10-minute viewing milestone is saved for your 21-Day Coach Challenge.';
+        if (hint) hint.textContent = '✅ The ' + Number(activity.option.challengeWatchMinutes || 10) + '-minute viewing milestone is saved for your 21-Day Coach Challenge.';
         window.refreshCoachChallengeWatchProgress?.();
         showToast('10-minute learning milestone saved · no XP is added here', '🌱');
         return;
@@ -4148,6 +4148,13 @@
       if (state.tvWatchTimer) clearInterval(state.tvWatchTimer);
       state.tvWatchTimer = null;
       await saveTVWatchProgress(true,true);
+      if (currentActivity.noPlaybackXP) {
+        const hint = document.getElementById('media-completion-hint');
+        if (hint) hint.textContent = '✅ Video finished. Its watch time has been added to your 21-Day Coach Challenge progress.';
+        window.refreshCoachChallengeWatchProgress?.();
+        showToast('Video watch time saved for your Coach Challenge', '🌱');
+        return;
+      }
       if (currentActivity.taskId === 'drberg' && !state.profile.completedTasks?.drberg) {
         await window.toggleTask('drberg');
       }
