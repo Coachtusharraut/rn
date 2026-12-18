@@ -214,7 +214,9 @@ service cloud.firestore {
         && request.resource.data.likes is list
         && request.resource.data.likes.size() == 0
         && request.resource.data.likeCount == 0
-        && request.resource.data.createdAt is number;
+        && request.resource.data.createdAt is number
+        && request.resource.data.xpAwarded is number
+        && request.resource.data.xpAwarded == request.resource.data.score;
       allow update: if signedIn()
         && isEmailNotBlocked(appId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes','updatedAt'])
@@ -353,7 +355,7 @@ service cloud.firestore {
         && isEmailNotBlocked(appId)
         && request.resource.data.keys().hasOnly([
           'uid','resourceId','resourceTitle','attemptNumber','score','total',
-          'percentage','answers','questions','createdAt'
+          'percentage','answers','questions','createdAt','xpAwarded'
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.resourceId is string
