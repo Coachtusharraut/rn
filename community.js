@@ -1367,6 +1367,10 @@ function renderCoachChallenge() {
   const availableBookLanguages = [...new Set(parsed.resources.filter(item => item.type === "book").map(item => item.language).filter(Boolean))];
   if (availableBookLanguages.length > 1 && !availableBookLanguages.includes(coachChallengeBookLanguage)) coachChallengeBookLanguage = availableBookLanguages[0];
   const visibleItems = parsed.items.filter(item => item.kind !== "resource" || item.resource.type !== "book" || availableBookLanguages.length < 2 || item.resource.language === coachChallengeBookLanguage);
+  const bookLanguageChoice = availableBookLanguages.length > 1
+    ? '<div class="my-1 flex items-center gap-2 text-[10px]"><span class="font-semibold text-slate-600">Choose one:</span><button type="button" onclick="setCoachChallengeBookLanguage(\\'english\\')" class="rounded-md px-2.5 py-1 ' + (coachChallengeBookLanguage === "english" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800") + '">English books</button><button type="button" onclick="setCoachChallengeBookLanguage(\\'hindi\\')" class="rounded-md px-2.5 py-1 ' + (coachChallengeBookLanguage === "hindi" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800") + '">हिन्दी किताबें</button></div>'
+    : "";
+  let bookChoiceAdded = false;
   const contentHtml = visibleItems.map(item => {
     if (item.kind === "space") return '<div class="h-1"></div>';
     if (item.kind === "text") {
@@ -1375,8 +1379,8 @@ function renderCoachChallenge() {
       return '<div class="' + (heading ? "pt-1 text-[11px] font-bold text-emerald-900" : "text-[11px] leading-[1.4] text-slate-700") + '">' + value + '</div>';
     }
     const resource = item.resource;
-    const language = resource.language ? '<span class="ml-1 text-[8px] font-medium uppercase text-slate-400">' + safe(resource.language) + '</span>' : '';
-    return '<div class="flex min-w-0 items-center gap-2 border-b border-emerald-50 py-1.5"><div class="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-emerald-950">' + safe(resource.label) + language + '</div>' + getCoachChallengeResourceAction(resource, item.index, day) + '</div>';
+    const languageChoice = resource.type === "book" && availableBookLanguages.length > 1 && !bookChoiceAdded ? (bookChoiceAdded = true, bookLanguageChoice) : "";
+    return languageChoice + '<div class="flex min-w-0 items-center gap-2 border-b border-emerald-50 py-1.5"><div class="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-emerald-950">' + safe(resource.label) + '</div>' + getCoachChallengeResourceAction(resource, item.index, day) + '</div>';
   }).join("");
 
   const progressRows = days.map(item => {
@@ -1396,7 +1400,6 @@ function renderCoachChallenge() {
 
   root.innerHTML =
     '<div class="mb-3"><div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Day ' + day.day + ' of 21</div><h3 class="mt-0.5 text-sm font-extrabold leading-snug text-emerald-950">' + safe(day.theme || day.title) + '</h3></div>' +
-    bookLanguageChoice +
     '<div class="space-y-0.5">' + (contentHtml || '<div class="text-[11px] text-slate-500">No tasks have been added for this day yet.</div>') + '</div>' +
     watchLine +
     '<div class="mt-3 flex items-center gap-2 border-t border-emerald-100 pt-2">' +
