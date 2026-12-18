@@ -5523,6 +5523,88 @@
       return { playbackXP, quizXP, remainingXP, quizAttempts:matchingAttempts.length, knownXP:playbackXP+quizXP, totalXP:total };
     }
 
+    let adminLearningRepairRunning = false;
+    let adminLearningRepairSignature = '';
+
+    // One-time repair for members who already crossed the learning threshold
+    // today before TV playback was connected to its mission checkbox.
+    async function reconcileAdminLearningMissionProgress() {
+      if (!isAdminUser() || !db || !state.tvSeedLoaded || !Array.isArray(state.teamUsers) || !state.teamUsers.length || adminLearningRepairRunning) return;
+      const date = getTodayKey();
+      const members = state.teamUsers.slice();
+      const signature = date + '|' + members.map(member => {
+        const sessions = [];
+        Object.entries(member.tvWatchProgress || {}).forEach(([id, entry]) => {
+          Object.entries(entry?.sessions || {}).forEach(([sid, session]) => {
+            const updatedAt = Number(session?.updatedAt || 0);
+            if (updatedAt && dateToKey(new Date(updatedAt)) === date) sessions.push(String(id) + ':' + sid + ':' + Number(session?.seconds || 0) + ':' + updatedAt);
+          });
+        });
+        return String(member.uid || '') + '=' + sessions.sort().join(',');
+      }).join('|');
+      if (signature === adminLearningRepairSignature) return;
+
+      adminLearningRepairRunning = true;
+      let changed = 0;
+      try {
+        const threshold = getTVCompletionSeconds();
+        for (const member of members) {
+          const uid = String(member.uid || '');
+          if (!uid || uid.startsWith('demo-')) continue;
+          const tasks = member.todayDate === date ? { ...(member.completedTasks || {}) } : {};
+          const newlyCompleted = [];
+          ['drberg','sm_audio_1'].forEach(missionId => {
+            if (!tasks[missionId] && getLearningMissionWatchSeconds(member.tvWatchProgress || {}, missionId, date) >= threshold) {
+              tasks[missionId] = true;
+              newlyCompleted.push(missionId);
+            }
+          });
+          if (!newlyCompleted.length) continue;
+
+          const userRef = doc(db,'artifacts',appId,'public','data','eagle_users',uid);
+          await setDoc(userRef,{uid:uid,todayDate:date,completedTasks:tasks},{merge:true});
+
+          const dailyRef = doc(db,'artifacts',appId,'public','data','daily_progress',uid + '_' + date);
+          const dailySnap = await getDoc(dailyRef);
+          const previousRow = dailySnap.exists() ? dailySnap.data() : {};
+          const completedTaskIds = Object.keys(tasks).filter(id => tasks[id]);
+          await setDoc(dailyRef,{
+            uid:uid,date:date,
+            name:member.name || previousRow.name || 'Member',
+            avatar:member.avatar || previousRow.avatar || '',
+            completedTasks:tasks,
+            completedTaskIds:completedTaskIds,
+            completedCount:completedTaskIds.length,
+            totalTasks:state.tasks.length || previousRow.totalTasks || 0,
+            todayXP:member.todayDate === date ? Number(member.todayXP || 0) : Number(previousRow.todayXP || 0),
+            totalXP:Number(member.totalXP || previousRow.totalXP || 0),
+            streak:Number(member.streak || previousRow.streak || 0),
+            updatedAt:Date.now()
+          },{merge:true});
+
+          member.todayDate = date;
+          member.completedTasks = tasks;
+          changed++;
+          if (uid === state.user?.uid) {
+            state.profile.todayDate = date;
+            state.profile.completedTasks = { ...tasks };
+            saveLocalProfileCache();
+          }
+        }
+        adminLearningRepairSignature = signature;
+        if (changed) {
+          renderAdminOverview();
+          renderAll();
+          showToast('Repaired learning mission checkmarks for ' + changed + ' member(s). XP was not changed.', '✅');
+        }
+      } catch (err) {
+        console.error('Admin learning mission repair failed:',err);
+        showToast('Could not repair learning mission checkmarks. Please retry.', '⚠️');
+      } finally {
+        adminLearningRepairRunning = false;
+      }
+    }
+
     function renderAdminMemberDetail() {
       if (!isAdminUser()) return;
       const root = document.getElementById('admin-member-detail');
@@ -5599,6 +5681,7 @@
 
     function renderAdminOverview() {
       if (!isAdminUser()) return;
+      reconcileAdminLearningMissionProgress().catch(err => console.warn('Learning mission reconciliation pending:',err));
       const dashboardEl = document.getElementById('admin-overview-dashboard');
       const detailEl = document.getElementById('admin-member-detail');
       if (!dashboardEl || !detailEl) return;
@@ -6456,6 +6539,8 @@
         state.tvLoading = false;
         state.tvLoadError = '';
         renderTVLibrary();
+        reconcileMyLearningMissionProgress().catch(err => console.warn('Personal learning mission reconciliation pending:',err));
+        if (isAdminUser()) reconcileAdminLearningMissionProgress().catch(err => console.warn('Team learning mission reconciliation pending:',err));
       } catch (err) {
         console.warn('Could not load RN TV catalogue:',err);
         state.tvLoading = false;
