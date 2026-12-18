@@ -1231,7 +1231,7 @@ function getCoachChallengeResources(day) {
       items.push({ kind:"space" });
       continue;
     }
-    const languageMatch = line.match(/^(english|hindi)\s*:?$/i);
+    const languageMatch = line.match(/^(?:or\s+)?(english|hindi)\s*:?$/i);
     if (languageMatch) {
       language = languageMatch[1].toLowerCase();
       languageBookIndex = 0;
