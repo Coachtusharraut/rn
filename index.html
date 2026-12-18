@@ -4018,6 +4018,64 @@
     }
 
     // ---------- TV watch-time tracking ----------
+    // Connect resource playback to the matching daily learning mission.
+    function getLearningMissionForResource(resourceId, resource, activity) {
+      if (activity?.taskId === 'drberg') return 'drberg';
+      if (activity?.taskId === 'sm_audio_1') return 'sm_audio_1';
+      const id = String(resourceId || '').toLowerCase();
+      if (id.startsWith('drberg_') || String(resource?.source || '').toLowerCase().includes('berg')) return 'drberg';
+      const collectionKey = resource ? getTVCollectionKey(resource) : '';
+      if (collectionKey === 'drberg') return 'drberg';
+      if (collectionKey === 'audio' || id.startsWith('sm_') || id.includes('sm_audio')) return 'sm_audio_1';
+      return '';
+    }
+
+    function getLearningMissionWatchSeconds(progressMap, missionId, dateKey = getTodayKey()) {
+      const resources = new Map();
+      [...getTVItems(), getTodaysSMAudio()].filter(Boolean).forEach(item => {
+        if (item?.id) resources.set(String(item.id), item);
+      });
+      (state.tasks || []).forEach(task => (task.options || []).forEach(item => {
+        if (item?.id && !resources.has(String(item.id))) resources.set(String(item.id), item);
+      }));
+      let totalSeconds = 0;
+      Object.entries(progressMap || {}).forEach(([resourceId, entry]) => {
+        const resource = resources.get(String(resourceId));
+        if (getLearningMissionForResource(resourceId, resource, null) !== missionId) return;
+        const sessions = entry?.sessions && typeof entry.sessions === 'object' ? Object.values(entry.sessions) : [];
+        if (sessions.length) {
+          sessions.forEach(session => {
+            const updatedAt = Number(session?.updatedAt || 0);
+            if (updatedAt && dateToKey(new Date(updatedAt)) === dateKey) totalSeconds += Math.max(0, Number(session?.seconds || 0));
+          });
+        } else {
+          const updatedAt = Number(entry?.updatedAt || 0);
+          if (updatedAt && dateToKey(new Date(updatedAt)) === dateKey) totalSeconds += Math.max(0, Number(entry?.seconds || 0));
+        }
+      });
+      return totalSeconds;
+    }
+
+    async function completeLearningMissionIfReady(activity = currentActivity) {
+      if (!activity || activity.noPlaybackXP || !state.user) return false;
+      const missionId = getLearningMissionForResource(activity.option?.id, activity.option, activity);
+      if (!missionId || state.profile.completedTasks?.[missionId]) return false;
+      if (getLearningMissionWatchSeconds(state.profile.tvWatchProgress, missionId) < getTVCompletionSeconds()) return false;
+      if (!(state.tasks || []).some(task => task.id === missionId)) return false;
+      await window.toggleTask(missionId);
+      showToast((missionId === 'drberg' ? 'Dr Berg' : 'SM Audio') + ' mission completed · 10-minute goal reached', '✅');
+      return true;
+    }
+
+    async function reconcileMyLearningMissionProgress() {
+      if (!state.user || !state.profile?.tvWatchProgress) return;
+      for (const missionId of ['drberg','sm_audio_1']) {
+        if (state.profile.completedTasks?.[missionId]) continue;
+        if (getLearningMissionWatchSeconds(state.profile.tvWatchProgress, missionId) >= getTVCompletionSeconds() &&
+            (state.tasks || []).some(task => task.id === missionId)) await window.toggleTask(missionId);
+      }
+    }
+
     function getTVCompletionSeconds() { return Math.max(1,Number(currentActivity?.option?.challengeWatchMinutes || state.tvWatchMinutes || 10))*60; }
 
     function formatWatchTime(seconds) {
@@ -4066,6 +4124,7 @@
         console.warn('TV watch progress could not be saved:',err);
       }
       if (currentActivity?.noPlaybackXP) window.refreshCoachChallengeWatchProgress?.();
+      else await completeLearningMissionIfReady(currentActivity);
     }
 
     async function awardPlaybackMinuteXP() {
@@ -4120,18 +4179,8 @@
         showToast('10-minute learning milestone saved · no XP is added here', '🌱');
         return;
       }
-      if (activity.taskId === 'drberg') {
-        if (!state.profile.completedTasks?.drberg) {
-          await window.toggleTask('drberg');
-        } else {
-          refreshDailyMissionActivity();
-          saveLocalProfileCache();
-          renderAll();
-          await syncUserProfile();
-        }
-      } else {
-        renderTVLibrary();
-      }
+      await completeLearningMissionIfReady(activity);
+      renderTVLibrary();
       const hint = document.getElementById('media-completion-hint');
       if (hint) hint.textContent = `✅ Goal reached. You continue earning 1 XP for every additional full minute of playback.`;
       showToast('Learning goal reached · playback XP continues!','🏆');
@@ -4200,9 +4249,7 @@
         showToast('Video watch time saved for your Coach Challenge', '🌱');
         return;
       }
-      if (currentActivity.taskId === 'drberg' && !state.profile.completedTasks?.drberg) {
-        await window.toggleTask('drberg');
-      }
+      await completeLearningMissionIfReady(currentActivity);
       const count = Object.values(state.profile.tvWatchProgress || {}).filter(item => item?.completed).length;
       const title = currentActivity.option.label || 'this resource';
       const minutesXP = Number(currentActivity.xpMinutes || 0);
@@ -4232,7 +4279,7 @@
        const isTV = suppliedOption?.isTV === true || taskId === 'tv_library';
        const isChallengeVideo = taskId === 'coach_challenge' && suppliedOption?.challengeWatchTracking === true;
        const hasTrackablePlayer = !!(getYoutubeId(option.url) || isDirectAudio(option.url) || isDirectVideo(option.url));
-       const isTimeRewarded = (isTV || taskId === 'drberg' || isChallengeVideo) && hasTrackablePlayer;
+       const isTimeRewarded = (isTV || taskId === 'drberg' || taskId === 'sm_audio_1' || isChallengeVideo) && hasTrackablePlayer;
        const savedWatch = state.profile.tvWatchProgress?.[option.id] || {};
        currentActivity = {
          taskId, option,
