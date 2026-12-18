@@ -1323,20 +1323,22 @@ async function completeCoachChallengeDay(dayNumber, method) {
     coachChallengeWriteBusy = false;
   }
 }
-function getCoachChallengeResourceCard(resource, index, day) {
-  const safeUrl = safe(resource.url);
+function getCoachChallengeResourceAction(resource, index, day) {
   const title = safe(resource.label);
   if (resource.type === "video") {
-    return '<article class="rounded-2xl border border-rose-100 bg-white p-3 shadow-sm"><div class="flex items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-lg">▶️</span><div class="min-w-0 flex-1"><div class="text-[9px] font-black text-rose-700">VIDEO LESSON</div><div class="text-xs font-extrabold text-emerald-950">' + title + '</div></div></div><button type="button" onclick="openCoachChallengeVideo(' + Number(day.day) + ',' + index + ')" class="mt-2 w-full rounded-xl bg-rose-600 py-2.5 text-[10px] font-black text-white">▶ Watch video in app</button></article>';
+    return '<button type="button" onclick="openCoachChallengeVideo(' + Number(day.day) + ',' + index + ')" class="shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 text-[10px] font-extrabold text-white">▶ Watch</button>';
   }
   if (resource.type === "audio") {
-    return '<article class="rounded-2xl border border-violet-100 bg-white p-3 shadow-sm"><div class="flex items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-lg">🎧</span><div class="min-w-0 flex-1"><div class="text-[9px] font-black text-violet-700">AUDIO LESSON</div><div class="text-xs font-extrabold text-emerald-950">' + title + '</div></div></div><button type="button" onclick="openCoachChallengeAudio(' + Number(day.day) + ',' + index + ')" class="mt-2 w-full rounded-xl bg-violet-700 py-2.5 text-[10px] font-black text-white">▶ Play audio in app</button></article>';
+    return '<button type="button" onclick="openCoachChallengeAudio(' + Number(day.day) + ',' + index + ')" class="shrink-0 rounded-lg bg-violet-700 px-3 py-1.5 text-[10px] font-extrabold text-white">▶ Listen</button>';
   }
-  let icon = "🔗", action = "Open resource", eyebrow = "LEARNING RESOURCE";
-  if (resource.type === "book") { icon = "📚"; action = "Order book"; eyebrow = "BOOK RECOMMENDATION"; }
-  else if (resource.type === "whatsapp") { icon = "💬"; action = "Open WhatsApp group"; eyebrow = "COMMUNITY"; }
-  else if (resource.type === "document") { icon = "📄"; action = /pdf/i.test(resource.label) ? "Open PDF" : "Open document"; eyebrow = "READING MATERIAL"; }
-  return '<article class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm"><div class="flex items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg">' + icon + '</span><div class="min-w-0 flex-1"><div class="text-[9px] font-black text-emerald-700">' + eyebrow + '</div><div class="text-xs font-extrabold text-emerald-950">' + title + '</div></div></div><a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="mt-2 flex w-full items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-[10px] font-black text-emerald-800">' + action + ' ↗</a></article>';
+  const actions = {
+    book:["Order book","📚"],
+    whatsapp:["Open WhatsApp","💬"],
+    document:[/pdf/i.test(resource.label) ? "Open PDF" : "Open","↗"],
+    link:["Open link","↗"]
+  };
+  const action = actions[resource.type] || actions.link;
+  return '<a href="' + safe(resource.url) + '" target="_blank" rel="noopener noreferrer" class="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-800">' + action[0] + ' ' + action[1] + '</a>';
 }
 function renderCoachChallenge() {
   const root = document.getElementById("coach-challenge-content");
@@ -1346,37 +1348,51 @@ function renderCoachChallenge() {
   if (!isCoachChallengeDayComplete(activeCoachChallengeDay) && activeCoachChallengeDay !== nextDay) activeCoachChallengeDay = nextDay;
   const day = days[activeCoachChallengeDay - 1];
   if (!day) return;
-  const completedCount = days.filter(function (item) { return isCoachChallengeDayComplete(item.day); }).length;
-  const pct = Math.round(completedCount / 21 * 100);
+
+  const completedCount = days.filter(item => isCoachChallengeDayComplete(item.day)).length;
   const dayIsComplete = isCoachChallengeDayComplete(day.day);
-  const isLocked = day.day > nextDay && !dayIsComplete;
   const parsed = getCoachChallengeResources(day);
   const watchedSeconds = getCoachDayWatchedSeconds(day);
   const targetSeconds = Math.max(1, Number(day.completionMinutes || 10)) * 60;
-  const videoCount = parsed.resources.filter(function (item) { return item.type === "video"; }).length;
-  const watchedPct = videoCount ? Math.min(100, Math.round(watchedSeconds / targetSeconds * 100)) : 0;
-  const dayTiles = days.map(function (item) {
+  const videoCount = parsed.resources.filter(item => item.type === "video").length;
+  const watchedMinutes = Math.min(day.completionMinutes, Math.floor(watchedSeconds / 60));
+  const contentHtml = parsed.items.map(item => {
+    if (item.kind === "space") return '<div class="h-1"></div>';
+    if (item.kind === "text") {
+      const value = safe(item.text);
+      const heading = /^(📌|⭐|🎯|✅|⏰|🎁|✨|[0-9]+[️⃣.)])/u.test(item.text) || /^(optional|bonus|english|hindi)/i.test(item.text);
+      return '<div class="' + (heading ? "pt-1 text-[11px] font-bold text-emerald-900" : "text-[11px] leading-[1.4] text-slate-700") + '">' + value + '</div>';
+    }
+    const resource = item.resource;
+    const language = resource.language ? '<span class="ml-1 text-[8px] font-medium uppercase text-slate-400">' + safe(resource.language) + '</span>' : '';
+    return '<div class="flex min-w-0 items-center gap-2 border-b border-emerald-50 py-1.5"><div class="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-emerald-950">' + safe(resource.label) + language + '</div>' + getCoachChallengeResourceAction(resource, item.index, day) + '</div>';
+  }).join("");
+
+  const progressRows = days.map(item => {
     const complete = isCoachChallengeDayComplete(item.day);
     const locked = item.day > nextDay && !complete;
-    const selected = item.day === day.day;
-    return '<button type="button" ' + (locked ? "disabled" : 'onclick="selectCoachChallengeDay(' + item.day + ')"') + ' class="rounded-xl border p-2 text-left ' + (selected ? "border-amber-400 bg-amber-50 shadow-sm" : complete ? "border-emerald-200 bg-emerald-50" : locked ? "border-slate-100 bg-slate-50 opacity-70" : "border-emerald-100 bg-white") + '"><div class="flex items-center justify-between gap-1"><span class="text-[10px] font-black text-emerald-950">Day ' + item.day + '</span><span class="text-[10px]">' + (complete ? "✅" : locked ? "🔒" : "●") + '</span></div><div class="mt-1 line-clamp-2 text-[9px] leading-snug text-emerald-800">' + safe(item.theme || item.title) + '</div></button>';
+    const current = item.day === nextDay && !complete;
+    const selectable = !locked;
+    return '<button type="button" ' + (selectable ? 'onclick="selectCoachChallengeDay(' + item.day + ')"' : 'disabled') + ' class="flex w-full items-center gap-2 border-b border-emerald-50 py-2 text-left disabled:opacity-45">' +
+      '<span class="w-7 shrink-0 text-[10px] font-bold text-slate-500">' + String(item.day).padStart(2,"0") + '</span>' +
+      '<span class="min-w-0 flex-1 truncate text-[10px] ' + (current ? "font-extrabold text-emerald-900" : "text-slate-700") + '">' + safe(item.theme || item.title) + '</span>' +
+      '<span class="shrink-0 text-[10px]">' + (complete ? "✅" : current ? "●" : "🔒") + '</span></button>';
   }).join("");
-  const resourceCards = parsed.resources.map(function (resource, index) { return getCoachChallengeResourceCard(resource, index, day); }).join("");
-  const watchedProgress = videoCount
-    ? '<div class="mt-3 rounded-xl border border-sky-100 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black text-sky-950">🎬 Video learning progress</span><b class="text-[10px] text-sky-800">' + Math.min(Math.floor(watchedSeconds / 60), day.completionMinutes) + ' / ' + day.completionMinutes + ' min</b></div><div class="mt-2 h-2 overflow-hidden rounded-full bg-white"><div class="h-full rounded-full bg-sky-500" style="width:' + watchedPct + '%"></div></div><div class="mt-1 text-[9px] text-sky-800">Watch at least ' + day.completionMinutes + ' minutes across today’s videos, or mark the day complete manually.</div></div>'
-    : '<div class="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-[10px] leading-relaxed text-amber-900">This day has reading and action items. Complete your work and use “Mark Day Complete” when you are done.</div>';
+
+  const watchLine = videoCount
+    ? '<div class="mt-2 flex items-center justify-between gap-2 text-[9px] text-sky-800"><span>Video watch time</span><b>' + watchedMinutes + ' / ' + day.completionMinutes + ' min</b></div><div class="mt-1 h-1 overflow-hidden rounded-full bg-sky-50"><div class="h-full rounded-full bg-sky-500" style="width:' + Math.min(100, Math.round(watchedSeconds / targetSeconds * 100)) + '%"></div></div><div class="mt-1 text-[9px] text-slate-500">Watch ' + day.completionMinutes + ' minutes, or mark the day done after completing the tasks.</div>'
+    : '<div class="mt-2 text-[9px] text-slate-500">Complete the tasks, then mark this day done to continue.</div>';
+
   root.innerHTML =
-    '<section class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div><div class="text-[9px] font-black tracking-[.13em] text-emerald-700">YOUR BEGINNER JOURNEY</div><div class="mt-1 text-sm font-black text-emerald-950">' + completedCount + ' of 21 days completed</div><div class="mt-1 text-[9px] text-emerald-700">One step at a time. Complete today to unlock what comes next.</div></div><div class="rounded-xl bg-white px-3 py-2 text-center shadow-sm"><div class="text-lg font-black text-emerald-800">' + pct + '%</div><div class="text-[8px] font-bold text-emerald-600">PROGRESS</div></div></div><div class="mt-3 h-2 overflow-hidden rounded-full bg-white"><div class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" style="width:' + pct + '%"></div></div></section>' +
-    '<div class="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-4">' + dayTiles + '</div>' +
-    '<section class="mt-3 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-[9px] font-black tracking-[.13em] text-emerald-600">DAY ' + day.day + ' · ' + (dayIsComplete ? "COMPLETED" : isLocked ? "LOCKED" : "YOUR CURRENT STEP") + '</div><h3 class="mt-1 text-base font-black text-emerald-950">' + safe(day.title) + '</h3><div class="mt-1 text-[10px] font-bold text-emerald-700">' + safe(day.theme) + '</div></div><span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-black text-emerald-800">' + (dayIsComplete ? "✅ Done" : isLocked ? "🔒 Locked" : "🌱 In progress") + '</span></div>' +
-    (parsed.instructions ? '<div class="mt-3 whitespace-pre-wrap break-words rounded-xl bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-slate-700">' + safe(parsed.instructions) + '</div>' : '') +
-    (resourceCards ? '<div class="mt-3 space-y-2"><div class="text-[9px] font-black tracking-[.12em] text-emerald-700">TODAY’S RESOURCES & ACTIONS</div>' + resourceCards + '</div>' : '') +
-    watchedProgress +
-    '<div class="mt-3 grid grid-cols-2 gap-2"><button type="button" onclick="shareCoachChallengeDay(' + day.day + ')" class="rounded-xl border border-sky-200 bg-sky-50 py-2.5 text-[10px] font-black text-sky-800">↗ Share this day</button>' +
-    (dayIsComplete ? '<button type="button" disabled class="rounded-xl bg-emerald-100 py-2.5 text-[10px] font-black text-emerald-800">✅ Completed</button>' : '<button type="button" onclick="markCoachChallengeDayDone()" ' + (isLocked ? "disabled" : "") + ' class="rounded-xl bg-emerald-700 py-2.5 text-[10px] font-black text-white disabled:opacity-40">✓ Mark Day Complete</button>') + '</div>' +
-    '<div class="mt-2 text-center text-[9px] leading-relaxed text-slate-500">Share opens your phone’s share menu. Choose WhatsApp, then select the group or person.</div>' +
-    (coachChallengeNotice ? '<div class="mt-2 rounded-xl bg-amber-50 p-2 text-center text-[10px] font-bold text-amber-900">' + safe(coachChallengeNotice) + '</div>' : '') +
-    '</section>';
+    '<div class="mb-3"><div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Day ' + day.day + ' of 21</div><h3 class="mt-0.5 text-sm font-extrabold leading-snug text-emerald-950">' + safe(day.theme || day.title) + '</h3></div>' +
+    '<div class="space-y-0.5">' + (contentHtml || '<div class="text-[11px] text-slate-500">No tasks have been added for this day yet.</div>') + '</div>' +
+    watchLine +
+    '<div class="mt-3 flex items-center gap-2 border-t border-emerald-100 pt-2">' +
+      '<button type="button" onclick="shareCoachChallengeDay(' + day.day + ')" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-700">↗ Share</button>' +
+      (dayIsComplete ? '<span class="ml-auto text-[10px] font-bold text-emerald-700">✅ Day completed</span>' : '<button type="button" onclick="markCoachChallengeDayDone()" class="ml-auto rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-bold text-white">Mark day done ✓</button>') +
+    '</div>' +
+    '<details class="mt-3 border-t border-emerald-100 pt-2"><summary class="cursor-pointer list-none text-center text-[10px] font-bold text-emerald-800">21-day progress · ' + completedCount + ' / 21 completed <span class="ml-1">⌄</span></summary><div class="mt-2 max-h-52 overflow-y-auto rounded-lg border border-emerald-100 bg-white px-2">' + progressRows + '</div></details>' +
+    (coachChallengeNotice ? '<div class="mt-2 text-center text-[10px] font-semibold text-emerald-700">' + safe(coachChallengeNotice) + '</div>' : '');
 }
 window.openCoachChallenge = function () {
   const modal = document.getElementById("modal-coach-challenge");
