@@ -1691,9 +1691,9 @@
     <!-- Separate beginner journey: 21-Day Coach Challenge -->
     <div id="modal-coach-challenge" class="hidden fixed inset-0 z-[88] bg-black/65 backdrop-blur-sm flex items-center justify-center p-2">
       <section class="w-full max-w-[520px] h-[94dvh] max-h-[94dvh] rounded-3xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
-        <header class="shrink-0 flex items-center justify-between gap-3 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-white to-amber-50 px-4 py-3">
-          <div class="min-w-0"><div class="text-[9px] font-black tracking-[.16em] text-emerald-700">NEW TO RESHAPENATION?</div><div class="text-base font-black text-emerald-950">🌱 21-Day Coach Challenge</div><div class="text-[9px] text-emerald-700">Your friendly step-by-step beginner journey</div></div>
-          <button type="button" onclick="closeCoachChallenge()" aria-label="Close 21-Day Coach Challenge" class="h-9 w-9 shrink-0 rounded-full bg-white text-emerald-950 shadow">×</button>
+        <header class="shrink-0 flex items-center justify-between gap-3 border-b border-emerald-100 bg-white px-3 py-2">
+          <div class="min-w-0"><div class="text-[13px] font-extrabold text-emerald-950">🌱 21-Day Coach Challenge</div><div class="text-[9px] text-slate-500">One day at a time</div></div>
+          <button type="button" onclick="closeCoachChallenge()" aria-label="Close 21-Day Coach Challenge" class="h-8 w-8 shrink-0 rounded-full bg-emerald-50 text-emerald-900">×</button>
         </header>
         <div id="coach-challenge-content" class="min-h-0 flex-1 overflow-y-auto p-3"><div class="rounded-xl bg-emerald-50 p-4 text-center text-xs text-emerald-800">Preparing your beginner journey…</div></div>
       </section>
@@ -2450,7 +2450,7 @@
         } };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261218.29').then((module) => {
+    import('./community.js?v=20261218.30').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
