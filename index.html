@@ -2033,6 +2033,10 @@
             <label class="block text-[10px] font-extrabold text-emerald-950">Tasks, links, bonus work & submission instructions
               <textarea id="hub-roadmap-content" rows="11" maxlength="12000" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea>
             </label>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Resource buttons · full admin control
+              <textarea id="hub-roadmap-buttons" rows="6" maxlength="3000" placeholder="One line per link, in the same order as the links above.&#10;Watch video | video&#10;Order book | book&#10;Open PDF | document&#10;Listen | audio&#10;&#10;Actions: auto, video, audio, book, whatsapp, document, link" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea>
+              <span class="mt-1 block text-[9px] font-normal leading-relaxed text-emerald-700">Format: Button text | action. Leave blank or use auto to keep automatic detection. You control each button label and action; task titles, text and links above remain editable too.</span>
+            </label>
             <label class="block text-[10px] font-extrabold text-emerald-950">Minimum video watch time to unlock the next day (minutes)
               <input id="hub-roadmap-minutes" type="number" min="1" max="180" step="1" value="10" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-xs text-slate-800">
             </label>
@@ -2450,7 +2454,7 @@
         } };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261218.30').then((module) => {
+    import('./community.js?v=20261218.31').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
