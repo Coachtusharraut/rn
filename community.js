@@ -1173,12 +1173,12 @@ function getNextCoachChallengeDay() {
   return 21;
 }
 function getCoachChallengeResources(day) {
-  const lines = String(day?.content || "").split(/\\r?\\n/);
+  const lines = String(day?.content || "").split(/\r?\n/);
   const resources = [];
   const instructions = [];
   let lastLabel = "";
   lines.forEach(function (line) {
-    const matches = Array.from(line.matchAll(/https?:\\/\\/[^\\s]+/gi));
+    const matches = Array.from(line.matchAll(/https?:\/\/[^\s]+/gi));
     if (!matches.length) {
       instructions.push(line);
       if (line.trim()) lastLabel = line.trim();
@@ -1189,15 +1189,15 @@ function getCoachChallengeResources(day) {
       let url = String(match[0] || "").replace(/[),.;!?]+$/g, "");
       const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ""; } })();
       let type = "link";
-      if (youtubeEmbed(url) || /\\.(mp4|webm|mov)(?:\\?|$)/i.test(url)) type = "video";
-      else if (/amazon\\.|amzn\\.to/i.test(host)) type = "book";
+      if (youtubeEmbed(url) || /\.(mp4|webm|mov)(?:\?|$)/i.test(url)) type = "video";
+      else if (/amazon\.|amzn\.to/i.test(host)) type = "book";
       else if (host.includes("chat.whatsapp.com")) type = "whatsapp";
       else if (host.includes("drive.google.com") || host.includes("docs.google.com")) type = "document";
-      let label = lastLabel.replace(/^([0-9]+[.)]\\s*|[📌✅👉⭐🎯⏰✨💡🚀📖💼🧠💊💰🤝]+\\s*)/u, "").replace(/[:：]+$/g, "").trim();
+      let label = lastLabel.replace(/^([0-9]+[.)]\s*|[📌✅👉⭐🎯⏰✨💡🚀📖💼🧠💊💰🤝]+\s*)/u, "").replace(/[:：]+$/g, "").trim();
       if (type === "book") {
         try {
           const slug = new URL(url).pathname.split("/").filter(Boolean)[0] || "";
-          if (slug && slug.toLowerCase() !== "dp") label = decodeURIComponent(slug).replace(/[-_]+/g, " ").replace(/\\b\\w/g, function (ch) { return ch.toUpperCase(); });
+          if (slug && slug.toLowerCase() !== "dp") label = decodeURIComponent(slug).replace(/[-_]+/g, " ").replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
         } catch (_) {}
       }
       if (!label || /^(english|hindi|optional|bonus|pdf link|link|video|videos)$/i.test(label)) label = type === "book" ? "Book recommendation" : type === "video" ? "Learning video " + (resources.filter(x => x.type === "video").length + 1) : type === "whatsapp" ? "WhatsApp group" : "Learning resource";
@@ -1206,7 +1206,7 @@ function getCoachChallengeResources(day) {
     });
     if (remainder.trim()) instructions.push(remainder.trim());
   });
-  return { resources:resources, instructions:instructions.join("\\n").replace(/\\n{3,}/g, "\\n\\n").trim() };
+  return { resources:resources, instructions:instructions.join("\n").replace(/\n{3,}/g, "\n\n").trim() };
 }
 function getCoachDayWatchedSeconds(day) {
   const parsed = getCoachChallengeResources(day);
