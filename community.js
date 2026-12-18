@@ -38,6 +38,7 @@ let coachChallengeProgress = { uid: "", days: {} };
 let activeCoachChallengeDay = 1;
 let coachChallengeWriteBusy = false;
 let coachChallengeNotice = "";
+let coachChallengeBookLanguage = "english";
 let quizDrafts = [];
 let selectedQuizResourceId = "";
 let selectedQuizNotes = "";
@@ -331,7 +332,8 @@ function normalizeRoadmap(source) {
       title: String(saved?.title ?? fallback.title),
       theme: String(saved?.theme ?? fallback.theme),
       content: String(saved?.content ?? fallback.content),
-      completionMinutes: Math.min(180, Math.max(1, Number(saved?.completionMinutes ?? fallback.completionMinutes ?? 10) || 10))
+      completionMinutes: Math.min(180, Math.max(1, Number(saved?.completionMinutes ?? fallback.completionMinutes ?? 10) || 10)),
+      buttonOverrides: Array.isArray(saved?.buttonOverrides) ? saved.buttonOverrides.map(item => ({ label:String(item?.label || "").slice(0,60), action:String(item?.action || "auto").toLowerCase() })) : (Array.isArray(fallback.buttonOverrides) ? fallback.buttonOverrides : [])
     };
   });
 }
@@ -1216,9 +1218,14 @@ function getCoachChallengeResources(day) {
         type === "whatsapp" ? "WhatsApp group" :
         type === "document" ? "Learning document" : "Learning resource";
     }
+    const override = Array.isArray(day?.buttonOverrides) ? (day.buttonOverrides[resources.length] || {}) : {};
+    const allowedActions = ["auto","video","audio","book","whatsapp","document","link"];
+    const requestedAction = String(override.action || "auto").toLowerCase();
+    const finalType = allowedActions.includes(requestedAction) && requestedAction !== "auto" ? requestedAction : type;
     const resource = {
       id:"coach_challenge_day_" + Number(day.day) + "_resource_" + resources.length,
-      label:label.slice(0,120), url:cleanUrl, type:type, language:language
+      label:label.slice(0,120), url:cleanUrl, type:finalType, language:language,
+      buttonText:String(override.label || "").trim().slice(0,60)
     };
     const resourceIndex = resources.push(resource) - 1;
     items.push({ kind:"resource", resource:resource, index:resourceIndex });
@@ -1326,10 +1333,10 @@ async function completeCoachChallengeDay(dayNumber, method) {
 function getCoachChallengeResourceAction(resource, index, day) {
   const title = safe(resource.label);
   if (resource.type === "video") {
-    return '<button type="button" onclick="openCoachChallengeVideo(' + Number(day.day) + ',' + index + ')" class="shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 text-[10px] font-extrabold text-white">▶ Watch</button>';
+    return '<button type="button" onclick="openCoachChallengeVideo(' + Number(day.day) + ',' + index + ')" class="shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 text-[10px] font-extrabold text-white">▶ ' + safe(resource.buttonText || "Watch") + '</button>';
   }
   if (resource.type === "audio") {
-    return '<button type="button" onclick="openCoachChallengeAudio(' + Number(day.day) + ',' + index + ')" class="shrink-0 rounded-lg bg-violet-700 px-3 py-1.5 text-[10px] font-extrabold text-white">▶ Listen</button>';
+    return '<button type="button" onclick="openCoachChallengeAudio(' + Number(day.day) + ',' + index + ')" class="shrink-0 rounded-lg bg-violet-700 px-3 py-1.5 text-[10px] font-extrabold text-white">▶ ' + safe(resource.buttonText || "Listen") + '</button>';
   }
   const actions = {
     book:["Order book","📚"],
@@ -1338,7 +1345,8 @@ function getCoachChallengeResourceAction(resource, index, day) {
     link:["Open link","↗"]
   };
   const action = actions[resource.type] || actions.link;
-  return '<a href="' + safe(resource.url) + '" target="_blank" rel="noopener noreferrer" class="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-800">' + action[0] + ' ' + action[1] + '</a>';
+  const buttonText = safe(resource.buttonText || action[0]);
+  return '<a href="' + safe(resource.url) + '" target="_blank" rel="noopener noreferrer" class="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-800">' + buttonText + ' ' + action[1] + '</a>';
 }
 function renderCoachChallenge() {
   const root = document.getElementById("coach-challenge-content");
@@ -1356,7 +1364,10 @@ function renderCoachChallenge() {
   const targetSeconds = Math.max(1, Number(day.completionMinutes || 10)) * 60;
   const videoCount = parsed.resources.filter(item => item.type === "video").length;
   const watchedMinutes = Math.min(day.completionMinutes, Math.floor(watchedSeconds / 60));
-  const contentHtml = parsed.items.map(item => {
+  const availableBookLanguages = [...new Set(parsed.resources.filter(item => item.type === "book").map(item => item.language).filter(Boolean))];
+  if (availableBookLanguages.length > 1 && !availableBookLanguages.includes(coachChallengeBookLanguage)) coachChallengeBookLanguage = availableBookLanguages[0];
+  const visibleItems = parsed.items.filter(item => item.kind !== "resource" || item.resource.type !== "book" || availableBookLanguages.length < 2 || item.resource.language === coachChallengeBookLanguage);
+  const contentHtml = visibleItems.map(item => {
     if (item.kind === "space") return '<div class="h-1"></div>';
     if (item.kind === "text") {
       const value = safe(item.text);
@@ -1383,8 +1394,12 @@ function renderCoachChallenge() {
     ? '<div class="mt-2 flex items-center justify-between gap-2 text-[9px] text-sky-800"><span>Video watch time</span><b>' + watchedMinutes + ' / ' + day.completionMinutes + ' min</b></div><div class="mt-1 h-1 overflow-hidden rounded-full bg-sky-50"><div class="h-full rounded-full bg-sky-500" style="width:' + Math.min(100, Math.round(watchedSeconds / targetSeconds * 100)) + '%"></div></div><div class="mt-1 text-[9px] text-slate-500">Watch ' + day.completionMinutes + ' minutes, or mark the day done after completing the tasks.</div>'
     : '<div class="mt-2 text-[9px] text-slate-500">Complete the tasks, then mark this day done to continue.</div>';
 
+  const bookLanguageChoice = availableBookLanguages.length > 1
+    ? '<div class="mb-2 flex items-center gap-2 text-[10px]"><span class="font-semibold text-slate-600">Book language:</span><button type="button" onclick="setCoachChallengeBookLanguage(\'english\')" class="rounded-md px-2.5 py-1 ' + (coachChallengeBookLanguage === "english" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800") + '">English</button><button type="button" onclick="setCoachChallengeBookLanguage(\'hindi\')" class="rounded-md px-2.5 py-1 ' + (coachChallengeBookLanguage === "hindi" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800") + '">हिन्दी</button></div>'
+    : "";
   root.innerHTML =
     '<div class="mb-3"><div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Day ' + day.day + ' of 21</div><h3 class="mt-0.5 text-sm font-extrabold leading-snug text-emerald-950">' + safe(day.theme || day.title) + '</h3></div>' +
+    bookLanguageChoice +
     '<div class="space-y-0.5">' + (contentHtml || '<div class="text-[11px] text-slate-500">No tasks have been added for this day yet.</div>') + '</div>' +
     watchLine +
     '<div class="mt-3 flex items-center gap-2 border-t border-emerald-100 pt-2">' +
@@ -1405,6 +1420,10 @@ window.openCoachChallenge = function () {
 };
 window.closeCoachChallenge = function () {
   document.getElementById("modal-coach-challenge")?.classList.add("hidden");
+};
+window.setCoachChallengeBookLanguage = function(language) {
+  coachChallengeBookLanguage = String(language || "").toLowerCase() === "hindi" ? "hindi" : "english";
+  renderCoachChallenge();
 };
 window.selectCoachChallengeDay = function (dayNumber) {
   const day = Math.max(1, Math.min(21, Number(dayNumber) || 1));
@@ -1541,6 +1560,8 @@ function renderAdminRoadmapDay() {
   if (theme) theme.value = day.theme || "";
   if (content) content.value = day.content || "";
   if (minutes) minutes.value = String(day.completionMinutes || 10);
+  const buttons = document.getElementById("hub-roadmap-buttons");
+  if (buttons) buttons.value = (day.buttonOverrides || []).map(item => String(item.label || "") + " | " + String(item.action || "auto")).join("\n");
 }
 window.saveAdminRoadmapDay = async function () {
   if (!isAdmin() || !db()) return;
@@ -1548,10 +1569,16 @@ window.saveAdminRoadmapDay = async function () {
   const theme = String(document.getElementById("hub-roadmap-theme")?.value || "").trim();
   const content = String(document.getElementById("hub-roadmap-content")?.value || "").trim();
   const completionMinutes = Math.min(180, Math.max(1, Number(document.getElementById("hub-roadmap-minutes")?.value || 10) || 10));
+  const buttonOverrides = String(document.getElementById("hub-roadmap-buttons")?.value || "").split(/\r?\n/).map(line => {
+    const parts = line.split("|");
+    const label = String(parts[0] || "").trim().slice(0,60);
+    const action = String(parts[1] || "auto").trim().toLowerCase();
+    return label || (action && action !== "auto") ? { label:label, action:["auto","video","audio","book","whatsapp","document","link"].includes(action) ? action : "auto" } : null;
+  }).filter(Boolean);
   const status = document.getElementById("hub-roadmap-status");
   if (!title || !content) { if (status) status.textContent = "Add a day title and the day’s instructions before saving."; return; }
   const next = normalizeRoadmap(roadmapDays);
-  next[adminRoadmapDay - 1] = { day: adminRoadmapDay, title: title.slice(0,100), theme: theme.slice(0,180), content: content.slice(0,12000), completionMinutes: completionMinutes };
+  next[adminRoadmapDay - 1] = { day: adminRoadmapDay, title: title.slice(0,100), theme: theme.slice(0,180), content: content.slice(0,12000), completionMinutes: completionMinutes, buttonOverrides: buttonOverrides };
   try {
     if (status) status.textContent = "Saving Day " + adminRoadmapDay + "…";
     await setDoc(baseDoc("eagle_config", "coach_roadmap"), { days: next, updatedAt: Date.now(), updatedBy: uid });
