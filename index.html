@@ -2443,7 +2443,7 @@
         } };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261218.coach-challenge').then((module) => {
+    import('./community.js?v=20261218.27').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
