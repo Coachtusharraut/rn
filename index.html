@@ -1234,6 +1234,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
             <span id="notification-badge" class="hidden absolute top-0.5 right-0.5 min-w-[8px] h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
           </button>
+          <button id="coach-challenge-button" type="button" onclick="openCoachChallenge()" aria-label="New here? Start the 21-Day Coach Challenge" title="New here? 21-Day Coach Challenge" class="h-8 rounded-full border border-emerald-200 bg-emerald-50 px-2 flex items-center justify-center gap-1 text-[10px] font-black text-emerald-800 shadow-sm">🌱 <span>Start</span></button>
           <button id="info-centre-button" type="button" onclick="openInformationCentre()" aria-label="Information Centre" title="Information Centre" class="w-8 h-8 rounded-full border border-amber-300 bg-white text-emerald-800 flex items-center justify-center text-sm font-black shadow-sm">i</button>
           <button onclick="switchTab('profile')" class="w-8 h-8 rounded-full p-0.5 gold-gradient shadow">
             <img id="header-avatar" src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80" class="w-full h-full rounded-full object-cover bg-navy-900" alt="Profile" />
@@ -1687,6 +1688,17 @@
       </div>
     </div>
 
+    <!-- Separate beginner journey: 21-Day Coach Challenge -->
+    <div id="modal-coach-challenge" class="hidden fixed inset-0 z-[88] bg-black/65 backdrop-blur-sm flex items-center justify-center p-2">
+      <section class="w-full max-w-[520px] h-[94dvh] max-h-[94dvh] rounded-3xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
+        <header class="shrink-0 flex items-center justify-between gap-3 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-white to-amber-50 px-4 py-3">
+          <div class="min-w-0"><div class="text-[9px] font-black tracking-[.16em] text-emerald-700">NEW TO RESHAPENATION?</div><div class="text-base font-black text-emerald-950">🌱 21-Day Coach Challenge</div><div class="text-[9px] text-emerald-700">Your friendly step-by-step beginner journey</div></div>
+          <button type="button" onclick="closeCoachChallenge()" aria-label="Close 21-Day Coach Challenge" class="h-9 w-9 shrink-0 rounded-full bg-white text-emerald-950 shadow">×</button>
+        </header>
+        <div id="coach-challenge-content" class="min-h-0 flex-1 overflow-y-auto p-3"><div class="rounded-xl bg-emerald-50 p-4 text-center text-xs text-emerald-800">Preparing your beginner journey…</div></div>
+      </section>
+    </div>
+
     <!-- Information Centre -->
     <div id="modal-info-centre" class="hidden fixed inset-0 z-[97] bg-black/65 backdrop-blur-sm flex items-center justify-center p-3">
       <section class="w-full max-w-[460px] max-h-[88dvh] rounded-2xl bg-[#FFFEF8] shadow-2xl overflow-hidden flex flex-col">
@@ -2008,7 +2020,7 @@
           </section>
           <section class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
             <div class="text-sm font-black text-emerald-950">🗺️ Beginner Roadmap Editor</div>
-            <p class="text-[9px] leading-relaxed text-emerald-800">Edit any of the 21 days. Changes appear immediately in the Information Centre for all members.</p>
+            <p class="text-[9px] leading-relaxed text-emerald-800">Edit all 21 days here. Members see your updates in the separate 🌱 Start Here beginner challenge. The next day stays locked until the current day is completed.</p>
             <label class="block text-[10px] font-extrabold text-emerald-950">Select day
               <select id="hub-roadmap-day" onchange="loadAdminRoadmapDay(this.value)" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-xs text-slate-800"></select>
             </label>
@@ -2020,6 +2032,9 @@
             </label>
             <label class="block text-[10px] font-extrabold text-emerald-950">Tasks, links, bonus work & submission instructions
               <textarea id="hub-roadmap-content" rows="11" maxlength="12000" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-[10px] leading-relaxed text-slate-800"></textarea>
+            </label>
+            <label class="block text-[10px] font-extrabold text-emerald-950">Minimum video watch time to unlock the next day (minutes)
+              <input id="hub-roadmap-minutes" type="number" min="1" max="180" step="1" value="10" class="mt-1 w-full rounded-lg border border-amber-200 bg-white p-2 text-xs text-slate-800">
             </label>
             <button type="button" onclick="saveAdminRoadmapDay()" class="w-full rounded-lg bg-emerald-700 py-2.5 text-xs font-black text-white">Save this roadmap day</button>
             <div id="hub-roadmap-status" class="text-center text-[9px] text-emerald-800"></div>
@@ -2428,7 +2443,7 @@
         } };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261217.26').then((module) => {
+    import('./community.js?v=20261218.coach-challenge').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
@@ -3958,7 +3973,7 @@
     }
 
     // ---------- TV watch-time tracking ----------
-    function getTVCompletionSeconds() { return Math.max(1,Number(state.tvWatchMinutes || 10))*60; }
+    function getTVCompletionSeconds() { return Math.max(1,Number(currentActivity?.option?.challengeWatchMinutes || state.tvWatchMinutes || 10))*60; }
 
     function formatWatchTime(seconds) {
       const value = Math.max(0,Math.floor(seconds || 0));
@@ -4005,10 +4020,11 @@
       } catch (err) {
         console.warn('TV watch progress could not be saved:',err);
       }
+      if (currentActivity?.noPlaybackXP) window.refreshCoachChallengeWatchProgress?.();
     }
 
     async function awardPlaybackMinuteXP() {
-      if (!currentActivity?.isTimeRewarded || !state.user) return 0;
+      if (!currentActivity?.isTimeRewarded || !state.user || currentActivity.noPlaybackXP) return 0;
       const watchedMinutes = Math.floor(Number(currentActivity.watchSeconds || 0) / 60);
       const existing = state.profile.tvWatchProgress?.[currentActivity.option.id || currentActivity.taskId] || {};
       const sessionId = String(currentActivity.watchSessionId || '');
@@ -4041,9 +4057,9 @@
       const message = document.getElementById('tv-watch-message');
       if (time) time.textContent = `${formatWatchTime(seconds)} / ${formatWatchTime(targetSeconds)}`;
       if (bar) bar.style.width = `${pct}%`;
-      if (message) message.textContent = seconds >= targetSeconds
-        ? `Goal reached · ${Math.floor(seconds/60)} XP earned · keep playing to earn more.`
-        : `1 XP per full minute · ${Math.floor(seconds/60)} XP earned · ${formatWatchTime(targetSeconds-seconds)} to goal.`;
+      if (message) message.textContent = currentActivity?.noPlaybackXP
+        ? (seconds >= targetSeconds ? `Watch milestone reached · ${formatWatchTime(seconds)} recorded.` : `${formatWatchTime(seconds)} watched · ${formatWatchTime(targetSeconds-seconds)} more to this video’s 10-minute milestone.`)
+        : (seconds >= targetSeconds ? `Goal reached · ${Math.floor(seconds/60)} XP earned · keep playing to earn more.` : `1 XP per full minute · ${Math.floor(seconds/60)} XP earned · ${formatWatchTime(targetSeconds-seconds)} to goal.`);
     }
 
     async function markTVGoalReached() {
@@ -4052,6 +4068,13 @@
       activity.goalReached = true;
       await awardPlaybackMinuteXP();
       await saveTVWatchProgress(true,false);
+      if (activity.noPlaybackXP) {
+        const hint = document.getElementById('media-completion-hint');
+        if (hint) hint.textContent = '✅ The 10-minute viewing milestone is saved for your 21-Day Coach Challenge.';
+        window.refreshCoachChallengeWatchProgress?.();
+        showToast('10-minute learning milestone saved · no XP is added here', '🌱');
+        return;
+      }
       if (activity.taskId === 'drberg') {
         if (!state.profile.completedTasks?.drberg) {
           await window.toggleTask('drberg');
@@ -4155,12 +4178,14 @@
       }
       window.closeTaskOptions();
        const isTV = suppliedOption?.isTV === true || taskId === 'tv_library';
+       const isChallengeVideo = taskId === 'coach_challenge' && suppliedOption?.challengeWatchTracking === true;
        const hasTrackablePlayer = !!(getYoutubeId(option.url) || isDirectAudio(option.url) || isDirectVideo(option.url));
-       const isTimeRewarded = (isTV || taskId === 'drberg') && hasTrackablePlayer;
+       const isTimeRewarded = (isTV || taskId === 'drberg' || isChallengeVideo) && hasTrackablePlayer;
        const savedWatch = state.profile.tvWatchProgress?.[option.id] || {};
        currentActivity = {
          taskId, option,
          isTV, isTimeRewarded,
+         noPlaybackXP:isChallengeVideo,
          trackCompletion:isTimeRewarded || (!!foundTask && suppliedOption?.trackCompletion !== false),
          // Every opening is a fresh viewing session: each new full minute can earn 1 XP again.
          watchSessionId: String(Date.now()) + '_' + Math.random().toString(36).slice(2,10),
@@ -4175,7 +4200,7 @@
       document.getElementById('media-subtitle').textContent = getMissionDisplayTitle(task);
       document.getElementById('activity-player-wrap').innerHTML = '<div class="p-4 text-center text-xs text-slate-300">Loading your resource…</div>';
        document.getElementById('media-completion-hint').textContent = isTimeRewarded
-         ? `Earn 1 XP for every full minute of playback. Reach ${Number(state.tvWatchMinutes || 10)} minutes or finish the resource to complete it.`
+         ? (isChallengeVideo ? `Watch at least ${Number(suppliedOption?.challengeWatchMinutes || 10)} minutes of this video. Challenge viewing is tracked separately and does not add mission XP.` : `Earn 1 XP for every full minute of playback. Reach ${Number(state.tvWatchMinutes || 10)} minutes or finish the resource to complete it.`)
          : isTV ? 'Open this resource to learn. Playback time is not measurable for this format.' : 'Finish the video or audio to complete this mission.';
        const watchStatus = document.getElementById('tv-watch-status');
        watchStatus.classList.toggle('hidden', !isTimeRewarded);
