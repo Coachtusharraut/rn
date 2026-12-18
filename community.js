@@ -34,6 +34,10 @@ let roadmapDays = DEFAULT_ROADMAP;
 let activeRoadmapDay = 1;
 let activeInfoTab = "roadmap";
 let adminRoadmapDay = 1;
+let coachChallengeProgress = { uid: "", days: {} };
+let activeCoachChallengeDay = 1;
+let coachChallengeWriteBusy = false;
+let coachChallengeNotice = "";
 let quizDrafts = [];
 let selectedQuizResourceId = "";
 let selectedQuizNotes = "";
@@ -84,10 +88,14 @@ export function mount(context) {
   const currentUid = user() && user().uid || "";
   if (currentUid && currentUid === uid && unsubs.length) {
     renderCurrent();
+    if (!document.getElementById("modal-coach-challenge")?.classList.contains("hidden")) renderCoachChallenge();
     return;
   }
   stopListeners();
   uid = currentUid;
+  coachChallengeProgress = { uid: currentUid, days: {} };
+  coachChallengeNotice = "";
+  activeCoachChallengeDay = 1;
   posts = [];
   communityNotifications = [];
   quizAttempts = [];
@@ -124,9 +132,15 @@ export function mount(context) {
       const data = snap.exists() ? snap.data() : {};
       roadmapDays = normalizeRoadmap(data.days);
       window.__rnRoadmapData = roadmapDays;
-      if (!document.getElementById("modal-info-centre")?.classList.contains("hidden") && activeInfoTab === "roadmap") renderInfoCentre();
+      if (!document.getElementById("modal-coach-challenge")?.classList.contains("hidden")) renderCoachChallenge();
       if (document.getElementById("hub-roadmap-day")) renderAdminRoadmapDay();
     }, function (err) { console.error("Roadmap listener:", err); }));
+    const coachProgressRef = doc(db(), "artifacts", appId(), "private_user_meta", uid, "coach_challenge_progress", "progress");
+    unsubs.push(onSnapshot(coachProgressRef, function (snap) {
+      const data = snap.exists() ? snap.data() : {};
+      coachChallengeProgress = { uid: uid, days: data.days && typeof data.days === "object" ? data.days : {}, updatedAt: Number(data.updatedAt || 0) };
+      if (!document.getElementById("modal-coach-challenge")?.classList.contains("hidden")) renderCoachChallenge();
+    }, function (err) { console.error("Coach Challenge progress listener:", err); }));
     unsubs.push(onSnapshot(baseDoc("eagle_config", "community_games"), function (snap) {
       if (snap.exists()) gameConfig = Object.assign({}, gameConfig, snap.data());
       if (currentView === "games") renderCurrent();
@@ -316,7 +330,8 @@ function normalizeRoadmap(source) {
       day: dayNumber,
       title: String(saved?.title ?? fallback.title),
       theme: String(saved?.theme ?? fallback.theme),
-      content: String(saved?.content ?? fallback.content)
+      content: String(saved?.content ?? fallback.content),
+      completionMinutes: Math.min(180, Math.max(1, Number(saved?.completionMinutes ?? fallback.completionMinutes ?? 10) || 10))
     };
   });
 }
@@ -1141,27 +1156,217 @@ function renderInfoCentre() {
   const data = window.__rnInfoCentreData || DEFAULT_INFO;
   const root = document.getElementById("info-centre-content");
   if (!root) return;
-  const tabs = '<div class="grid grid-cols-2 gap-1 rounded-xl bg-emerald-50 p-1 mb-3"><button onclick="showInfoCentreTab(\'roadmap\')" class="rounded-lg py-2 text-[10px] font-black ' + (activeInfoTab === "roadmap" ? "bg-white text-emerald-950 shadow-sm" : "text-emerald-700") + '">21-Day Roadmap</button><button onclick="showInfoCentreTab(\'guide\')" class="rounded-lg py-2 text-[10px] font-black ' + (activeInfoTab === "guide" ? "bg-white text-emerald-950 shadow-sm" : "text-emerald-700") + '">Member Guide</button></div>';
-  if (activeInfoTab === "guide") {
-    const embed = youtubeEmbed(data.videoUrl);
-    root.innerHTML = tabs +
-      (embed ? '<div class="mb-3 overflow-hidden rounded-xl bg-black aspect-video"><iframe class="w-full h-full" src="' + safe(embed) + '" title="RN Champions introduction" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' : '<div class="mb-3 rounded-xl bg-emerald-50 p-4 text-center text-xs text-emerald-800">The introduction video will be added soon.</div>') +
-      '<div class="rounded-xl bg-emerald-50 p-3 mb-3"><div class="text-sm font-black text-emerald-950">Welcome to RN Champions</div><div class="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-emerald-800">' + safe(data.introText || "") + '</div></div><div class="rounded-xl border border-emerald-100 bg-white p-3"><div class="text-sm font-black text-emerald-950 mb-2">Complete Member Guide</div><div class="whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-700">' + linkedText(data.documentation || "") + '</div></div>';
+  const embed = youtubeEmbed(data.videoUrl);
+  root.innerHTML =
+    (embed ? '<div class="mb-3 overflow-hidden rounded-xl bg-black aspect-video"><iframe class="w-full h-full" src="' + safe(embed) + '" title="RN Champions introduction" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>' : '<div class="mb-3 rounded-xl bg-emerald-50 p-4 text-center text-xs text-emerald-800">The introduction video will be added soon.</div>') +
+    '<div class="rounded-xl bg-emerald-50 p-3 mb-3"><div class="text-sm font-black text-emerald-950">Welcome to RN Champions</div><div class="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-emerald-800">' + safe(data.introText || "") + '</div></div><div class="rounded-xl border border-emerald-100 bg-white p-3"><div class="text-sm font-black text-emerald-950 mb-2">Complete Member Guide</div><div class="whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-700">' + linkedText(data.documentation || "") + '</div></div>';
+}
+
+function getCoachChallengeProgressDays() {
+  return coachChallengeProgress && coachChallengeProgress.days && typeof coachChallengeProgress.days === "object" ? coachChallengeProgress.days : {};
+}
+function isCoachChallengeDayComplete(dayNumber) {
+  return !!getCoachChallengeProgressDays()[String(dayNumber)]?.completed;
+}
+function getNextCoachChallengeDay() {
+  for (let day = 1; day <= 21; day++) if (!isCoachChallengeDayComplete(day)) return day;
+  return 21;
+}
+function getCoachChallengeResources(day) {
+  const lines = String(day?.content || "").split(/\\r?\\n/);
+  const resources = [];
+  const instructions = [];
+  let lastLabel = "";
+  lines.forEach(function (line) {
+    const matches = Array.from(line.matchAll(/https?:\\/\\/[^\\s]+/gi));
+    if (!matches.length) {
+      instructions.push(line);
+      if (line.trim()) lastLabel = line.trim();
+      return;
+    }
+    let remainder = line;
+    matches.forEach(function (match) {
+      let url = String(match[0] || "").replace(/[),.;!?]+$/g, "");
+      const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ""; } })();
+      let type = "link";
+      if (youtubeEmbed(url) || /\\.(mp4|webm|mov)(?:\\?|$)/i.test(url)) type = "video";
+      else if (/amazon\\.|amzn\\.to/i.test(host)) type = "book";
+      else if (host.includes("chat.whatsapp.com")) type = "whatsapp";
+      else if (host.includes("drive.google.com") || host.includes("docs.google.com")) type = "document";
+      let label = lastLabel.replace(/^([0-9]+[.)]\\s*|[📌✅👉⭐🎯⏰✨💡🚀📖💼🧠💊💰🤝]+\\s*)/u, "").replace(/[:：]+$/g, "").trim();
+      if (type === "book") {
+        try {
+          const slug = new URL(url).pathname.split("/").filter(Boolean)[0] || "";
+          if (slug && slug.toLowerCase() !== "dp") label = decodeURIComponent(slug).replace(/[-_]+/g, " ").replace(/\\b\\w/g, function (ch) { return ch.toUpperCase(); });
+        } catch (_) {}
+      }
+      if (!label || /^(english|hindi|optional|bonus|pdf link|link|video|videos)$/i.test(label)) label = type === "book" ? "Book recommendation" : type === "video" ? "Learning video " + (resources.filter(x => x.type === "video").length + 1) : type === "whatsapp" ? "WhatsApp group" : "Learning resource";
+      resources.push({ id:"coach_challenge_day_" + Number(day.day) + "_resource_" + resources.length, label:label.slice(0,120), url:url, type:type });
+      remainder = remainder.replace(match[0], "");
+    });
+    if (remainder.trim()) instructions.push(remainder.trim());
+  });
+  return { resources:resources, instructions:instructions.join("\\n").replace(/\\n{3,}/g, "\\n\\n").trim() };
+}
+function getCoachDayWatchedSeconds(day) {
+  const parsed = getCoachChallengeResources(day);
+  const watch = ctx?.state?.profile?.tvWatchProgress || {};
+  return parsed.resources.filter(function (item) { return item.type === "video"; }).reduce(function (sum, item) {
+    return sum + Math.max(0, Number(watch[item.id]?.seconds || 0));
+  }, 0);
+}
+function coachChallengeProgressDoc() {
+  return doc(db(), "artifacts", appId(), "private_user_meta", uid, "coach_challenge_progress", "progress");
+}
+async function completeCoachChallengeDay(dayNumber, method) {
+  const day = Math.max(1, Math.min(21, Number(dayNumber) || 1));
+  if (!uid || coachChallengeWriteBusy || isCoachChallengeDayComplete(day)) return false;
+  if (day > getNextCoachChallengeDay()) return false;
+  coachChallengeWriteBusy = true;
+  const previous = coachChallengeProgress;
+  const nextDays = Object.assign({}, getCoachChallengeProgressDays(), {
+    [String(day)]: { completed:true, completedAt:Date.now(), method:method === "watch" ? "watch" : "manual" }
+  });
+  const next = { uid:uid, days:nextDays, updatedAt:Date.now() };
+  coachChallengeProgress = next;
+  coachChallengeNotice = method === "watch" ? "Great work! Your video learning milestone is complete." : "Day completed. Your next day is now unlocked.";
+  activeCoachChallengeDay = Math.min(21, day + 1);
+  renderCoachChallenge();
+  try {
+    await setDoc(coachChallengeProgressDoc(), next);
+    return true;
+  } catch (err) {
+    console.error("Coach Challenge progress could not be saved:", err);
+    coachChallengeProgress = previous;
+    coachChallengeNotice = "Could not save your progress. Check your connection and try again.";
+    renderCoachChallenge();
+    return false;
+  } finally {
+    coachChallengeWriteBusy = false;
+  }
+}
+function getCoachChallengeResourceCard(resource, index, day) {
+  const safeUrl = safe(resource.url);
+  const title = safe(resource.label);
+  if (resource.type === "video") {
+    return '<article class="rounded-2xl border border-rose-100 bg-white p-3 shadow-sm"><div class="flex items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-lg">▶️</span><div class="min-w-0 flex-1"><div class="text-[9px] font-black text-rose-700">VIDEO LESSON</div><div class="text-xs font-extrabold text-emerald-950">' + title + '</div></div></div><button type="button" onclick="openCoachChallengeVideo(' + Number(day.day) + ',' + index + ')" class="mt-2 w-full rounded-xl bg-rose-600 py-2.5 text-[10px] font-black text-white">▶ Watch video in app</button></article>';
+  }
+  let icon = "🔗", action = "Open resource", eyebrow = "LEARNING RESOURCE";
+  if (resource.type === "book") { icon = "📚"; action = "Order book"; eyebrow = "BOOK RECOMMENDATION"; }
+  else if (resource.type === "whatsapp") { icon = "💬"; action = "Open WhatsApp group"; eyebrow = "COMMUNITY"; }
+  else if (resource.type === "document") { icon = "📄"; action = /pdf/i.test(resource.label) ? "Open PDF" : "Open document"; eyebrow = "READING MATERIAL"; }
+  return '<article class="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm"><div class="flex items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg">' + icon + '</span><div class="min-w-0 flex-1"><div class="text-[9px] font-black text-emerald-700">' + eyebrow + '</div><div class="text-xs font-extrabold text-emerald-950">' + title + '</div></div></div><a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" class="mt-2 flex w-full items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-[10px] font-black text-emerald-800">' + action + ' ↗</a></article>';
+}
+function renderCoachChallenge() {
+  const root = document.getElementById("coach-challenge-content");
+  if (!root) return;
+  const days = normalizeRoadmap(roadmapDays);
+  const nextDay = getNextCoachChallengeDay();
+  if (activeCoachChallengeDay > nextDay && !isCoachChallengeDayComplete(activeCoachChallengeDay)) activeCoachChallengeDay = nextDay;
+  const day = days[activeCoachChallengeDay - 1];
+  if (!day) return;
+  const completedCount = days.filter(function (item) { return isCoachChallengeDayComplete(item.day); }).length;
+  const pct = Math.round(completedCount / 21 * 100);
+  const dayIsComplete = isCoachChallengeDayComplete(day.day);
+  const isLocked = day.day > nextDay && !dayIsComplete;
+  const parsed = getCoachChallengeResources(day);
+  const watchedSeconds = getCoachDayWatchedSeconds(day);
+  const targetSeconds = Math.max(1, Number(day.completionMinutes || 10)) * 60;
+  const videoCount = parsed.resources.filter(function (item) { return item.type === "video"; }).length;
+  const watchedPct = videoCount ? Math.min(100, Math.round(watchedSeconds / targetSeconds * 100)) : 0;
+  const dayTiles = days.map(function (item) {
+    const complete = isCoachChallengeDayComplete(item.day);
+    const locked = item.day > nextDay && !complete;
+    const selected = item.day === day.day;
+    return '<button type="button" ' + (locked ? "disabled" : 'onclick="selectCoachChallengeDay(' + item.day + ')"') + ' class="rounded-xl border p-2 text-left ' + (selected ? "border-amber-400 bg-amber-50 shadow-sm" : complete ? "border-emerald-200 bg-emerald-50" : locked ? "border-slate-100 bg-slate-50 opacity-70" : "border-emerald-100 bg-white") + '"><div class="flex items-center justify-between gap-1"><span class="text-[10px] font-black text-emerald-950">Day ' + item.day + '</span><span class="text-[10px]">' + (complete ? "✅" : locked ? "🔒" : "●") + '</span></div><div class="mt-1 line-clamp-2 text-[9px] leading-snug text-emerald-800">' + safe(item.theme || item.title) + '</div></button>';
+  }).join("");
+  const resourceCards = parsed.resources.map(function (resource, index) { return getCoachChallengeResourceCard(resource, index, day); }).join("");
+  const watchedProgress = videoCount
+    ? '<div class="mt-3 rounded-xl border border-sky-100 bg-sky-50 p-3"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black text-sky-950">🎬 Video learning progress</span><b class="text-[10px] text-sky-800">' + Math.min(Math.floor(watchedSeconds / 60), day.completionMinutes) + ' / ' + day.completionMinutes + ' min</b></div><div class="mt-2 h-2 overflow-hidden rounded-full bg-white"><div class="h-full rounded-full bg-sky-500" style="width:' + watchedPct + '%"></div></div><div class="mt-1 text-[9px] text-sky-800">Watch at least ' + day.completionMinutes + ' minutes across today’s videos, or mark the day complete manually.</div></div>'
+    : '<div class="mt-3 rounded-xl border border-amber-100 bg-amber-50 p-3 text-[10px] leading-relaxed text-amber-900">This day has reading and action items. Complete your work and use “Mark Day Complete” when you are done.</div>';
+  root.innerHTML =
+    '<section class="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div><div class="text-[9px] font-black tracking-[.13em] text-emerald-700">YOUR BEGINNER JOURNEY</div><div class="mt-1 text-sm font-black text-emerald-950">' + completedCount + ' of 21 days completed</div><div class="mt-1 text-[9px] text-emerald-700">One step at a time. Complete today to unlock what comes next.</div></div><div class="rounded-xl bg-white px-3 py-2 text-center shadow-sm"><div class="text-lg font-black text-emerald-800">' + pct + '%</div><div class="text-[8px] font-bold text-emerald-600">PROGRESS</div></div></div><div class="mt-3 h-2 overflow-hidden rounded-full bg-white"><div class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-400" style="width:' + pct + '%"></div></div></section>' +
+    '<div class="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-4">' + dayTiles + '</div>' +
+    '<section class="mt-3 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="text-[9px] font-black tracking-[.13em] text-emerald-600">DAY ' + day.day + ' · ' + (dayIsComplete ? "COMPLETED" : isLocked ? "LOCKED" : "YOUR CURRENT STEP") + '</div><h3 class="mt-1 text-base font-black text-emerald-950">' + safe(day.title) + '</h3><div class="mt-1 text-[10px] font-bold text-emerald-700">' + safe(day.theme) + '</div></div><span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-black text-emerald-800">' + (dayIsComplete ? "✅ Done" : isLocked ? "🔒 Locked" : "🌱 In progress") + '</span></div>' +
+    (parsed.instructions ? '<div class="mt-3 whitespace-pre-wrap break-words rounded-xl bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-slate-700">' + safe(parsed.instructions) + '</div>' : '') +
+    (resourceCards ? '<div class="mt-3 space-y-2"><div class="text-[9px] font-black tracking-[.12em] text-emerald-700">TODAY’S RESOURCES & ACTIONS</div>' + resourceCards + '</div>' : '') +
+    watchedProgress +
+    '<div class="mt-3 grid grid-cols-2 gap-2"><button type="button" onclick="shareCoachChallengeDay(' + day.day + ')" class="rounded-xl border border-sky-200 bg-sky-50 py-2.5 text-[10px] font-black text-sky-800">↗ Share this day</button>' +
+    (dayIsComplete ? '<button type="button" disabled class="rounded-xl bg-emerald-100 py-2.5 text-[10px] font-black text-emerald-800">✅ Completed</button>' : '<button type="button" onclick="markCoachChallengeDayDone()" ' + (isLocked ? "disabled" : "") + ' class="rounded-xl bg-emerald-700 py-2.5 text-[10px] font-black text-white disabled:opacity-40">✓ Mark Day Complete</button>') + '</div>' +
+    '<div class="mt-2 text-center text-[9px] leading-relaxed text-slate-500">Share opens your phone’s share menu. Choose WhatsApp, then select the group or person.</div>' +
+    (coachChallengeNotice ? '<div class="mt-2 rounded-xl bg-amber-50 p-2 text-center text-[10px] font-bold text-amber-900">' + safe(coachChallengeNotice) + '</div>' : '') +
+    '</section>';
+}
+window.openCoachChallenge = function () {
+  const modal = document.getElementById("modal-coach-challenge");
+  if (!modal) return;
+  activeCoachChallengeDay = getNextCoachChallengeDay();
+  coachChallengeNotice = "";
+  modal.classList.remove("hidden");
+  renderCoachChallenge();
+  window.refreshCoachChallengeWatchProgress?.();
+};
+window.closeCoachChallenge = function () {
+  document.getElementById("modal-coach-challenge")?.classList.add("hidden");
+};
+window.selectCoachChallengeDay = function (dayNumber) {
+  const day = Math.max(1, Math.min(21, Number(dayNumber) || 1));
+  if (day > getNextCoachChallengeDay() && !isCoachChallengeDayComplete(day)) return;
+  activeCoachChallengeDay = day;
+  coachChallengeNotice = "";
+  renderCoachChallenge();
+};
+window.openCoachChallengeVideo = function (dayNumber, resourceIndex) {
+  const day = normalizeRoadmap(roadmapDays)[Math.max(0, Math.min(20, Number(dayNumber) - 1))];
+  const resource = getCoachChallengeResources(day).resources[Number(resourceIndex)];
+  if (!resource || resource.type !== "video") return;
+  if (typeof window.openActivityMedia !== "function") {
+    coachChallengeNotice = "The in-app video player is still loading. Please try again.";
+    renderCoachChallenge();
     return;
   }
-  const days = normalizeRoadmap(roadmapDays);
-  const day = days[Math.max(0, Math.min(20, activeRoadmapDay - 1))];
-  const pct = Math.round((day.day / 21) * 100);
-  const options = days.map(function (d) { return '<option value="' + d.day + '" ' + (d.day === day.day ? "selected" : "") + '>Day ' + d.day + '</option>'; }).join("");
-  root.innerHTML = tabs +
-    '<div class="rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50 to-amber-50 p-3"><div class="flex items-center justify-between gap-2"><div><div class="text-[9px] font-black tracking-widest text-emerald-700">BEGINNER TRAINING</div><div class="text-sm font-black text-emerald-950">21-Day Coach Roadmap</div></div><span class="rounded-full bg-white px-3 py-1 text-[10px] font-black text-emerald-800">Day ' + day.day + ' / 21</span></div><div class="mt-3 h-2 rounded-full bg-white"><div class="h-2 rounded-full bg-emerald-500" style="width:' + pct + '%"></div></div><div class="mt-1 text-[9px] text-emerald-700">' + pct + '% of the roadmap</div></div>' +
-    '<div class="mt-3 flex items-center gap-2"><label for="info-roadmap-day" class="text-[10px] font-bold text-emerald-900">Jump to day</label><select id="info-roadmap-day" onchange="selectInfoRoadmapDay(this.value)" class="flex-1 rounded-lg border border-emerald-100 bg-white p-2 text-xs text-emerald-950">' + options + '</select></div>' +
-    '<div class="mt-3 rounded-xl border border-emerald-100 bg-white p-3 shadow-sm"><div class="text-[9px] font-black tracking-widest text-emerald-600">' + safe(day.theme || "Coach Challenge") + '</div><div class="mt-1 text-base font-black text-emerald-950">' + safe(day.title) + '</div><div class="mt-3 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-700">' + linkedText(day.content || "The admin will add this day’s tasks soon.") + '</div></div>' +
-    '<div class="mt-3 grid grid-cols-2 gap-2"><button onclick="selectInfoRoadmapDay(' + Math.max(1, day.day - 1) + ')" ' + (day.day === 1 ? "disabled" : "") + ' class="rounded-lg border border-emerald-200 bg-white py-2.5 text-[10px] font-black text-emerald-800 disabled:opacity-40">← Previous day</button><button onclick="selectInfoRoadmapDay(' + Math.min(21, day.day + 1) + ')" ' + (day.day === 21 ? "disabled" : "") + ' class="rounded-lg bg-emerald-700 py-2.5 text-[10px] font-black text-white disabled:opacity-40">Next day →</button></div>' +
-    '<div class="mt-2 text-center text-[9px] text-slate-500">Follow the day-by-day sequence and submit your work as instructed.</div>';
-}
-window.showInfoCentreTab = function (tab) {
-  activeInfoTab = tab === "guide" ? "guide" : "roadmap";
+  window.openActivityMedia("coach_challenge", resource.id, {
+    id:resource.id, label:resource.label, title:resource.label, type:"video", url:resource.url,
+    challengeWatchTracking:true, challengeWatchMinutes:Math.max(1,Number(day.completionMinutes || 10))
+  });
+};
+window.markCoachChallengeDayDone = function () {
+  completeCoachChallengeDay(activeCoachChallengeDay, "manual");
+};
+window.shareCoachChallengeDay = async function (dayNumber) {
+  const day = normalizeRoadmap(roadmapDays)[Math.max(0, Math.min(20, Number(dayNumber) - 1))];
+  if (!day) return;
+  const message = "🌱 21-DAY COACH CHALLENGE\nDAY " + day.day + ": " + day.title + "\n" + day.theme + "\n\n" + day.content + "\n\nLet’s complete today’s step together!";
+  try {
+    if (navigator.share) await navigator.share({ title:"21-Day Coach Challenge · Day " + day.day, text:message });
+    else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(message);
+      coachChallengeNotice = "Day message copied. Open WhatsApp and paste it into your group.";
+      renderCoachChallenge();
+    } else {
+      window.prompt("Copy today’s challenge message:", message);
+    }
+  } catch (err) {
+    if (err && err.name !== "AbortError") {
+      coachChallengeNotice = "Could not open the share menu. Please try again.";
+      renderCoachChallenge();
+    }
+  }
+};
+window.refreshCoachChallengeWatchProgress = function () {
+  const day = normalizeRoadmap(roadmapDays)[Math.max(0, Math.min(20, activeCoachChallengeDay - 1))];
+  if (!day || isCoachChallengeDayComplete(day.day)) return;
+  const videoCount = getCoachChallengeResources(day).resources.filter(function (item) { return item.type === "video"; }).length;
+  const watched = getCoachDayWatchedSeconds(day);
+  const required = Math.max(1, Number(day.completionMinutes || 10)) * 60;
+  if (videoCount && watched >= required) {
+    completeCoachChallengeDay(day.day, "watch");
+    return;
+  }
+  if (!document.getElementById("modal-coach-challenge")?.classList.contains("hidden")) renderCoachChallenge();
+};
+window.showInfoCentreTab = function () {
+  activeInfoTab = "guide";
   renderInfoCentre();
 };
 window.selectInfoRoadmapDay = function (day) {
@@ -1224,28 +1429,31 @@ function renderAdminRoadmapDay() {
   const title = document.getElementById("hub-roadmap-title");
   const theme = document.getElementById("hub-roadmap-theme");
   const content = document.getElementById("hub-roadmap-content");
+  const minutes = document.getElementById("hub-roadmap-minutes");
   const select = document.getElementById("hub-roadmap-day");
   if (select) select.value = String(adminRoadmapDay);
   if (title) title.value = day.title || "";
   if (theme) theme.value = day.theme || "";
   if (content) content.value = day.content || "";
+  if (minutes) minutes.value = String(day.completionMinutes || 10);
 }
 window.saveAdminRoadmapDay = async function () {
   if (!isAdmin() || !db()) return;
   const title = String(document.getElementById("hub-roadmap-title")?.value || "").trim();
   const theme = String(document.getElementById("hub-roadmap-theme")?.value || "").trim();
   const content = String(document.getElementById("hub-roadmap-content")?.value || "").trim();
+  const completionMinutes = Math.min(180, Math.max(1, Number(document.getElementById("hub-roadmap-minutes")?.value || 10) || 10));
   const status = document.getElementById("hub-roadmap-status");
   if (!title || !content) { if (status) status.textContent = "Add a day title and the day’s instructions before saving."; return; }
   const next = normalizeRoadmap(roadmapDays);
-  next[adminRoadmapDay - 1] = { day: adminRoadmapDay, title: title.slice(0,100), theme: theme.slice(0,180), content: content.slice(0,12000) };
+  next[adminRoadmapDay - 1] = { day: adminRoadmapDay, title: title.slice(0,100), theme: theme.slice(0,180), content: content.slice(0,12000), completionMinutes: completionMinutes };
   try {
     if (status) status.textContent = "Saving Day " + adminRoadmapDay + "…";
     await setDoc(baseDoc("eagle_config", "coach_roadmap"), { days: next, updatedAt: Date.now(), updatedBy: uid });
     roadmapDays = next;
     window.__rnRoadmapData = roadmapDays;
     if (status) status.textContent = "Day " + adminRoadmapDay + " saved. Members will see the update immediately.";
-    if (activeInfoTab === "roadmap" && !document.getElementById("modal-info-centre")?.classList.contains("hidden")) renderInfoCentre();
+    if (!document.getElementById("modal-coach-challenge")?.classList.contains("hidden")) renderCoachChallenge();
   } catch (err) {
     console.error("Could not save roadmap day:", err);
     if (status) status.textContent = "Could not save. Check administrator access.";
