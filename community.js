@@ -1175,39 +1175,116 @@ function getNextCoachChallengeDay() {
 function getCoachChallengeResources(day) {
   const lines = String(day?.content || "").split(/\r?\n/);
   const resources = [];
-  const instructions = [];
-  let lastLabel = "";
-  lines.forEach(function (line) {
-    const matches = Array.from(line.matchAll(/https?:\/\/[^\s]+/gi));
-    if (!matches.length) {
-      instructions.push(line);
-      if (line.trim()) lastLabel = line.trim();
-      return;
+  const items = [];
+  let language = "";
+  let languageBookIndex = 0;
+  let bookTitles = [];
+  let lastText = "";
+
+  function resourceType(url, label) {
+    let host = "";
+    try { host = new URL(url).hostname.toLowerCase(); } catch (_) {}
+    if (youtubeEmbed(url) || /\.(mp4|webm|mov)(?:\?|$)/i.test(url)) return "video";
+    if (/amazon\.|amzn\.to/i.test(host)) return "book";
+    if (host.includes("chat.whatsapp.com")) return "whatsapp";
+    if (/audio|listen/i.test(label) || /\.(mp3|m4a|aac|ogg|wav)(?:\?|$)/i.test(url)) return "audio";
+    if (/pdf/i.test(label) || host.includes("drive.google.com") || host.includes("docs.google.com")) return "document";
+    return "link";
+  }
+  function titleFromBookUrl(url) {
+    try {
+      const parts = new URL(url).pathname.split("/").filter(Boolean);
+      const dpIndex = parts.findIndex(part => part.toLowerCase() === "dp");
+      const slug = parts[dpIndex > 0 ? dpIndex - 1 : 0] || "";
+      if (slug) return decodeURIComponent(slug).replace(/[-_]+/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
+    } catch (_) {}
+    return "Book recommendation";
+  }
+  function pushResource(url, preferredLabel) {
+    const cleanUrl = String(url || "").replace(/[),.;!?]+$/g, "");
+    const type = resourceType(cleanUrl, preferredLabel || "");
+    let label = String(preferredLabel || lastText || "").replace(/^([0-9]+[.)]\s*|[📌✅👉⭐🎯⏰✨💡🚀📖💼🧠💊💰🤝]+\s*)/u, "").replace(/[:：]+$/g, "").trim();
+    if (type === "book") {
+      if (language && bookTitles[languageBookIndex]) label = bookTitles[languageBookIndex];
+      else label = titleFromBookUrl(cleanUrl);
+      languageBookIndex++;
     }
-    let remainder = line;
-    matches.forEach(function (match) {
-      let url = String(match[0] || "").replace(/[),.;!?]+$/g, "");
-      const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ""; } })();
-      let type = "link";
-      if (youtubeEmbed(url) || /\.(mp4|webm|mov)(?:\?|$)/i.test(url)) type = "video";
-      else if (/amazon\.|amzn\.to/i.test(host)) type = "book";
-      else if (host.includes("chat.whatsapp.com")) type = "whatsapp";
-      else if (/audio|listen/i.test(lastLabel) || /\.(mp3|m4a|aac|ogg|wav)(?:\?|$)/i.test(url)) type = "audio";
-      else if (host.includes("drive.google.com") || host.includes("docs.google.com")) type = "document";
-      let label = lastLabel.replace(/^([0-9]+[.)]\s*|[📌✅👉⭐🎯⏰✨💡🚀📖💼🧠💊💰🤝]+\s*)/u, "").replace(/[:：]+$/g, "").trim();
-      if (type === "book") {
-        try {
-          const slug = new URL(url).pathname.split("/").filter(Boolean)[0] || "";
-          if (slug && slug.toLowerCase() !== "dp") label = decodeURIComponent(slug).replace(/[-_]+/g, " ").replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
-        } catch (_) {}
+    if (!label || /^(english|hindi|optional|bonus|pdf link|link|video|videos)$/i.test(label)) {
+      label = type === "book" ? titleFromBookUrl(cleanUrl) :
+        type === "video" ? "Learning video " + (resources.filter(item => item.type === "video").length + 1) :
+        type === "audio" ? "Audio lesson" :
+        type === "whatsapp" ? "WhatsApp group" :
+        type === "document" ? "Learning document" : "Learning resource";
+    }
+    const resource = {
+      id:"coach_challenge_day_" + Number(day.day) + "_resource_" + resources.length,
+      label:label.slice(0,120), url:cleanUrl, type:type, language:language
+    };
+    const resourceIndex = resources.push(resource) - 1;
+    items.push({ kind:"resource", resource:resource, index:resourceIndex });
+    lastText = "";
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = String(lines[i] || "").trim();
+    if (!line) {
+      items.push({ kind:"space" });
+      continue;
+    }
+    const languageMatch = line.match(/^(english|hindi)\s*:?$/i);
+    if (languageMatch) {
+      language = languageMatch[1].toLowerCase();
+      languageBookIndex = 0;
+      if (language === "english") {
+        const recentTexts = [];
+        for (let j = items.length - 1; j >= 0 && recentTexts.length < 3; j--) {
+          if (items[j].kind === "space") continue;
+          if (items[j].kind !== "text") break;
+          recentTexts.unshift(items[j].text);
+        }
+        if (recentTexts.length === 3) {
+          bookTitles = recentTexts.map(value => value.replace(/^([0-9]+[.)]\s*)/, "").trim());
+          let removed = 0;
+          while (items.length && removed < 3) {
+            const last = items[items.length - 1];
+            if (last.kind === "space") { items.pop(); continue; }
+            if (last.kind === "text") { items.pop(); removed++; continue; }
+            break;
+          }
+        }
       }
-      if (!label || /^(english|hindi|optional|bonus|pdf link|link|video|videos)$/i.test(label)) label = type === "book" ? "Book recommendation" : type === "video" ? "Learning video " + (resources.filter(x => x.type === "video").length + 1) : type === "whatsapp" ? "WhatsApp group" : "Learning resource";
-      resources.push({ id:"coach_challenge_day_" + Number(day.day) + "_resource_" + resources.length, label:label.slice(0,120), url:url, type:type });
-      remainder = remainder.replace(match[0], "");
-    });
-    if (remainder.trim()) instructions.push(remainder.trim());
-  });
-  return { resources:resources, instructions:instructions.join("\n").replace(/\n{3,}/g, "\n\n").trim() };
+      lastText = language + " edition";
+      continue;
+    }
+
+    const inlineMatches = Array.from(line.matchAll(/https?:\/\/[^\s]+/gi));
+    if (inlineMatches.length) {
+      let remainder = line;
+      inlineMatches.forEach(match => {
+        const url = String(match[0] || "");
+        const prefix = remainder.slice(0, remainder.indexOf(url)).replace(/[:：\s]+$/g, "").trim();
+        pushResource(url, prefix || lastText);
+        remainder = remainder.replace(url, "");
+      });
+      const trailing = remainder.replace(/^[\s:：]+|[\s:：]+$/g, "").trim();
+      if (trailing) items.push({ kind:"text", text:trailing });
+      continue;
+    }
+
+    let next = i + 1;
+    while (next < lines.length && !String(lines[next] || "").trim()) next++;
+    const nextLine = String(lines[next] || "").trim();
+    if (/^https?:\/\/[^\s]+/i.test(nextLine)) {
+      pushResource(nextLine, line);
+      i = next;
+      continue;
+    }
+
+    items.push({ kind:"text", text:line });
+    lastText = line;
+  }
+  while (items.length && items[items.length - 1].kind === "space") items.pop();
+  return { resources:resources, items:items };
 }
 function getCoachDayWatchedSeconds(day) {
   const parsed = getCoachChallengeResources(day);
