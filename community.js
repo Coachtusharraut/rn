@@ -1394,9 +1394,6 @@ function renderCoachChallenge() {
     ? '<div class="mt-2 flex items-center justify-between gap-2 text-[9px] text-sky-800"><span>Video watch time</span><b>' + watchedMinutes + ' / ' + day.completionMinutes + ' min</b></div><div class="mt-1 h-1 overflow-hidden rounded-full bg-sky-50"><div class="h-full rounded-full bg-sky-500" style="width:' + Math.min(100, Math.round(watchedSeconds / targetSeconds * 100)) + '%"></div></div><div class="mt-1 text-[9px] text-slate-500">Watch ' + day.completionMinutes + ' minutes, or mark the day done after completing the tasks.</div>'
     : '<div class="mt-2 text-[9px] text-slate-500">Complete the tasks, then mark this day done to continue.</div>';
 
-  const bookLanguageChoice = availableBookLanguages.length > 1
-    ? '<div class="mb-2 flex items-center gap-2 text-[10px]"><span class="font-semibold text-slate-600">Book language:</span><button type="button" onclick="setCoachChallengeBookLanguage(\'english\')" class="rounded-md px-2.5 py-1 ' + (coachChallengeBookLanguage === "english" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800") + '">English</button><button type="button" onclick="setCoachChallengeBookLanguage(\'hindi\')" class="rounded-md px-2.5 py-1 ' + (coachChallengeBookLanguage === "hindi" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-800") + '">हिन्दी</button></div>'
-    : "";
   root.innerHTML =
     '<div class="mb-3"><div class="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Day ' + day.day + ' of 21</div><h3 class="mt-0.5 text-sm font-extrabold leading-snug text-emerald-950">' + safe(day.theme || day.title) + '</h3></div>' +
     bookLanguageChoice +
@@ -1569,12 +1566,13 @@ window.saveAdminRoadmapDay = async function () {
   const theme = String(document.getElementById("hub-roadmap-theme")?.value || "").trim();
   const content = String(document.getElementById("hub-roadmap-content")?.value || "").trim();
   const completionMinutes = Math.min(180, Math.max(1, Number(document.getElementById("hub-roadmap-minutes")?.value || 10) || 10));
-  const buttonOverrides = String(document.getElementById("hub-roadmap-buttons")?.value || "").split(/\r?\n/).map(line => {
+  const buttonOverrideText = String(document.getElementById("hub-roadmap-buttons")?.value || "").trim();
+  const buttonOverrides = buttonOverrideText ? buttonOverrideText.split(/\r?\n/).map(line => {
     const parts = line.split("|");
     const label = String(parts[0] || "").trim().slice(0,60);
     const action = String(parts[1] || "auto").trim().toLowerCase();
-    return label || (action && action !== "auto") ? { label:label, action:["auto","video","audio","book","whatsapp","document","link"].includes(action) ? action : "auto" } : null;
-  }).filter(Boolean);
+    return { label:label, action:["auto","video","audio","book","whatsapp","document","link"].includes(action) ? action : "auto" };
+  }) : [];
   const status = document.getElementById("hub-roadmap-status");
   if (!title || !content) { if (status) status.textContent = "Add a day title and the day’s instructions before saving."; return; }
   const next = normalizeRoadmap(roadmapDays);
