@@ -2443,7 +2443,7 @@
         } };
     }
     function mountCommunityFeatures() { if (communityModule && state.user) communityModule.mount(communityContext()); }
-    import('./community.js?v=20261218.27').then((module) => {
+    import('./community.js?v=20261218.28').then((module) => {
       communityModule = module;
       if (state.user) mountCommunityFeatures();
       if (currentActivity) communityModule.refreshQuizButton();
@@ -4177,7 +4177,7 @@
 
     window.openActivityMedia = async (taskId, optionId, suppliedOption = null) => {
       const foundTask = state.tasks.find(t => t.id === taskId);
-      const task = foundTask || { id:taskId, title:suppliedOption?.category || 'TV Library' };
+      const task = foundTask || { id:taskId, title:suppliedOption?.category || (taskId === 'coach_challenge' ? '21-Day Coach Challenge' : 'TV Library') };
       const option = suppliedOption || getTaskOptions(task).find(item => item.id === optionId);
       if (!option?.url) {
         showToast('This resource link is not ready yet', '🔗');
